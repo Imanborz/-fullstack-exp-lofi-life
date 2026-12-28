@@ -11,6 +11,10 @@ export const SOUND_LABELS: Record<string, string> = {
   crowd: 'Crowd murmur', ball: 'Ball sounds', train: 'Train',
   city: 'City murmur', pages: 'Page turns', kitchen: 'Kitchen sounds',
   forest: 'Forest', pool: 'Pool water',
+  cooking: 'Cooking', dishes: 'Dishes', match: 'Match',
+  people: 'People mumbling', traffic: 'Traffic',
+  basketball: 'Basketball game', tennis: 'Tennis match',
+  badminton: 'Badminton hall', lake: 'Lake water',
 };
 
 export interface RoomSoundContext {
@@ -26,6 +30,8 @@ const SOUND_TRIM: Record<string, number> = {
   rain: 0.9, thunder: 0.9, wind: 0.8, 'wind-rain': 0.85, fireplace: 0.9, birds: 0.8,
   crickets: 0.8, waves: 0.9, crowd: 0.75, ball: 0.85, train: 0.8,
   city: 0.75, pages: 0.9, kitchen: 0.8, forest: 0.8, pool: 0.75,
+  cooking: 0.8, dishes: 0.8, match: 0.75, people: 0.75, traffic: 0.7,
+  basketball: 0.75, tennis: 0.75, badminton: 0.75, lake: 0.8,
 };
 const trimFor = (id: string) => SOUND_TRIM[id] ?? 0.8;
 
@@ -101,18 +107,31 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
       { file: 'ball-net', kind: 'oneshot', minGapMs: 4000, maxGapMs: 9000, firstGapMs: [1500, 5000] },
     ];
     case 'fireplace': return [{ file: pick(['fireplace-1', 'fireplace-2'], seed), kind: 'loop' }];
-    case 'city': return [{ file: pick(['city-1', 'city-2'], seed), kind: 'loop' }];
+    case 'city': return [{ file: pick(['city-long-1', 'city-long-2'], seed), kind: 'loop' }];
     case 'crowd': return [{
-      file: MATCH_CROWD_ROOMS.has(ctx.roomId) ? 'crowd-match' : pick(['crowd-cafe', 'crowd-market'], seed),
+      // Soccer crowd = Iman's Brazil pick; other match rooms keep the
+      // match ambience; elsewhere cafe/restaurant mumbling variants.
+      file: ctx.roomId === 'soccer' ? 'crowd-brazil'
+        : MATCH_CROWD_ROOMS.has(ctx.roomId) ? 'crowd-match'
+        : pick(['cafe-1', 'cafe-2', 'cafe-3'], seed),
       kind: 'loop',
     }];
+    case 'people': return [{ file: pick(['cafe-1', 'cafe-2', 'cafe-3'], seed), kind: 'loop' }];
+    case 'traffic': return [{ file: pick(['traffic-1', 'traffic-2'], seed), kind: 'loop' }];
+    case 'cooking': return [{ file: 'cooking', kind: 'loop' }];
+    case 'dishes': return [{ file: 'dishes', kind: 'loop' }];
+    case 'match': return [{ file: 'match', kind: 'loop' }];
+    case 'basketball': return [{ file: 'basketball', kind: 'loop' }];
+    case 'tennis': return [{ file: 'tennis', kind: 'loop' }];
+    case 'badminton': return [{ file: 'badminton', kind: 'loop' }];
+    case 'lake': return [{ file: 'lake-1', kind: 'loop' }];
     case 'birds': return [{ file: 'birds-1', kind: 'loop' }];
     case 'waves': return [{ file: 'waves-1', kind: 'loop' }];
-    case 'train': return [{ file: 'train-1', kind: 'loop' }];
-    case 'kitchen': return [{ file: 'kitchen-1', kind: 'loop' }];
+    case 'train': return [{ file: 'train-long', kind: 'loop' }];
+    case 'kitchen': return [{ file: 'cooking', kind: 'loop' }]; // legacy id
     case 'crickets': return [{ file: 'crickets-1', kind: 'loop' }];
     case 'forest': return [{ file: 'forest-1', kind: 'loop' }];
-    case 'pool': return [{ file: 'pool-1', kind: 'loop' }];
+    case 'pool': return [{ file: 'pool-long', kind: 'loop' }];
     default: return [];
   }
 };

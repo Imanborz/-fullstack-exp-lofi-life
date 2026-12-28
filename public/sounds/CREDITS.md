@@ -27,17 +27,27 @@ true peak -3 dB) for use as quiet room ambience. No synthesized sounds are used.
 | `birds-1.mp3` (35s) | Post‑Rain Birdsong in Large Cherry Tree – Rural Altenthann Soundscape (192 kHz, Jecklin Omni) - 260224_003 | https://freesound.org/people/TSP-Talk/sounds/846299/ | CC0 1.0 | 35s loop, 10s equal-power crossfade (reversed birdsong sounds unnatural) |
 | `waves-1.mp3` (33s) | Gentle Ocean Waves Loop | https://freesound.org/people/kkenny101/sounds/852826/ | CC0 1.0 | 16.8s ping-pong loop (forward + reversed) |
 | `crowd-match.mp3` (35s) | Norwegian football match / soccer game ambience XY to ORTF, AB and Binaural | https://freesound.org/people/Vogyik/sounds/868982/ | CC0 1.0 | 35s loop, 10s equal-power crossfade (reversed crowd sounds unnatural) |
-| `crowd-cafe.mp3` (35s) | MS-STEREO Coffee Shop, 6 People, low chatter, refrigerator,  barista making milk shake, customers entering 3.WAV | https://freesound.org/people/AwenAudio/sounds/403066/ | CC0 1.0 | 35s loop, 10s equal-power crossfade (reversed chatter sounds unnatural) |
-| `crowd-market.mp3` (35s) | geroezemoes.wav | https://freesound.org/people/gecop/sounds/640254/ | CC0 1.0 | 35s loop, 10s equal-power crossfade (reversed chatter sounds unnatural) |
 | `ball-kick.mp3` (2s) | Soccer ball kick | https://freesound.org/people/Luisa_Sanchez/sounds/813402/ | CC0 1.0 | one-shot, silence-trimmed |
 | `ball-net.mp3` (8s) | 190127_0770 chutes bola na rede.wav | https://freesound.org/people/Bruna32U/sounds/503079/ | CC0 1.0 | one-shot excerpt from 92s |
-| `train-1.mp3` (60s) | Moscow subway train ride - interior ambience - Kaluzhsko-Rizhskaya subway line OMNI mics.flac | https://freesound.org/people/gladkiy/sounds/333944/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
-| `kitchen-1.mp3` (60s) | Kitchen Ambience | https://freesound.org/people/brunoboselli/sounds/512511/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
 | `crickets-1.mp3` (60s) | Night ambience with crickets | https://freesound.org/people/KikeVilaplana/sounds/436528/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
-| `city-1.mp3` (60s) | Ambience - Backyard of a suburban street | https://freesound.org/people/khenshom/sounds/518929/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
-| `city-2.mp3` (60s) | Residential street - mid day - Israel suburbs.wav | https://freesound.org/people/khenshom/sounds/481079/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
 | `forest-1.mp3` (35s) | Forest Ambience with Birds | https://freesound.org/people/upkey/sounds/826326/ | CC0 1.0 | 35s loop, 10s equal-power crossfade (reversed birdsong sounds unnatural) |
-| `pool-1.mp3` (60s) | Water parc or public swimming pool resting area.wav | https://freesound.org/people/BonnyOrbit/sounds/645854/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
+| `cooking.mp3` (300s) | preparing breakfast | https://freesound.org/people/lonerdroner/sounds/710641/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam |
+| `dishes.mp3` (300s) | WASHING UP DISHES_KITCHEN AMBIENCE_FOLEY | https://freesound.org/people/AUDIO_ANOMALIES_SOUND_DESIGN/sounds/561742/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam |
+| `match.mp3` (300s) | Ambiance soccer-game | https://freesound.org/people/Jink82/sounds/681746/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
+| `crowd-brazil.mp3` (300s) | Soccer game in Brazil, end of the game | https://freesound.org/people/felix.blume/sounds/611925/ | CC0 1.0 | long segment from 20s, no ping-pong, fade seam |
+| `basketball.mp3` (300s) | High School Basketball Game.wav | https://freesound.org/people/aPearLibrary/sounds/361656/ | CC0 1.0 | long segment from 120s, no ping-pong, fade seam |
+| `tennis.mp3` (300s) | Tennis Match, Cincinnati Open | https://freesound.org/people/treytatum3/sounds/819358/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
+| `badminton.mp3` (300s) | University indoor gymnasium ambient (badminton area) | https://freesound.org/people/lastraindrop/sounds/734893/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
+| `cafe-1.mp3` (300s) | Cafe Ambience | https://freesound.org/people/bittermelonheart/sounds/732984/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
+| `cafe-2.mp3` (300s) | restaurant ambience | https://freesound.org/people/Artiom_Constantinov/sounds/859329/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
+| `cafe-3.mp3` (300s) | AMB_Int_Restaurant_Pizzeria_001.wav | https://freesound.org/people/conleec/sounds/149443/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam |
+| `traffic-1.mp3` (300s) | Road traffic passing by both ways on busy street | https://freesound.org/people/Tom_Kaszuba/sounds/659257/ | CC0 1.0 | long segment from 10s, no ping-pong, fade seam |
+| `traffic-2.mp3` (300s) | traffic light mopeds scooters cars trucks motorcycles rickshaws pass | https://freesound.org/people/kyles/sounds/451515/ | CC0 1.0 | long segment from 10s, no ping-pong, fade seam |
+| `train-long.mp3` (300s) | Subway Train Ambience, Brooklyn to Manhattan | https://freesound.org/people/gravity_proof/sounds/569165/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
+| `city-long-1.mp3` (300s) | City_Streets_Open_Window_in_Livingroom_XY90 | https://freesound.org/people/mk-audio/sounds/815499/ | CC0 1.0 | long segment from 36s (Iman: before that empty), no ping-pong, fade seam |
+| `city-long-2.mp3` (300s) | City Square Ambience | https://freesound.org/people/PostProdDog/sounds/578486/ | CC0 1.0 | long segment from 10s, no ping-pong, fade seam |
+| `pool-long.mp3` (300s) | Pool, splashes, water, backyard ambience | https://freesound.org/people/TRP/sounds/717570/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam |
+| `lake-1.mp3` (300s) | AMBIENCE-EXTERIOR_HOTEL-POOL_4824_01 | https://freesound.org/people/pblzr/sounds/785940/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam; lake/waterfall reserve |
 
 Preview MP3s were downloaded from the Freesound CDN URLs listed in the
 candidate research file; originals remain at the source pages above.
@@ -46,4 +56,7 @@ Looping method (2026-12-28): ping-pong loops play the segment forward then
 reversed (A->B, B->A), so both the midpoint and the loop point are
 sample-continuous with no abrupt restart. Sounds where reversal would be
 audibly unnatural (birdsong, crowd/cafe chatter) instead use a 10s
-equal-power crossfade loop. One-shots (pages, thunder, ball) are unchanged.
+equal-power crossfade loop. Long activity recordings (kitchen, sports,
+cafe, traffic, train, city, pool/lake; 2026-12-29) are 5-minute natural
+segments with only a gentle fade at the loop seam — never ping-pong;
+ping-pong is kept only for natural sounds (wind, rain/water, fire). One-shots (pages, thunder, ball) are unchanged.

@@ -8,6 +8,8 @@ export const DEFAULT_SOUND_VOLUMES: Record<string, number> = {
   rain: 35, thunder: 45, wind: 25, 'wind-rain': 35, fireplace: 35, birds: 20, crickets: 20,
   waves: 35, crowd: 25, ball: 25, train: 30, city: 25,
   pages: 25, kitchen: 25, forest: 30, pool: 30,
+  cooking: 30, dishes: 25, match: 30, people: 25, traffic: 25,
+  basketball: 30, tennis: 30, badminton: 30, lake: 30,
 };
 // Thunderstorm/storm rooms are the one place harder noise is intended.
 const STORM_SOUND_VOLUMES: Record<string, number> = {

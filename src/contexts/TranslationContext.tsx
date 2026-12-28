@@ -160,6 +160,10 @@ const translations = {
     'sound.train': 'Train', 'sound.city': 'City murmur',
     'sound.pages': 'Page turns',
     'sound.kitchen': 'Kitchen sounds', 'sound.forest': 'Forest', 'sound.pool': 'Pool water',
+    'sound.cooking': 'Cooking', 'sound.dishes': 'Dishes', 'sound.match': 'Match',
+    'sound.people': 'People mumbling', 'sound.traffic': 'Traffic',
+    'sound.basketball': 'Basketball game', 'sound.tennis': 'Tennis match',
+    'sound.badminton': 'Badminton hall', 'sound.lake': 'Lake water',
     'room.autumn-leaves-room.name': "Autumn Leaves Room",
     'room.bedroom.name': "Bedroom",
     'room.foggy-morning-kitchen.name': "Foggy Morning Kitchen",
@@ -600,6 +604,7 @@ const translations = {
 
     // Room filters
     'filter.all': 'Все', 'filter.favourites': 'Избранное', 'filter.favourites.empty': 'Пока нет избранных комнат — нажмите полумесяц на комнате.',
+    'sound.cooking': 'Готовка', 'sound.dishes': 'Посуда', 'sound.match': 'Матч', 'sound.people': 'Голоса людей', 'sound.traffic': 'Движение', 'sound.basketball': 'Баскетбольный матч', 'sound.tennis': 'Теннисный матч', 'sound.badminton': 'Зал бадминтона', 'sound.lake': 'Вода озера',
     'filter.places': 'Места',
     'filter.hobbies': 'Хобби',
     'filter.sports': 'Спорт',
@@ -644,6 +649,7 @@ const translations = {
   },
   nl: {
     'filter.all': 'Alle', 'filter.favourites': 'Favorieten', 'filter.favourites.empty': 'Nog geen favoriete kamers — tik op de halve maan bij een kamer.', 'filter.chilling': 'Ontspannen', 'filter.sports': 'Sport',
+    'sound.cooking': 'Koken', 'sound.dishes': 'Afwassen', 'sound.match': 'Wedstrijd', 'sound.people': 'Mensenstemmen', 'sound.traffic': 'Verkeer', 'sound.basketball': 'Basketbalwedstrijd', 'sound.tennis': 'Tenniswedstrijd', 'sound.badminton': 'Badmintonhal', 'sound.lake': 'Meerwater',
     'filter.mechanics': 'Mechanica', 'filter.outside': 'Buiten', 'filter.cities': 'Steden',
     'filter.worlds': 'Werelden', 'filter.search.rooms': 'Zoek kamers...',
     'region.all': 'Alle regio\'s', 'region.europe': 'Europa', 'region.asia': 'Azië',
@@ -766,6 +772,7 @@ const translations = {
   },
   fr: {
     'filter.all': 'Tous', 'filter.favourites': 'Favoris', 'filter.favourites.empty': 'Aucune salle favorite — touchez le croissant de lune sur une salle.', 'filter.chilling': 'Détente', 'filter.sports': 'Sports',
+    'sound.cooking': 'Cuisine', 'sound.dishes': 'Vaisselle', 'sound.match': 'Match', 'sound.people': 'Voix de gens', 'sound.traffic': 'Circulation', 'sound.basketball': 'Match de basket', 'sound.tennis': 'Match de tennis', 'sound.badminton': 'Salle de badminton', 'sound.lake': "Eau du lac",
     'filter.mechanics': 'Mécanique', 'filter.outside': 'Extérieur', 'filter.cities': 'Villes',
     'filter.worlds': 'Mondes', 'filter.search.rooms': 'Rechercher des salles...',
     'region.all': 'Toutes les régions', 'region.europe': 'Europe', 'region.asia': 'Asie',
@@ -852,6 +859,7 @@ const translations = {
   },
   de: {
     'filter.all': 'Alle', 'filter.favourites': 'Favoriten', 'filter.favourites.empty': 'Noch keine Lieblingsräume — tippe auf den Halbmond bei einem Raum.', 'filter.chilling': 'Entspannen', 'filter.sports': 'Sport',
+    'sound.cooking': 'Kochen', 'sound.dishes': 'Geschirr', 'sound.match': 'Spiel', 'sound.people': 'Menschenstimmen', 'sound.traffic': 'Verkehr', 'sound.basketball': 'Basketballspiel', 'sound.tennis': 'Tennismatch', 'sound.badminton': 'Badmintonhalle', 'sound.lake': 'Seewasser',
     'filter.mechanics': 'Mechanik', 'filter.outside': 'Draußen', 'filter.cities': 'Städte',
     'filter.worlds': 'Welten', 'filter.search.rooms': 'Räume suchen...',
     'region.all': 'Alle Regionen', 'region.europe': 'Europa', 'region.asia': 'Asien',
