@@ -8,13 +8,15 @@ import type { EffectTag } from '@/lib/rooms';
  *  (Room.tsx), so these percentages stay glued to the firebox at any
  *  viewport aspect ratio. */
 const FIREPLACE_POS: Record<string, { x: number; y: number; w: number }> = {
-  'living-room': { x: 62, y: 69, w: 10 },
-  'winter-fireplace': { x: 53, y: 63, w: 11 },
-  'snowy-cabin-window': { x: 28, y: 63, w: 8.5 },
-  'ski-lodge': { x: 52, y: 64, w: 9.5 },
-  'campfire-night': { x: 46.5, y: 80, w: 9 },
-  'forest-cabin': { x: 11.5, y: 77, w: 13 },
-  'mountain-lodge': { x: 12, y: 72, w: 12.5 },
+  // bounds (left–right, top, log base) measured on gridded images;
+  // x = firebox centre, w = 75% of opening width, y = log base.
+  'living-room': { x: 64.3, y: 68, w: 10.5 },        // 57–71.5, top 50
+  'winter-fireplace': { x: 52.8, y: 60, w: 11 },     // 45–60.5, top 40
+  'snowy-cabin-window': { x: 28.8, y: 63, w: 8.5 },  // 23–34.5, top 49
+  'ski-lodge': { x: 55, y: 63.5, w: 7.5 },           // 50–60, top 47
+  'campfire-night': { x: 49, y: 78.5, w: 8 },        // pit 43–55, top 69
+  'forest-cabin': { x: 11.8, y: 74, w: 10.5 },       // 4.5–19, top 50
+  'mountain-lodge': { x: 11.8, y: 68, w: 11.5 },     // 3.5–20, top 45
 };
 const DEFAULT_FIRE = { x: 50, y: 82, w: 11 };
 

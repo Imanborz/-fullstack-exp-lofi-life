@@ -392,7 +392,7 @@
    knocks out the black background, radial mask feathers the edges. */
 .fx-fire-video { position:absolute; aspect-ratio: 352/368; height:auto;
   transform: translate(-50%,-100%); object-fit: cover;
-  mix-blend-mode: screen; opacity:.88; pointer-events:none;
+  mix-blend-mode: screen; opacity:.75; filter: brightness(.92) saturate(1.1); pointer-events:none;
   -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 62%, #000 52%, transparent 78%);
   mask-image: radial-gradient(ellipse 72% 68% at 50% 62%, #000 52%, transparent 78%); }
 .fx-waves { position:absolute; left:0; right:0; bottom:0; height:30%;
