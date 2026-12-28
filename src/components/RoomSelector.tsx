@@ -4,13 +4,14 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from '@/contexts/TranslationContext';
 import { ROOMS, ROOM_CATEGORIES, type RoomCategory } from '@/lib/rooms';
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Moon, Search } from "lucide-react";
+import { useFavourites } from '@/lib/favourites';
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 interface RoomSelectorProps { onSelectRoom: (roomId: string) => void; }
 
-type Filter = 'all' | RoomCategory;
+type Filter = 'all' | 'favourites' | RoomCategory;
 const REGIONS = [
   { value: 'All regions', key: 'region.all' },
   { value: 'Europe', key: 'region.europe' },
@@ -25,19 +26,26 @@ const PER_PAGE = 24;
 export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  // Restore where the user left the selector (filter/region/search/page/
+  // scroll) when coming back from a room or refreshing.
+  const [saved] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem('room-selector-state-v1') || 'null'); }
+    catch { return null; }
+  });
+  const { favourites, isFavourite, toggle } = useFavourites();
   const [filter, setFilter] = useState<Filter>(
-    (searchParams.get('filter') as Filter) || 'all');
-  const [region, setRegion] = useState('All regions');
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(0);
+    saved?.filter || (searchParams.get('filter') as Filter) || 'all');
+  const [region, setRegion] = useState<string>(saved?.region || 'All regions');
+  const [query, setQuery] = useState<string>(saved?.query || '');
+  const [page, setPage] = useState<number>(saved?.page || 0);
 
   const filtered = useMemo(() => ROOMS.filter((r) =>
-    (filter === 'all' || r.category === filter) &&
+    (filter === 'all' || (filter === 'favourites' ? favourites.includes(r.id) : r.category === filter)) &&
     (filter !== 'cities' || region === 'All regions' || r.region === region) &&
     (query.trim() === '' ||
       r.name.toLowerCase().includes(query.trim().toLowerCase()) ||
       t(`room.${r.id}.name`).toLowerCase().includes(query.trim().toLowerCase()))
-  ), [filter, region, query, t]);
+  ), [filter, region, query, t, favourites]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const safePage = Math.min(page, totalPages - 1);
@@ -50,6 +58,30 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
   }, [filter, setSearchParams]);
 
   const pick = (f: Filter) => { setFilter(f); setPage(0); };
+
+  useEffect(() => {
+    const save = () => {
+      try {
+        sessionStorage.setItem('room-selector-state-v1', JSON.stringify(
+          { filter, region, query, page, scrollY: window.scrollY }));
+      } catch { /* noop */ }
+    };
+    save();
+    let ticking = false;
+    const onScroll = () => {
+      if (!ticking) { ticking = true; requestAnimationFrame(() => { save(); ticking = false; }); }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [filter, region, query, page]);
+
+  useEffect(() => {
+    if (saved?.scrollY) {
+      const y = saved.scrollY;
+      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="min-h-screen bg-gradient-cozy p-4 sm:p-6 lg:p-8">
@@ -68,6 +100,11 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
           <Button onClick={() => pick('all')} variant={filter === 'all' ? 'default' : 'outline'}
             size="sm" className="px-2 py-1 text-xs sm:px-4 sm:py-2 sm:text-sm">
             {t('filter.all')} ({ROOMS.length})
+          </Button>
+          <Button onClick={() => pick('favourites')} variant={filter === 'favourites' ? 'default' : 'outline'}
+            size="sm" className="px-2 py-1 text-xs sm:px-4 sm:py-2 sm:text-sm">
+            <Moon className={`w-3.5 h-3.5 mr-1 ${favourites.length ? 'fill-amber-400 text-amber-400' : ''}`} />
+            {t('filter.favourites')} ({favourites.length})
           </Button>
           {ROOM_CATEGORIES.map((c) => (
             <Button key={c.id} onClick={() => pick(c.id)}
@@ -103,6 +140,12 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
                 <img src={room.thumb} alt={t(`room.${room.id}.name`)} loading="lazy"
                   className="aspect-video w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                <button
+                  aria-label={t('filter.favourites')}
+                  onClick={(e) => { e.stopPropagation(); toggle(room.id); }}
+                  className="absolute top-1.5 right-1.5 sm:top-3 sm:right-3 z-10 rounded-full bg-black/45 hover:bg-black/65 p-1.5 transition-colors">
+                  <Moon className={`w-4 h-4 sm:w-5 sm:h-5 ${isFavourite(room.id) ? 'fill-amber-400 text-amber-400' : 'text-white/85'}`} />
+                </button>
                 <div className="absolute bottom-1 sm:bottom-3 left-1 sm:left-3 right-1 sm:right-3">
                   <h3 className="text-white font-semibold text-sm sm:text-lg drop-shadow-lg">
                     {t(`room.${room.id}.name`)}
@@ -116,7 +159,9 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
           ))}
         </div>
         {current.length === 0 && (
-          <p className="text-center text-muted-foreground mt-8">{t('filter.search.rooms')}</p>
+          <p className="text-center text-muted-foreground mt-8">
+            {filter === 'favourites' && !query ? t('filter.favourites.empty') : t('filter.search.rooms')}
+          </p>
         )}
 
         {totalPages > 1 && (

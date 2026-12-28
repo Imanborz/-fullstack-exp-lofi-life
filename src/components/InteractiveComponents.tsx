@@ -160,6 +160,11 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
     localStorage.setItem(`soundControls-${roomId}`, JSON.stringify(p.soundControls));
   }, [roomId]);
 
+  // Persist every adjustment (drag or visibility) for THIS room only,
+  // so it survives leaving, choosing another room, and refreshing.
+  useEffect(() => { saveAllPositions(); },
+    [clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls, saveAllPositions]);
+
   const handleMouseDown = (e: React.MouseEvent, componentId: string, currentPosition: Position) => {
     const rect = (e.target as HTMLElement).getBoundingClientRect();
     dragOffsetRef.current = {

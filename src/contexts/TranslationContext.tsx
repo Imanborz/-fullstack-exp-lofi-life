@@ -140,6 +140,8 @@ const translations = {
 
     // Room filters
     'filter.all': 'All',
+    'filter.favourites': 'Favourites',
+    'filter.favourites.empty': 'No favourite rooms yet — tap the crescent moon on a room to add it here.',
     'filter.places': 'Places',
     'filter.hobbies': 'Hobbies',
     'filter.sports': 'Sports',
@@ -597,7 +599,7 @@ const translations = {
     'component.sound.tooltip': 'Настройки звука',
 
     // Room filters
-    'filter.all': 'Все',
+    'filter.all': 'Все', 'filter.favourites': 'Избранное', 'filter.favourites.empty': 'Пока нет избранных комнат — нажмите полумесяц на комнате.',
     'filter.places': 'Места',
     'filter.hobbies': 'Хобби',
     'filter.sports': 'Спорт',
@@ -641,7 +643,7 @@ const translations = {
     'controls.drag.hint': 'Перетаскивайте компоненты для изменения их положения. Настройки сохраняются для каждой комнаты.',
   },
   nl: {
-    'filter.all': 'Alle', 'filter.chilling': 'Ontspannen', 'filter.sports': 'Sport',
+    'filter.all': 'Alle', 'filter.favourites': 'Favorieten', 'filter.favourites.empty': 'Nog geen favoriete kamers — tik op de halve maan bij een kamer.', 'filter.chilling': 'Ontspannen', 'filter.sports': 'Sport',
     'filter.mechanics': 'Mechanica', 'filter.outside': 'Buiten', 'filter.cities': 'Steden',
     'filter.worlds': 'Werelden', 'filter.search.rooms': 'Zoek kamers...',
     'region.all': 'Alle regio\'s', 'region.europe': 'Europa', 'region.asia': 'Azië',
@@ -763,7 +765,7 @@ const translations = {
     'navigation.back': 'Terug',
   },
   fr: {
-    'filter.all': 'Tous', 'filter.chilling': 'Détente', 'filter.sports': 'Sports',
+    'filter.all': 'Tous', 'filter.favourites': 'Favoris', 'filter.favourites.empty': 'Aucune salle favorite — touchez le croissant de lune sur une salle.', 'filter.chilling': 'Détente', 'filter.sports': 'Sports',
     'filter.mechanics': 'Mécanique', 'filter.outside': 'Extérieur', 'filter.cities': 'Villes',
     'filter.worlds': 'Mondes', 'filter.search.rooms': 'Rechercher des salles...',
     'region.all': 'Toutes les régions', 'region.europe': 'Europe', 'region.asia': 'Asie',
@@ -849,7 +851,7 @@ const translations = {
     'navigation.back': 'Retour',
   },
   de: {
-    'filter.all': 'Alle', 'filter.chilling': 'Entspannen', 'filter.sports': 'Sport',
+    'filter.all': 'Alle', 'filter.favourites': 'Favoriten', 'filter.favourites.empty': 'Noch keine Lieblingsräume — tippe auf den Halbmond bei einem Raum.', 'filter.chilling': 'Entspannen', 'filter.sports': 'Sport',
     'filter.mechanics': 'Mechanik', 'filter.outside': 'Draußen', 'filter.cities': 'Städte',
     'filter.worlds': 'Welten', 'filter.search.rooms': 'Räume suchen...',
     'region.all': 'Alle Regionen', 'region.europe': 'Europa', 'region.asia': 'Asien',
