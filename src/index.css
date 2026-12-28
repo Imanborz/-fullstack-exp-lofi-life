@@ -359,3 +359,47 @@
     transform: translateY(-10px);
   }
 }
+/* --- Room animated overlays (RoomEffects) --- */
+.room-fx span { position: absolute; display: block; }
+.fx-rain { top: -12%; width: 1.5px; height: 64px; border-radius: 2px;
+  background: linear-gradient(transparent, rgba(190,220,255,.55));
+  transform: rotate(9deg); animation: fx-rain-fall linear infinite; }
+@keyframes fx-rain-fall { to { transform: translate(-9vh, 125vh) rotate(9deg); } }
+.fx-snow { top: -3%; border-radius: 9999px; background: rgba(255,255,255,.9);
+  box-shadow: 0 0 6px rgba(255,255,255,.8); animation: fx-snow-fall linear infinite; }
+@keyframes fx-snow-fall {
+  0% { transform: translate(0,-3vh); opacity: 0; } 8% { opacity: .95; }
+  50% { transform: translate(2.5vw, 52vh); } 92% { opacity: .9; }
+  100% { transform: translate(-1.5vw, 106vh); opacity: 0; } }
+.fx-wind { position:absolute; inset:0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.07) 48%, transparent 62%);
+  background-size: 220% 100%; animation: fx-wind-sweep 7s ease-in-out infinite; }
+@keyframes fx-wind-sweep { 0%{background-position:110% 0} 55%{background-position:-30% 0} 100%{background-position:-30% 0} }
+.fx-fog { position:absolute; left:-20%; right:-20%; bottom:6%; height:34%;
+  background: radial-gradient(ellipse at 50% 80%, rgba(235,240,245,.34), transparent 68%);
+  filter: blur(14px); animation: fx-fog-drift 16s ease-in-out infinite alternate; }
+.fx-fog-2 { bottom:26%; opacity:.6; animation-duration:23s; animation-direction:alternate-reverse; }
+@keyframes fx-fog-drift { from{transform:translateX(-4%)} to{transform:translateX(4%)} }
+.fx-aurora { position:absolute; left:-10%; right:-10%; top:-6%; height:52%;
+  background: linear-gradient(105deg, transparent 8%, rgba(80,255,190,.20) 30%, rgba(120,180,255,.16) 48%, rgba(190,120,255,.13) 64%, transparent 86%);
+  filter: blur(18px); mix-blend-mode: screen; animation: fx-aurora-wave 11s ease-in-out infinite alternate; }
+@keyframes fx-aurora-wave { from{transform:translateX(-3%) skewX(-4deg);opacity:.65} to{transform:translateX(3%) skewX(4deg);opacity:1} }
+.fx-firelight { position:absolute; inset:0;
+  background: radial-gradient(ellipse 62% 52% at 50% 88%, rgba(255,150,60,.20), transparent 70%);
+  mix-blend-mode: screen; animation: fx-flicker 2.6s ease-in-out infinite; }
+@keyframes fx-flicker { 0%,100%{opacity:.72} 28%{opacity:1} 47%{opacity:.6} 71%{opacity:.94} 86%{opacity:.78} }
+.fx-waves { position:absolute; left:0; right:0; bottom:0; height:30%;
+  background: linear-gradient(180deg, transparent, rgba(120,200,235,.13));
+  animation: fx-waves-shimmer 5.5s ease-in-out infinite alternate; }
+@keyframes fx-waves-shimmer { from{opacity:.45;transform:translateY(1.2%)} to{opacity:1;transform:translateY(-1.2%)} }
+.fx-lightning { position:absolute; inset:0; background: rgba(210,225,255,.55); opacity:0;
+  animation: fx-lightning-flash 9s linear infinite; }
+@keyframes fx-lightning-flash { 0%,91%,94.5%,100%{opacity:0} 92%{opacity:.5} 93%{opacity:.08} 94%{opacity:.34} }
+.fx-mote { width:5px; height:5px; border-radius:9999px;
+  background: radial-gradient(circle, rgba(255,236,190,.95), transparent 70%);
+  animation: fx-mote-rise 6s ease-in-out infinite; opacity:0; }
+@keyframes fx-mote-rise { 0%{transform:translateY(14px);opacity:0} 30%{opacity:.85} 70%{opacity:.5} 100%{transform:translateY(-34px);opacity:0} }
+@media (prefers-reduced-motion: reduce) {
+  .room-fx *, .room-fx { animation: none !important; }
+  .fx-rain, .fx-snow, .fx-mote, .fx-lightning { display: none !important; }
+}

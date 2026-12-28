@@ -53,6 +53,9 @@ interface QuranAudioContextType {
   previousVerse: () => void;
   seekToVerse: (verseIndex: number, autoplay?: boolean) => void;
   setReciter: (reciterId: number) => void;
+  /** Recitation volume 0-100 (persisted), controlled from room sound mixer */
+  volume: number;
+  setVolume: (volume: number) => void;
   getGlobalAyahNumber: (surah: number, ayah: number) => number;
 }
 
@@ -86,6 +89,18 @@ export const QuranAudioProvider = ({
   const [reciterId, setReciterId] = useState<number>(() =>
     loadSavedReciterId()
   );
+  const [volume, setVolumeState] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('quran-volume'));
+    return Number.isFinite(saved) && saved >= 0 && saved <= 100 && localStorage.getItem('quran-volume') !== null ? saved : 100;
+  });
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+  const setVolume = useCallback((v: number) => {
+    const clamped = Math.max(0, Math.min(100, v));
+    setVolumeState(clamped);
+    localStorage.setItem('quran-volume', String(clamped));
+    if (audioRef.current) audioRef.current.volume = clamped / 100;
+  }, []);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recitationRef = useRef<ChapterRecitation | null>(null);
@@ -98,7 +113,7 @@ export const QuranAudioProvider = ({
     if (!audioRef.current) {
       const audio = new Audio();
       audio.preload = "auto";
-      audio.volume = 1.0;
+      audio.volume = volumeRef.current / 100;
       audioRef.current = audio;
     }
     return audioRef.current;
@@ -375,6 +390,8 @@ export const QuranAudioProvider = ({
       previousVerse,
       seekToVerse,
       setReciter,
+      volume,
+      setVolume,
       getGlobalAyahNumber,
     }),
     [
@@ -395,6 +412,8 @@ export const QuranAudioProvider = ({
       previousVerse,
       seekToVerse,
       setReciter,
+      volume,
+      setVolume,
       getGlobalAyahNumber,
     ]
   );
