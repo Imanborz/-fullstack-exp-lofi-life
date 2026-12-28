@@ -304,7 +304,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           value={String(quranAudio.reciterId)}
           onValueChange={(v) => quranAudio.setReciter(Number(v))}
         >
-          <SelectTrigger className="w-[200px]" title="Reciter">
+          <SelectTrigger className="w-[200px]" title={t('quran.reciter')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -419,6 +419,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                     </p>
                   )}
                   <p
+                    dir="auto"
                     className={`text-base leading-relaxed text-foreground rounded px-1 -mx-1 transition-colors ${
                       active ? "bg-accent/30 font-medium" : ""
                     }`}

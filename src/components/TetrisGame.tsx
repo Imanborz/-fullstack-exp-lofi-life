@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Card } from "@/components/ui/card";
+import { useTranslation } from '@/contexts/TranslationContext';
 
 interface TetrisGameProps {
   className?: string;
@@ -39,6 +40,7 @@ const BOARD_WIDTH = 10;
 const BOARD_HEIGHT = 20;
 
 export const TetrisGame = ({ className = '' }: TetrisGameProps) => {
+  const { t, language } = useTranslation();
   const [board, setBoard] = useState<string[][]>(() => 
     Array(BOARD_HEIGHT).fill(null).map(() => Array(BOARD_WIDTH).fill(''))
   );
@@ -274,15 +276,15 @@ export const TetrisGame = ({ className = '' }: TetrisGameProps) => {
       <div className="mb-4 text-center">
         <div className="grid grid-cols-3 gap-4 text-sm">
           <div>
-            <div className="font-bold text-primary">Score</div>
-            <div className="text-xl">{score.toLocaleString()}</div>
+            <div className="font-bold text-primary">{t('tetris.score')}</div>
+            <div className="text-xl">{score.toLocaleString(language)}</div>
           </div>
           <div>
-            <div className="font-bold text-primary">Level</div>
+            <div className="font-bold text-primary">{t('tetris.level')}</div>
             <div className="text-xl">{level}</div>
           </div>
           <div>
-            <div className="font-bold text-primary">Blocks</div>
+            <div className="font-bold text-primary">{t('tetris.blocks')}</div>
             <div className="text-xl">{blocksPlaced}</div>
           </div>
         </div>
@@ -298,27 +300,27 @@ export const TetrisGame = ({ className = '' }: TetrisGameProps) => {
       {/* Controls */}
       <div className="text-center text-xs text-muted-foreground">
         <div className="mb-2">
-          <span className="font-bold">Controls:</span> W (rotate) • A/D (move) • S (down) • Space (drop) • P (pause)
+          {t('tetris.controls')}
         </div>
         
         {gameOver && (
           <div className="mb-2">
-            <div className="text-red-500 font-bold mb-2">Game Over!</div>
+            <div className="text-red-500 font-bold mb-2">{t('tetris.game.over')}</div>
             <button 
               onClick={resetGame}
               className="px-4 py-2 bg-primary text-primary-foreground rounded hover:bg-primary/80"
             >
-              Play Again
+              {t('tetris.play.again')}
             </button>
           </div>
         )}
         
         {isPaused && !gameOver && (
-          <div className="text-yellow-500 font-bold">Paused - Press P to continue</div>
+          <div className="text-yellow-500 font-bold">{t('tetris.paused')}</div>
         )}
         
         <div className="mt-2 text-xs">
-          Place 150 blocks to reach the next level! ({150 - (blocksPlaced % 150)} blocks remaining)
+          {t('tetris.level.hint')} ({150 - (blocksPlaced % 150)} {t('tetris.blocks.remaining')})
         </div>
       </div>
     </Card>

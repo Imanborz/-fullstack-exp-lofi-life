@@ -1,9 +1,11 @@
 import { LANGUAGE_CODES } from '@/lib/languages';
-import React, { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import { translateBatch } from '@/lib/machineTranslate';
+import React, { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-// Any language from the catalog in @/lib/languages. UI strings exist for
-// en/ru/nl/fr/de; other languages fall back to English UI strings while
-// the Qur'an verse translation follows the selected language.
+// Any language from the catalog in @/lib/languages. Hand-written UI
+// dictionaries exist for en/ru/nl/fr/de; for every other language the
+// English strings are machine-translated at runtime (cached in
+// localStorage) so the whole site follows the selected language.
 export type Language = string;
 
 interface TranslationContextType {
@@ -341,6 +343,60 @@ const translations = {
     'hadith.share': 'Share',
     'hadith.previous': 'Previous',
     'hadith.next': 'Next',
+    'hadith.none': 'No hadith available.',
+    'hadith.auto.translated': 'Auto-translated from English — no official translation in this language yet.',
+    'hadith.bukhari': 'Sahih al-Bukhari',
+    'hadith.muslim': 'Sahih Muslim',
+    'quran.reciter': 'Reciter',
+    'player.previous.verse': 'Previous verse',
+    'player.next.verse': 'Next verse',
+    'player.stop': 'Stop recitation',
+    'player.verse': 'Verse',
+    'room.not.found': 'Room Not Found',
+    'room.back.selector': 'Back to Room Selector',
+    'room.lighting': 'Lighting',
+    'room.reload.hint': "Reload page if room or Quran isn't loading",
+    'calendar.today': "Today's Islamic Date",
+    'calendar.next.ramadan': 'Next Ramadan',
+    'calendar.upcoming': 'Upcoming Islamic Events',
+    'prayers.required': 'Required',
+    'prayers.obligatory': 'Obligatory Prayers (Fard)',
+    'prayers.optional': 'Optional',
+    'prayers.sunnah': 'Sunnah & Nafl Prayers',
+    'prayers.rakats': 'rakats',
+    'tetris.score': 'Score',
+    'tetris.level': 'Level',
+    'tetris.blocks': 'Blocks',
+    'tetris.game.over': 'Game Over!',
+    'tetris.play.again': 'Play Again',
+    'tetris.paused': 'Paused - Press P to continue',
+    'help.email': 'Email',
+    'calendar.title': 'Islamic Calendar',
+    'calendar.disclaimer': 'Dates are approximate and may vary based on moon sighting. Please verify with your local Islamic authority.',
+    'calendar.ramadan.passed': 'Ramadan has passed this year',
+    'time.days': 'days',
+    'time.hours': 'hours',
+    'time.minutes': 'minutes',
+    'prayers.list.title': 'Islamic Prayers',
+    'prayers.time.dawn': 'Dawn',
+    'prayers.time.midday': 'Midday',
+    'prayers.time.afternoon': 'Afternoon',
+    'prayers.time.sunset': 'Sunset',
+    'prayers.time.night': 'Night',
+    'prayers.time.morning': 'Morning',
+    'prayers.time.anytime': 'Any time',
+    'prayers.time.ramadan.nights': 'Ramadan nights',
+    'prayers.time.after.isha': 'After Isha',
+    'prayers.time.before.fajr': 'Before Fajr',
+    'prayers.time.before.dhuhr': 'Before Dhuhr',
+    'prayers.time.after.dhuhr': 'After Dhuhr',
+    'prayers.time.after.maghrib': 'After Maghrib',
+    'player.play': 'Play',
+    'player.pause': 'Pause',
+    'room.not.found.text': 'The room could not be found. Please check the URL or go back to the room selector.',
+    'tetris.controls': 'Controls: W (rotate) - A/D (move) - S (down) - Space (drop) - P (pause)',
+    'tetris.level.hint': 'Place 150 blocks to reach the next level!',
+    'tetris.blocks.remaining': 'blocks remaining',
   },
   ru: {
     // Navigation & General
@@ -969,21 +1025,59 @@ const translations = {
   }
 };
 
+// Languages with a hand-written dictionary below.
+const DICT_LANGUAGES = ['en', 'ru', 'nl', 'fr', 'de'];
+// Right-to-left scripts among the catalog. The room layout stays LTR
+// (flipping it would break the positioned room widgets); text blocks
+// use dir="auto" so RTL text still renders correctly.
+export const RTL_LANGUAGES = ['ur', 'fa', 'ps', 'ug', 'he', 'ku'];
+
 export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguage] = useState<Language>(() => {
     const saved = localStorage.getItem('app-language');
     return saved && LANGUAGE_CODES.includes(saved) ? saved : 'en';
   });
+  // Machine-translated UI strings for languages without a dictionary:
+  // English source text -> translated text.
+  const [mtStrings, setMtStrings] = useState<Record<string, string>>({});
 
   const handleSetLanguage = useCallback((lang: Language) => {
     setLanguage(lang);
     localStorage.setItem('app-language', lang);
   }, []);
 
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const dict = translations as Record<string, Record<string, string>>;
+    if (language === 'en') {
+      setMtStrings({});
+      return;
+    }
+    // Skip room names/descriptions (owner will redo rooms later) and the
+    // long main-page message is included; MT chunks it by sentence.
+    const sources = Object.entries(dict.en)
+      .filter(([key]) => !dict[language]?.[key])
+      .filter(([key]) => !key.startsWith('room.') || key === 'room.back' || key.startsWith('room.quran') || key.startsWith('room.audio') || key.startsWith('room.not') || key.startsWith('room.lighting') || key.startsWith('room.reload'))
+      .map(([, value]) => value);
+    translateBatch(sources, language, (partial) => {
+      if (!cancelled) setMtStrings(partial);
+    }).then((all) => {
+      if (!cancelled) setMtStrings(all);
+    }).catch(() => { /* stay English */ });
+    return () => { cancelled = true; };
+  }, [language]);
+
   const t = useCallback((key: string): string => {
     const dict = translations as Record<string, Record<string, string>>;
-    return dict[language]?.[key] ?? dict.en?.[key] ?? key;
-  }, [language]);
+    const own = dict[language]?.[key];
+    if (own) return own;
+    const english = dict.en?.[key] ?? key;
+    return mtStrings[english] ?? english;
+  }, [language, mtStrings]);
 
   const value = useMemo(() => ({
     language,

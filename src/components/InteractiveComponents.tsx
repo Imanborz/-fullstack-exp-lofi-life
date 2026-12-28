@@ -15,6 +15,7 @@ const ClockWidget = React.memo(({ position, isDragging, onMouseDown, onTouchStar
   onMouseDown: (e: React.MouseEvent) => void;
   onTouchStart: (e: React.TouchEvent) => void;
 }) => {
+  const { language } = useTranslation();
   const [time, setTime] = useState(new Date());
   useEffect(() => {
     const t = setInterval(() => setTime(new Date()), 1000);
@@ -29,13 +30,13 @@ const ClockWidget = React.memo(({ position, isDragging, onMouseDown, onTouchStar
     >
       <div className="bg-black/70 backdrop-blur-sm rounded-xl shadow-lg border border-white/20 px-2 py-2 sm:px-4 sm:py-3 text-white min-w-[100px] sm:min-w-[140px]">
         <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
-          {time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}
+          {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
         </div>
         <div className="text-[8px] sm:text-[10px] text-white/60 text-center mt-1 font-mono">
           {time.toLocaleTimeString('en-US', { second: '2-digit' }).slice(-2)}s
         </div>
         <div className="text-[10px] sm:text-xs text-white/50 text-center mt-1">
-          {time.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}
+          {time.toLocaleDateString(language, { weekday: 'short', day: 'numeric', month: 'short' })}
         </div>
       </div>
     </div>
@@ -58,7 +59,7 @@ interface InteractiveComponentsProps {
 }
 
 export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const quranAudio = useQuranAudio();
   const [dragState, setDragState] = useState<string | null>(null);
   const [hasDragged, setHasDragged] = useState(false);
@@ -324,7 +325,7 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
               <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-red-300 rounded-full"></div>
             </div>
             <div className="p-1 sm:p-2 text-white text-center">
-              <div className="text-[10px] sm:text-xs font-bold">{calendarTime.toLocaleDateString('en', { month: 'short' }).toUpperCase()}</div>
+              <div className="text-[10px] sm:text-xs font-bold">{calendarTime.toLocaleDateString(language, { month: 'short' }).toUpperCase()}</div>
               <div className="text-base sm:text-xl font-bold leading-none">{calendarTime.getDate()}</div>
               <div className="text-[10px] sm:text-xs">{calendarTime.getFullYear()}</div>
             </div>

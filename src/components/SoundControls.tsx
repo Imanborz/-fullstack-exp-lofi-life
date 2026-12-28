@@ -55,7 +55,7 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <Card className="w-80 p-4 bg-white backdrop-blur-sm border border-gray-300 shadow-xl">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-gray-900">Sound Controls</h3>
+          <h3 className="text-lg font-semibold text-gray-900">{t('sound.controls')}</h3>
           <Button
             variant="ghost"
             size="sm"

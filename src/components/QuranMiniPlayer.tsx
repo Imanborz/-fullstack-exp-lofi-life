@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useQuranAudio } from "@/contexts/QuranAudioContext";
 import { RECITERS } from "@/lib/quranRecitation";
+import { useTranslation } from "@/contexts/TranslationContext";
 import { Loader2, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 
 export default function QuranMiniPlayer() {
@@ -25,6 +26,7 @@ export default function QuranMiniPlayer() {
     nextVerse,
     previousVerse,
   } = useQuranAudio();
+  const { t } = useTranslation();
 
   if (!isLoaded || currentSurah === null) return null;
 
@@ -37,7 +39,7 @@ export default function QuranMiniPlayer() {
           {currentSurah}. {currentSurahName ?? ""}
         </div>
         <div className="truncate text-xs text-muted-foreground">
-          Verse {currentVerse + 1}
+          {t('player.verse')} {currentVerse + 1}
           {totalVerses > 0 ? ` / ${totalVerses}` : ""}
           {reciter ? ` · ${reciter.shortName}` : ""}
         </div>
@@ -49,7 +51,7 @@ export default function QuranMiniPlayer() {
         onClick={previousVerse}
         disabled={currentVerse === 0}
         className="h-9 w-9 shrink-0"
-        title="Previous verse"
+        title={t('player.previous.verse')}
       >
         <SkipBack className="h-4 w-4" />
       </Button>
@@ -59,7 +61,7 @@ export default function QuranMiniPlayer() {
         onClick={isPlaying ? pause : resume}
         disabled={isLoading}
         className="h-10 w-10 shrink-0"
-        title={isPlaying ? "Pause" : "Play"}
+        title={isPlaying ? t('player.pause') : t('player.play')}
       >
         {isLoading ? (
           <Loader2 className="h-5 w-5 animate-spin" />
@@ -75,7 +77,7 @@ export default function QuranMiniPlayer() {
         onClick={nextVerse}
         disabled={totalVerses > 0 && currentVerse >= totalVerses - 1}
         className="h-9 w-9 shrink-0"
-        title="Next verse"
+        title={t('player.next.verse')}
       >
         <SkipForward className="h-4 w-4" />
       </Button>
@@ -84,7 +86,7 @@ export default function QuranMiniPlayer() {
         size="icon"
         onClick={stop}
         className="h-9 w-9 shrink-0"
-        title="Stop recitation"
+        title={t('player.stop')}
       >
         <X className="h-4 w-4" />
       </Button>

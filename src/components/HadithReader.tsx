@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useTranslation } from '@/contexts/TranslationContext';
+import { translateText } from '@/lib/machineTranslate';
 import { ChevronLeft, ChevronRight, Copy, Loader2, Share2, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -123,6 +124,20 @@ const collectionNames: Record<string, string> = {
   muslim: 'Sahih Muslim',
 };
 
+// Official hadith translations in the fawazahmed0 hadith-api. Verified
+// against editions.json: BOTH Bukhari and Muslim exist in exactly these
+// languages (plus Arabic). Site language -> edition prefix.
+const HADITH_EDITIONS: Record<string, string> = {
+  bn: 'ben',
+  en: 'eng',
+  fr: 'fra',
+  id: 'ind',
+  ru: 'rus',
+  ta: 'tam',
+  tr: 'tur',
+  ur: 'urd',
+};
+
 // Cache for API hadith
 const hadithCache = new Map<string, Hadith[]>();
 
@@ -130,10 +145,12 @@ const hadithCache = new Map<string, Hadith[]>();
 const COLLECTION_OFFSET: Record<string, number> = { bukhari: 0, muslim: 92 };
 const COLLECTION_TOTALS: Record<string, number> = { bukhari: 7275, muslim: 7190 };
 
-async function fetchHadithFromAPI(collection: string, page: number, limit: number = 10): Promise<{ hadith: Hadith[], total: number }> {
-  const cacheKey = `${collection}_${page}_${limit}`;
+async function fetchHadithFromAPI(collection: string, page: number, limit: number = 10, language: string = 'en'): Promise<{ hadith: Hadith[], total: number, autoTranslated: boolean }> {
+  const edition = HADITH_EDITIONS[language];
+  const autoTranslated = !edition && language !== 'en';
+  const cacheKey = `${collection}_${page}_${limit}_${language}`;
   if (hadithCache.has(cacheKey)) {
-    return { hadith: hadithCache.get(cacheKey)!, total: COLLECTION_TOTALS[collection] || 7000 };
+    return { hadith: hadithCache.get(cacheKey)!, total: COLLECTION_TOTALS[collection] || 7000, autoTranslated };
   }
 
   try {
@@ -151,7 +168,7 @@ async function fetchHadithFromAPI(collection: string, page: number, limit: numbe
       for (let i = 0; i < batchSize; i++) {
         const num = start + b + i;
         engBatch.push(
-          fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-${slug}/${num}.json`)
+          fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${edition ?? 'eng'}-${slug}/${num}.json`)
             .then(r => r.ok ? r.json() : null)
             .catch(() => null)
         );
@@ -179,7 +196,10 @@ async function fetchHadithFromAPI(collection: string, page: number, limit: numbe
         if (!h) continue;
 
         const arabicText = ar?.text || '';
-        const translationText = h.text || '';
+        let translationText = h.text || '';
+        if (autoTranslated && translationText) {
+          translationText = await translateText(translationText, language);
+        }
 
         // Skip empty hadith (e.g. Muslim introduction entries)
         if (!translationText && !arabicText) continue;
@@ -202,13 +222,22 @@ async function fetchHadithFromAPI(collection: string, page: number, limit: numbe
 
     if (hadithList.length > 0) {
       hadithCache.set(cacheKey, hadithList);
-      return { hadith: hadithList, total: COLLECTION_TOTALS[collection] || 7000 };
+      return { hadith: hadithList, total: COLLECTION_TOTALS[collection] || 7000, autoTranslated };
     }
   } catch (err) {
     console.warn('Failed to fetch hadith from API:', err);
   }
 
-  return { hadith: fallbackHadith[collection] || [], total: fallbackHadith[collection]?.length || 5 };
+  const fallback = fallbackHadith[collection] || [];
+  if (autoTranslated) {
+    const translated = await Promise.all(fallback.map(async (h) => ({
+      ...h,
+      translation: await translateText(h.translation, language),
+      translationWords: undefined,
+    })));
+    return { hadith: translated, total: translated.length, autoTranslated };
+  }
+  return { hadith: fallback, total: fallback.length, autoTranslated };
 }
 
 export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, collection }) => {
@@ -222,6 +251,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [showJumpDialog, setShowJumpDialog] = useState(false);
+  const [autoTranslated, setAutoTranslated] = useState(false);
   const [jumpInput, setJumpInput] = useState('');
   const PAGE_SIZE = 10;
 
@@ -232,9 +262,10 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   const loadHadith = useCallback(async (page: number) => {
     setLoading(true);
     try {
-      const result = await fetchHadithFromAPI(collection, page, PAGE_SIZE);
+      const result = await fetchHadithFromAPI(collection, page, PAGE_SIZE, language);
       setHadithList(result.hadith);
       setTotalHadith(result.total);
+      setAutoTranslated(result.autoTranslated);
       if (targetIndexRef.current !== null) {
         setCurrentHadithIndex(targetIndexRef.current);
         targetIndexRef.current = null;
@@ -245,7 +276,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
       // Keep fallback data
     }
     setLoading(false);
-  }, [collection]);
+  }, [collection, language]);
 
   useEffect(() => {
     if (isVisible) {
@@ -356,7 +387,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-border shrink-0">
           <div>
-            <h2 className="text-xl font-bold text-foreground">{collectionNames[collection]}</h2>
+            <h2 className="text-xl font-bold text-foreground">{t(collection === 'bukhari' ? 'hadith.bukhari' : 'hadith.muslim')}</h2>
             <p className="text-sm text-muted-foreground">
               {loading ? t('quran.loading') : `${t('hadith.number')} ${globalIndex} ${t('hadith.of')} ${totalHadith || hadithList.length}`}
             </p>
@@ -406,8 +437,12 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
             <div
               className="mb-6 leading-relaxed text-foreground"
               style={{ fontSize: `${fontSize}px` }}
+              dir="auto"
             >
               {renderTextWithHighlight(currentHadith.translation, currentHadith.translationWords, 'translation')}
+              {autoTranslated && (
+                <p className="mt-2 text-xs text-muted-foreground italic">{t('hadith.auto.translated')}</p>
+              )}
             </div>
 
             {/* Attribution */}
@@ -418,7 +453,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
           </div>
         ) : (
           <div className="p-6 text-center text-muted-foreground">
-            No hadith available.
+            {t('hadith.none')}
           </div>
         )}
         <div className="border-t border-border p-4 space-y-4 shrink-0">

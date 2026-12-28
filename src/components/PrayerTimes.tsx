@@ -19,7 +19,7 @@ interface AladhanTimings {
 }
 
 export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [cityName, setCityName] = useState('');
   const [currentTime, setCurrentTime] = useState(new Date());
   const [locationError, setLocationError] = useState(false);
@@ -162,7 +162,7 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-primary" />
               <span className="font-mono text-lg">
-                {currentTime.toLocaleTimeString()}
+                {currentTime.toLocaleTimeString(language)}
               </span>
             </div>
           </Card>

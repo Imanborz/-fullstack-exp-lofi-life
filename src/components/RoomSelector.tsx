@@ -780,7 +780,7 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
               className="flex items-center gap-1 px-2 sm:px-4"
             >
               <ChevronLeft className="w-3 h-3 sm:w-4 sm:h-4" />
-              <span className="hidden sm:inline">Previous</span>
+              <span className="hidden sm:inline">{t('nav.previous')}</span>
             </Button>
 
             <span className="text-xs sm:text-sm text-muted-foreground px-2">
@@ -793,7 +793,7 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
               size="sm"
               className="flex items-center gap-1 px-2 sm:px-4"
             >
-              <span className="hidden sm:inline">Next</span>
+              <span className="hidden sm:inline">{t('nav.next')}</span>
               <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4" />
             </Button>
           </div>

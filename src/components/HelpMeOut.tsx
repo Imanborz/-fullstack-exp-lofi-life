@@ -95,7 +95,7 @@ export const HelpMeOut = () => {
                   <div className="flex items-center gap-3 p-3 bg-muted rounded-lg">
                     <Mail className="h-5 w-5 text-primary" />
                     <div>
-                      <p className="text-sm font-medium">Email</p>
+                      <p className="text-sm font-medium">{t('help.email')}</p>
                       <p className="text-sm text-muted-foreground">
                         Abakatoviman2001@gmail.com
                       </p>

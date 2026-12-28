@@ -662,12 +662,12 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
     return (
       <div className="min-h-screen bg-gradient-cozy flex items-center justify-center p-4">
         <Card className="max-w-md w-full p-6 text-center">
-          <h2 className="text-2xl font-bold text-foreground mb-4">Room Not Found</h2>
+          <h2 className="text-2xl font-bold text-foreground mb-4">{t('room.not.found')}</h2>
           <p className="text-muted-foreground mb-6">
-            The room "{roomId}" could not be found. Please check the URL or go back to the room selector.
+            {t('room.not.found.text')}
           </p>
           <Button onClick={onBack} className="w-full">
-            Back to Room Selector
+            {t('room.back.selector')}
           </Button>
         </Card>
       </div>
@@ -801,7 +801,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
             variant="secondary"
             size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground"
-            title="Reload page if room or Quran isn't loading"
+            title={t('room.reload.hint')}
           >
             <RotateCcw className="w-4 h-4" />
           </Button>
@@ -823,7 +823,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
       {roomId === "rgb-room" && (
         <Card className="absolute top-1/2 right-4 sm:right-6 p-3 bg-card/80 backdrop-blur-sm border-border/50 transform -translate-y-1/2">
           <h4 className="text-sm font-semibold text-card-foreground mb-2">
-            Lighting
+            {t('room.lighting')}
           </h4>
           <div className="flex flex-col gap-2">
             <Button
@@ -833,7 +833,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
               className="w-full justify-start text-xs"
             >
               <span className="w-3 h-3 rounded-full bg-gray-400 mr-2" />
-              Default
+              {t('theme.default')}
             </Button>
             {COLOR_OPTIONS.map((c) => (
               <Button

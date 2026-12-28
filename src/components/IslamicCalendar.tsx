@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Separator } from "@/components/ui/separator";
 import { Star } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useTranslation } from '@/contexts/TranslationContext';
 
 interface IslamicCalendarProps {
   isOpen: boolean;
@@ -42,6 +43,17 @@ const getUpcomingIslamicEvents = () => {
   }).slice(0, 8); // Show next 8 upcoming events
 };
 
+const formatEventDate = (date: string, language: string): string => {
+  const range = date.match(/^([A-Za-z]+) (\d+)-(\d+), (\d{4})$/);
+  const fmt = (d: Date) => d.toLocaleDateString(language, { month: 'long', day: 'numeric', year: 'numeric' });
+  if (range) {
+    const [, month, from, to, year] = range;
+    return `${fmt(new Date(`${month} ${from}, ${year}`))} - ${fmt(new Date(`${month} ${to}, ${year}`))}`;
+  }
+  const parsed = new Date(date);
+  return isNaN(parsed.getTime()) ? date : fmt(parsed);
+};
+
 const getCurrentIslamicDate = () => {
   const now = new Date();
   // More accurate Islamic calendar calculation
@@ -78,6 +90,7 @@ const getCurrentIslamicDate = () => {
 };
 
 export const IslamicCalendar = ({ isOpen, onClose }: IslamicCalendarProps) => {
+  const { t, language } = useTranslation();
   const [timeToRamadan, setTimeToRamadan] = useState('');
   const [currentIslamicDate, setCurrentIslamicDate] = useState(getCurrentIslamicDate());
   const [islamicEvents] = useState(getUpcomingIslamicEvents());
@@ -96,9 +109,9 @@ export const IslamicCalendar = ({ isOpen, onClose }: IslamicCalendarProps) => {
         const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
         const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
 
-        setTimeToRamadan(`${days} days, ${hours} hours, ${minutes} minutes`);
+        setTimeToRamadan(`${days} ${t('time.days')}, ${hours} ${t('time.hours')}, ${minutes} ${t('time.minutes')}`);
       } else {
-        setTimeToRamadan('Ramadan has passed this year');
+        setTimeToRamadan(t('calendar.ramadan.passed'));
       }
     };
 
@@ -106,7 +119,7 @@ export const IslamicCalendar = ({ isOpen, onClose }: IslamicCalendarProps) => {
     const timer = setInterval(updateTime, 60000); // Update every minute
 
     return () => clearInterval(timer);
-  }, [isOpen]);
+  }, [isOpen, t]);
 
   const getEventTypeColor = (type: string) => {
     switch (type) {
@@ -124,7 +137,7 @@ export const IslamicCalendar = ({ isOpen, onClose }: IslamicCalendarProps) => {
       <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-center text-lg font-bold">
-            📅 Islamic Calendar
+            📅 {t('calendar.title')}
           </DialogTitle>
         </DialogHeader>
 
@@ -134,7 +147,7 @@ export const IslamicCalendar = ({ isOpen, onClose }: IslamicCalendarProps) => {
             <div className="text-center">
               <div className="flex items-center justify-center gap-2 mb-2">
                 <span className="text-xl">🌙</span>
-                <h3 className="font-semibold text-primary">Today's Islamic Date</h3>
+                <h3 className="font-semibold text-primary">{t('calendar.today')}</h3>
               </div>
               <p className="text-xl font-bold">
                 {currentIslamicDate.day} {currentIslamicDate.month}
@@ -150,7 +163,7 @@ export const IslamicCalendar = ({ isOpen, onClose }: IslamicCalendarProps) => {
             <div className="text-center">
               <div className="flex items-center justify-center gap-2 mb-2">
                 <span className="text-xl">🌙</span>
-                <h3 className="font-semibold text-purple-800">Next Ramadan</h3>
+                <h3 className="font-semibold text-purple-800">{t('calendar.next.ramadan')}</h3>
               </div>
               <p className="text-sm text-purple-600 font-medium">
                 {timeToRamadan}
@@ -164,7 +177,7 @@ export const IslamicCalendar = ({ isOpen, onClose }: IslamicCalendarProps) => {
           <div>
             <h3 className="font-semibold mb-3 flex items-center gap-2">
               <Star className="w-4 h-4 text-primary" />
-              Upcoming Islamic Events
+              {t('calendar.upcoming')}
             </h3>
             <div className="space-y-2">
               {islamicEvents.map((event, index) => (
@@ -174,7 +187,7 @@ export const IslamicCalendar = ({ isOpen, onClose }: IslamicCalendarProps) => {
                       <span className="text-lg">{event.icon}</span>
                       <div>
                         <h4 className="font-medium">{event.name}</h4>
-                        <p className="text-sm text-muted-foreground">{event.date}</p>
+                        <p className="text-sm text-muted-foreground">{formatEventDate(event.date, language)}</p>
                       </div>
                     </div>
                     <Badge
@@ -190,7 +203,7 @@ export const IslamicCalendar = ({ isOpen, onClose }: IslamicCalendarProps) => {
           </div>
 
           <div className="text-xs text-muted-foreground text-center">
-            Dates are approximate and may vary based on moon sighting. Please verify with your local Islamic authority.
+            {t('calendar.disclaimer')}
           </div>
         </div>
       </DialogContent>
