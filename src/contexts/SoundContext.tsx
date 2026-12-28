@@ -5,7 +5,7 @@ import { roomById } from '@/lib/rooms';
 // Calm-room defaults: ambient sound is a soft white-noise bed under the
 // recitation, so sliders start low (15-35). Only storm rooms start higher.
 export const DEFAULT_SOUND_VOLUMES: Record<string, number> = {
-  rain: 35, thunder: 45, wind: 25, fireplace: 35, birds: 20, crickets: 20,
+  rain: 35, thunder: 45, wind: 25, 'wind-rain': 35, fireplace: 35, birds: 20, crickets: 20,
   waves: 35, crowd: 25, ball: 25, train: 30, city: 25,
   pages: 25, kitchen: 25, forest: 30, pool: 30,
 };

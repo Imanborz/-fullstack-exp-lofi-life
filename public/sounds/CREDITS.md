@@ -9,7 +9,13 @@ true peak -3 dB) for use as quiet room ambience. No synthesized sounds are used.
 | `rain-1.mp3` (60s) | Gentle Rain from Window.wav | https://freesound.org/people/YostPeter/sounds/523405/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
 | `rain-2.mp3` (60s) | Rain_Hitting_Window_9 | https://freesound.org/people/SignatureSoundsOrg/sounds/869851/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
 | `rain-3.mp3` (60s) | Rain sound effect - Gentle rain on window | https://freesound.org/people/Legnalegna55/sounds/553390/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
-| `wind-soft.mp3` (26s) | Soft Wind | https://freesound.org/people/florianreichelt/sounds/459977/ | CC0 1.0 | 13s ping-pong loop (forward + reversed, from 0s) |
+| `wind-pines.mp3` (60s) | breeze.wav (breeze through the pines) | https://freesound.org/people/keweldog/sounds/181801/ | CC0 1.0 | 30s ping-pong loop from 5s; forest/autumn/tree-window rooms |
+| `wind-cold.mp3` (60s) | a gentle breeze, wind 1 | https://freesound.org/people/mario1298/sounds/181250/ | CC0 1.0 | 30s ping-pong loop from 10s; snow/cold-night rooms |
+| `wind-outside.mp3` (56s) | a gentle breeze, wind 2 | https://freesound.org/people/mario1298/sounds/181251/ | CC0 1.0 | 28s ping-pong loop from 2s; balcony/outside scenes |
+| `wind-warm.mp3` (60s) | a gentle breeze, wind 6 | https://freesound.org/people/mario1298/sounds/181255/ | CC0 1.0 | 30s ping-pong loop from 10s; warm inside rooms |
+| `wind-trees.mp3` (60s) | Soft Wind Trees Moving Ambience.wav | https://freesound.org/people/jordir/sounds/360568/ | CC0 1.0 | 30s ping-pong loop from 5s; forest places |
+| `wind-rain-combo.mp3` (60s) | Soft Wind in the Trees - Leaves rustle | https://freesound.org/people/Borgory/sounds/751473/ | CC0 1.0 | 30s ping-pong loop from 10s; wind+heavy-rain combo slot |
+| `wind-leaves.mp3` (60s) | Leaves Rustling | https://freesound.org/people/ericnorcross81/sounds/570759/ | CC0 1.0 | 30s ping-pong loop from 5s; outside autumn/dry leaves |
 | `wind-heavy.mp3` (52s) | Wind Soft Breeze, Synthesized | https://freesound.org/people/Qvantor/sounds/877971/ | CC0 1.0 | 26.3s ping-pong loop (forward + reversed) |
 | `pages-1.mp3` (0s) | Singular Page Turn.wav | https://freesound.org/people/Flem0527/sounds/630019/ | CC0 1.0 | one-shot, silence-trimmed |
 | `pages-2.mp3` (1s) | Single Page Turn | https://freesound.org/people/esperantist/sounds/885858/ | CC0 1.0 | one-shot, silence-trimmed |

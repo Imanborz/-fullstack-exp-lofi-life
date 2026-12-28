@@ -6,7 +6,7 @@
 import { perceptualGain } from './volumeCurve';
 
 export const SOUND_LABELS: Record<string, string> = {
-  rain: 'Rain', thunder: 'Thunder', wind: 'Wind', fireplace: 'Fireplace',
+  rain: 'Rain', thunder: 'Thunder', wind: 'Wind', 'wind-rain': 'Wind & rain', fireplace: 'Fireplace',
   birds: 'Birds outside', crickets: 'Crickets', waves: 'Waves',
   crowd: 'Crowd murmur', ball: 'Ball sounds', train: 'Train',
   city: 'City murmur', pages: 'Page turns', kitchen: 'Kitchen sounds',
@@ -23,18 +23,32 @@ export interface RoomSoundContext {
 // loudness-normalized to about -23 LUFS, so trims stay close to 1; the
 // curve + calm defaults keep them a soft background bed.
 const SOUND_TRIM: Record<string, number> = {
-  rain: 0.9, thunder: 0.9, wind: 0.8, fireplace: 0.9, birds: 0.8,
+  rain: 0.9, thunder: 0.9, wind: 0.8, 'wind-rain': 0.85, fireplace: 0.9, birds: 0.8,
   crickets: 0.8, waves: 0.9, crowd: 0.75, ball: 0.85, train: 0.8,
   city: 0.75, pages: 0.9, kitchen: 0.8, forest: 0.8, pool: 0.75,
 };
 const trimFor = (id: string) => SOUND_TRIM[id] ?? 0.8;
 
-// Rooms where the heavy-wind recording fits; everywhere else soft wind.
+// Wind variants, auditioned and assigned by Iman (2026-12-28):
+//  wind-pines  breeze through pines — forest/autumn/tree-window/balcony-nature
+//  wind-cold   gentle breeze 1 — cold outside-looking rooms (snow/night)
+//  wind-outside gentle breeze 2 — balcony/outside scenes, not inside rooms
+//  wind-warm   gentle breeze 6 — warm-environment inside rooms, night
+//  wind-trees  soft wind in trees — forest places
+//  wind-rain-combo wind+heavy-rain — combo slot replacing separate rain
+//  wind-leaves leaves rustling — outside among autumn/dry leaves
+//  wind-heavy  earlier pick — beach/storm/desert exposed places
 const HEAVY_WIND_ROOMS = new Set([
   'thunderstorm-room', 'beach-hut', 'surf', 'boat-deck', 'dubai-wind',
   'desert-camp', 'sahara-dunes', 'antarctica-aurora', 'iceland-northern-lights',
-  'grand-canyon', 'cycling', 'mountain-lodge', 'ski-lodge',
+  'grand-canyon',
 ]);
+// Heavy-rain-night / winter-cold rooms: combo recording occupies the
+// wind-rain slot instead of separate rain + wind sliders.
+const WIND_RAIN_COMBO_ROOMS = new Set(['snowy-cabin-window', 'winter-fireplace', 'night-train-cabin']);
+const FOREST_WIND_ROOMS = new Set(['forest-cabin', 'treehouse', 'spring-garden-room']);
+const OUTSIDE_WIND_ROOMS = new Set(['city-balcony', 'golf', 'tennis', 'archery-range', 'cycling']);
+const LEAVES_WIND_ROOMS = new Set(['treehouse']);
 // Rooms where a real match ambience fits the crowd slider.
 const MATCH_CROWD_ROOMS = new Set(['soccer', 'american-football', 'basketball', 'volleyball', 'ice-hockey']);
 
@@ -47,6 +61,23 @@ const pick = <T,>(options: T[], seed: string): T => options[hash(seed) % options
 
 interface SoundFile { file: string; kind: 'loop' | 'oneshot'; minGapMs?: number; maxGapMs?: number; firstGapMs?: [number, number]; }
 
+/** Wind recording for a room, per Iman's audition verdicts above. */
+const windFileFor = (ctx: RoomSoundContext): string => {
+  const id = ctx.roomId;
+  const fx = ctx.effects ?? [];
+  if (WIND_RAIN_COMBO_ROOMS.has(id)) return 'wind-rain-combo';
+  if (HEAVY_WIND_ROOMS.has(id)) return 'wind-heavy';
+  if (LEAVES_WIND_ROOMS.has(id)) return 'wind-leaves';
+  if (id === 'autumn-leaves-room') return 'wind-pines'; // trees outside the window
+  if (FOREST_WIND_ROOMS.has(id)) return pick(['wind-pines', 'wind-trees'], `${id}:wind`);
+  // Cold outside-looking rooms: snow, aurora, cold nights.
+  if (fx.includes('snow') || fx.includes('aurora') || id.includes('night') && ctx.category === 'outside') return 'wind-cold';
+  // Balcony / outside scenes (you are outside yourself), incl. windy city views.
+  if (OUTSIDE_WIND_ROOMS.has(id) || ctx.category === 'outside' || ctx.category === 'worlds' || fx.includes('wind')) return 'wind-outside';
+  // Warm-environment inside rooms (chilling, cities, indoor sports/mechanics).
+  return 'wind-warm';
+};
+
 /** Which recording(s) a sound slider plays in a given room. Variants are
  *  chosen deterministically from the room id, so each room keeps its own
  *  rain/page/fireplace/city recording across visits. */
@@ -55,7 +86,8 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
   switch (id) {
     // Iman auditioned all three rain recordings: 1 and 3 preferred.
     case 'rain': return [{ file: pick(['rain-1', 'rain-3', 'rain-1', 'rain-3', 'rain-2'], seed), kind: 'loop' }];
-    case 'wind': return [{ file: HEAVY_WIND_ROOMS.has(ctx.roomId) ? 'wind-heavy' : 'wind-soft', kind: 'loop' }];
+    case 'wind-rain': return [{ file: 'wind-rain-combo', kind: 'loop' }];
+    case 'wind': return [{ file: windFileFor(ctx), kind: 'loop' }];
     case 'pages': return [{ file: pick(['pages-1', 'pages-2', 'pages-3'], seed), kind: 'oneshot', minGapMs: 10000, maxGapMs: 10000, firstGapMs: [3000, 9000] }];
     case 'thunder': return [
       { file: 'thunder-1', kind: 'oneshot', minGapMs: 15000, maxGapMs: 35000, firstGapMs: [4000, 12000] },

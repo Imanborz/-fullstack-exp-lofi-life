@@ -119,8 +119,7 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "train",
-   "rain",
-   "wind"
+   "wind-rain"
   ]
  },
  {
@@ -186,8 +185,7 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "wind",
-   "rain",
+   "wind-rain",
    "pages"
   ]
  },
@@ -255,7 +253,8 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "rain",
    "forest",
-   "birds"
+   "birds",
+   "wind"
   ]
  },
  {
@@ -271,9 +270,8 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "wind",
+   "wind-rain",
    "fireplace",
-   "rain",
    "pages"
   ]
  },
@@ -734,7 +732,8 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "fireplace",
    "crickets",
-   "forest"
+   "forest",
+   "wind"
   ]
  },
  {
@@ -750,7 +749,8 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "forest",
    "birds",
-   "crickets"
+   "crickets",
+   "wind"
   ]
  },
  {
@@ -786,7 +786,8 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "forest",
    "birds",
-   "fireplace"
+   "fireplace",
+   "wind"
   ]
  },
  {

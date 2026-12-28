@@ -151,7 +151,7 @@ const translations = {
     'filter.worlds': 'Worlds',
     'filter.search.rooms': 'Search rooms...',
     'sound.quran': "Qur'an recitation",
-    'sound.rain': 'Rain', 'sound.thunder': 'Thunder', 'sound.wind': 'Wind',
+    'sound.rain': 'Rain', 'sound.thunder': 'Thunder', 'sound.wind': 'Wind', 'sound.wind-rain': 'Wind & rain',
     'sound.fireplace': 'Fireplace', 'sound.birds': 'Birds outside',
     'sound.crickets': 'Crickets', 'sound.waves': 'Waves',
     'sound.crowd': 'Crowd murmur', 'sound.ball': 'Ball sounds',
