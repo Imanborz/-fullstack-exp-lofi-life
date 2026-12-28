@@ -13,6 +13,8 @@ import { useQuranAudio } from "@/contexts/QuranAudioContext";
 import { useTranslation } from "@/contexts/TranslationContext";
 import { fetchSurahVerses, loadCachedSurah, VerseDTO } from "@/lib/quranApi";
 import { fetchVerseWords, RECITERS, VerseWords } from "@/lib/quranRecitation";
+import { LanguageSelector } from "./LanguageSelector";
+import { getLanguage } from "@/lib/languages";
 import { Loader2, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -179,7 +181,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
     setError(null);
 
     // Check cache first
-    const cached = loadCachedSurah(selectedSurah);
+    const cached = loadCachedSurah(selectedSurah, language);
     if (cached && mounted) {
       setVerses(cached);
       setLoading(false);
@@ -296,6 +298,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           </SelectContent>
         </Select>
 
+        <LanguageSelector compact />
+
         <Select
           value={String(quranAudio.reciterId)}
           onValueChange={(v) => quranAudio.setReciter(Number(v))}
@@ -405,7 +409,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   <p className="text-xs uppercase tracking-wide text-muted-foreground/60 mb-1">
                     {t('quran.translation.section')}
                   </p>
-                  {words && (
+                  {words && language === 'en' && (
                     <p className="text-sm font-medium">
                       {words.map((w) => (
                         <span key={w.position} className={wordClass(w.position)}>
@@ -414,8 +418,15 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                       ))}
                     </p>
                   )}
-                  <p className="text-sm text-muted-foreground">
+                  <p
+                    className={`text-base leading-relaxed text-foreground rounded px-1 -mx-1 transition-colors ${
+                      active ? "bg-accent/30 font-medium" : ""
+                    }`}
+                  >
                     {v.translation}
+                  </p>
+                  <p className="text-xs text-muted-foreground/70 mt-1">
+                    {getLanguage(language).name} · {getLanguage(language).translator}
                   </p>
                 </div>
               )}

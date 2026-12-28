@@ -1,6 +1,10 @@
+import { LANGUAGE_CODES } from '@/lib/languages';
 import React, { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
-export type Language = 'en' | 'ru' | 'nl' | 'fr' | 'de';
+// Any language from the catalog in @/lib/languages. UI strings exist for
+// en/ru/nl/fr/de; other languages fall back to English UI strings while
+// the Qur'an verse translation follows the selected language.
+export type Language = string;
 
 interface TranslationContextType {
   language: Language;
@@ -968,7 +972,7 @@ const translations = {
 export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguage] = useState<Language>(() => {
     const saved = localStorage.getItem('app-language');
-    return (saved as Language) || 'en';
+    return saved && LANGUAGE_CODES.includes(saved) ? saved : 'en';
   });
 
   const handleSetLanguage = useCallback((lang: Language) => {
@@ -978,7 +982,7 @@ export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   const t = useCallback((key: string): string => {
     const dict = translations as Record<string, Record<string, string>>;
-    return dict[language]?.[key] ?? key;
+    return dict[language]?.[key] ?? dict.en?.[key] ?? key;
   }, [language]);
 
   const value = useMemo(() => ({

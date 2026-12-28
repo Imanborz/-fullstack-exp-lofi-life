@@ -1,49 +1,105 @@
 import { Button } from '@/components/ui/button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Language, useTranslation } from '@/contexts/TranslationContext';
-import { Globe } from 'lucide-react';
-import React from 'react';
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useTranslation } from '@/contexts/TranslationContext';
+import {
+  CONTINENTS,
+  Continent,
+  getLanguage,
+  languagesForContinent,
+} from '@/lib/languages';
+import { Check, Globe } from 'lucide-react';
+import React, { useState } from 'react';
 
-const languages = [
-  { code: 'en' as Language, name: 'English', flag: '🇬🇧' },
-  { code: 'ru' as Language, name: 'Русский', flag: '🇷🇺' },
-];
-
-export const LanguageSelector: React.FC = () => {
+/**
+ * Language picker grouped by continent tabs, languages alphabetical
+ * inside each continent. Used on the main tab and inside the Qur'an
+ * reader; changing it switches the Qur'an verse translation too.
+ */
+export const LanguageSelector: React.FC<{ compact?: boolean }> = ({ compact }) => {
   const { language, setLanguage, t } = useTranslation();
-  const currentLanguage = languages.find(lang => lang.code === language);
+  const [open, setOpen] = useState(false);
+  const current = getLanguage(language);
+  const [tab, setTab] = useState<Continent>(current.continents[0]);
+
+  const handleOpenChange = (next: boolean) => {
+    if (next) setTab(getLanguage(language).continents[0]);
+    setOpen(next);
+  };
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="h-9 px-3 gap-2">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9 px-3 gap-2"
+          title={t('language.selector')}
+        >
           <Globe className="h-5 w-5" />
-          <span className="text-sm font-medium">{currentLanguage?.flag} {currentLanguage?.name}</span>
+          <span className="text-sm font-medium">
+            {compact ? current.nativeName : `${current.name} · ${current.nativeName}`}
+          </span>
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        {languages.map((lang) => (
-          <DropdownMenuItem
-            key={lang.code}
-            onClick={() => setLanguage(lang.code)}
-            className={`flex items-center justify-between ${language === lang.code ? 'bg-accent' : ''
-              }`}
-          >
-            <span className="flex items-center gap-2">
-              <span>{lang.flag}</span>
-              <span>{lang.name}</span>
-            </span>
-            {language === lang.code && (
-              <span className="text-xs text-muted-foreground">✓</span>
-            )}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-hidden flex flex-col">
+        <DialogHeader>
+          <DialogTitle>{t('language.selector')}</DialogTitle>
+        </DialogHeader>
+        <Tabs
+          value={tab}
+          onValueChange={(v) => setTab(v as Continent)}
+          className="flex flex-col min-h-0"
+        >
+          <TabsList className="flex flex-wrap h-auto justify-start">
+            {CONTINENTS.map((continent) => (
+              <TabsTrigger key={continent} value={continent} className="flex-1 min-w-[30%]">
+                {continent}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {CONTINENTS.map((continent) => (
+            <TabsContent
+              key={continent}
+              value={continent}
+              className="overflow-y-auto min-h-0 mt-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                {languagesForContinent(continent).map((lang) => {
+                  const selected = language === lang.code;
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(lang.code);
+                        setOpen(false);
+                      }}
+                      className={`flex items-center justify-between gap-2 rounded-md px-3 py-2 text-left transition-colors hover:bg-accent ${
+                        selected ? 'bg-accent ring-1 ring-accent-foreground/30' : ''
+                      }`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium truncate">{lang.name}</span>
+                        <span className="block text-xs text-muted-foreground truncate">
+                          {lang.nativeName}
+                        </span>
+                      </span>
+                      {selected && <Check className="h-4 w-4 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </TabsContent>
+          ))}
+        </Tabs>
+      </DialogContent>
+    </Dialog>
   );
 };

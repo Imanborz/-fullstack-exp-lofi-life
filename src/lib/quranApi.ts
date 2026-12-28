@@ -7,6 +7,7 @@ export interface VerseDTO {
 }
 
 import type { SurahData } from '../data/quranTexts';
+import { getLanguage } from './languages';
 
 // Lazy-load quranTexts (~2.4MB) — loaded only when needed
 let _localSurahData: Record<number, SurahData> | null = null;
@@ -28,9 +29,9 @@ const mem = new Map<string, VerseDTO[]>();
 const buildAudio = (s: number, a: number) =>
   `https://cdn.islamic.network/quran/audio/ayah/${RECITER}/${s}:${a}.mp3`;
 
-export function loadCachedSurah(surahId: string | number): VerseDTO[] | null {
+export function loadCachedSurah(surahId: string | number, language: string = 'en'): VerseDTO[] | null {
   try {
-    const raw = localStorage.getItem(`quran_surah_${surahId}`);
+    const raw = localStorage.getItem(`quran_surah_${surahId}_${language}`);
     if (raw) {
       const cached = JSON.parse(raw) as VerseDTO[];
       // Проверяем, что кэш содержит реальные тексты, а не placeholder
@@ -40,7 +41,7 @@ export function loadCachedSurah(surahId: string | number): VerseDTO[] | null {
       );
       if (hasPlaceholder) {
         console.log(`🗑️ Clearing cached placeholder data for surah ${surahId}`);
-        localStorage.removeItem(`quran_surah_${surahId}`);
+        localStorage.removeItem(`quran_surah_${surahId}_${language}`);
         return null;
       }
       return cached;
@@ -275,7 +276,45 @@ function enhanceTransliteration(text: string): string {
   }
 
   return text;
-} export async function fetchSurahVerses(
+}
+
+// Strip HTML tags (incl. <sup foot_note=...> footnote markers) and decode
+// the few entities Quran.com translations use.
+function stripTranslationHtml(text: string): string {
+  return text
+    .replace(/<sup[^>]*>.*?<\/sup>/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Verse translation for any catalog language via Quran.com API v4.
+// Returns null on failure so callers can fall back to local text.
+async function fetchVerseTranslation(
+  surahNumber: number,
+  language: string,
+): Promise<string[] | null> {
+  const { translationId } = getLanguage(language);
+  try {
+    const response = await fetch(
+      `https://api.quran.com/api/v4/quran/translations/${translationId}?chapter_number=${surahNumber}`,
+    );
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (!Array.isArray(data?.translations) || data.translations.length === 0) return null;
+    return data.translations.map((item: { text?: string }) =>
+      stripTranslationHtml(item.text || ''),
+    );
+  } catch (err) {
+    console.warn(`Failed to fetch ${language} translation for surah ${surahNumber}:`, err);
+    return null;
+  }
+}
+
+export async function fetchSurahVerses(
   surahId: string | number,
   language: string = 'en'
 ): Promise<VerseDTO[]> {
@@ -303,32 +342,16 @@ function enhanceTransliteration(text: string): string {
     // Конвертируем арабский текст напрямую в научную транслитерацию
     console.log(`🔤 Generating scientific transliteration for surah ${surahNumber}`);
 
-    // Для русского языка — загружаем перевод Кулиева с API
-    let russianTranslations: string[] | null = null;
-    if (language === 'ru') {
-      try {
-        console.log(`🇷🇺 Fetching Russian translation for surah ${surahNumber}...`);
-        const response = await fetch(
-          `https://api.alquran.cloud/v1/surah/${surahNumber}/ru.kuliev`
-        );
-        if (response.ok) {
-          const data = await response.json();
-          if (data.data && data.data.ayahs) {
-            russianTranslations = data.data.ayahs.map((ayah: any) => ayah.text || '');
-            console.log(`✅ Got Russian translation for surah ${surahNumber}`);
-          }
-        }
-      } catch (err) {
-        console.warn(`⚠️ Failed to fetch Russian translation for surah ${surahNumber}:`, err);
-      }
-    }
+    // Verse translation in the selected language (Quran.com API);
+    // falls back to the local (English) text if the fetch fails.
+    const verseTranslations = await fetchVerseTranslation(surahNumber, language);
 
     const verses: VerseDTO[] = surahData.texts.map((text, i) => {
       const transliteration = arabicToScientificTransliteration(text.arabic);
 
       return {
         arabic: text.arabic,
-        translation: russianTranslations && russianTranslations[i] ? russianTranslations[i] : text.translation,
+        translation: verseTranslations && verseTranslations[i] ? verseTranslations[i] : text.translation,
         transliteration: transliteration,
         audioUrl: buildAudio(surahNumber, i + 1),
       };
