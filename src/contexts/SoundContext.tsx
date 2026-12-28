@@ -2,10 +2,12 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { ambientEngine } from '@/lib/ambientAudio';
 import { roomById } from '@/lib/rooms';
 
+// Defaults are slider positions under the perceptual curve (v^2.2), so they
+// sit higher than the old linear values for a similar perceived level.
 export const DEFAULT_SOUND_VOLUMES: Record<string, number> = {
-  rain: 45, thunder: 40, wind: 35, fireplace: 45, birds: 30, crickets: 25,
-  waves: 40, crowd: 30, ball: 35, train: 40, city: 30, hum: 25,
-  flicker: 30, pages: 30, kitchen: 35, forest: 35, pool: 40,
+  rain: 60, thunder: 55, wind: 50, fireplace: 60, birds: 45, crickets: 40,
+  waves: 55, crowd: 45, ball: 50, train: 55, city: 45, hum: 40,
+  flicker: 45, pages: 45, kitchen: 50, forest: 50, pool: 55,
 };
 
 type RoomVolumes = Record<string, Record<string, number>>;
@@ -32,7 +34,7 @@ const load = <T,>(key: string, fallback: T): T => {
 
 export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [enabled, setEnabledState] = useState(() => load('ambient-enabled', true));
-  const [masterVolume, setMasterVolumeState] = useState(() => load('masterVolume', 70));
+  const [masterVolume, setMasterVolumeState] = useState(() => load('masterVolume', 80));
   const [isMasterMuted, setMasterMutedState] = useState(() => load('isMasterMuted', false));
   const [roomVolumes, setRoomVolumes] = useState<RoomVolumes>(() => load('room-sound-volumes', {}));
 
@@ -46,7 +48,7 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const room = roomById(roomId);
     const out: Record<string, number> = {};
     (room?.sounds ?? []).forEach((s) => {
-      out[s] = roomVolumes[roomId]?.[s] ?? DEFAULT_SOUND_VOLUMES[s] ?? 35;
+      out[s] = roomVolumes[roomId]?.[s] ?? DEFAULT_SOUND_VOLUMES[s] ?? 50;
     });
     return out;
   }, [roomVolumes]);

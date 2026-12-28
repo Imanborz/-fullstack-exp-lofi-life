@@ -20,6 +20,7 @@ import {
   saveReciterId,
   SURAH_ENGLISH_NAMES,
 } from "@/lib/quranRecitation";
+import { perceptualGain } from '@/lib/volumeCurve';
 import {
   createContext,
   useCallback,
@@ -99,7 +100,7 @@ export const QuranAudioProvider = ({
     const clamped = Math.max(0, Math.min(100, v));
     setVolumeState(clamped);
     localStorage.setItem('quran-volume', String(clamped));
-    if (audioRef.current) audioRef.current.volume = clamped / 100;
+    if (audioRef.current) audioRef.current.volume = perceptualGain(clamped / 100);
   }, []);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -113,7 +114,7 @@ export const QuranAudioProvider = ({
     if (!audioRef.current) {
       const audio = new Audio();
       audio.preload = "auto";
-      audio.volume = volumeRef.current / 100;
+      audio.volume = perceptualGain(volumeRef.current / 100);
       audioRef.current = audio;
     }
     return audioRef.current;

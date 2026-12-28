@@ -2,6 +2,8 @@
 // browser, so there are no audio files, licences or downloads involved.
 // (Replaces the old multi-MB .wav loops in public/sounds.)
 
+import { perceptualGain } from './volumeCurve';
+
 export const SOUND_LABELS: Record<string, string> = {
   rain: 'Rain', thunder: 'Thunder', wind: 'Wind', fireplace: 'Fireplace',
   birds: 'Birds outside', crickets: 'Crickets', waves: 'Waves',
@@ -23,8 +25,16 @@ class AmbientEngine {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.9;
-      this.master.connect(this.ctx.destination);
+      this.master.gain.value = perceptualGain(0.8) * 0.9;
+      // Gentle limiter so several sounds at 100% don't clip.
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -12;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.25;
+      this.master.connect(limiter);
+      limiter.connect(this.ctx.destination);
       const len = this.ctx.sampleRate * 2;
       this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noiseBuffer.getChannelData(0);
@@ -41,14 +51,14 @@ class AmbientEngine {
 
   setMaster(volume01: number, muted: boolean) {
     if (!this.ctx || !this.master) return;
-    this.master.gain.setTargetAtTime(muted ? 0 : volume01 * 0.9, this.ctx.currentTime, 0.05);
+    this.master.gain.setTargetAtTime(muted ? 0 : perceptualGain(volume01) * 0.9, this.ctx.currentTime, 0.05);
   }
 
   isPlaying(id: string) { return this.channels.has(id); }
 
   setVolume(id: string, volume01: number) {
     const ch = this.channels.get(id);
-    if (ch && this.ctx) ch.gain.gain.setTargetAtTime(volume01, this.ctx.currentTime, 0.05);
+    if (ch && this.ctx) ch.gain.gain.setTargetAtTime(perceptualGain(volume01), this.ctx.currentTime, 0.05);
   }
 
   stop(id: string) {
@@ -62,7 +72,7 @@ class AmbientEngine {
     if (this.channels.has(id)) { this.setVolume(id, volume01); return; }
     const ctx = this.ensure();
     const out = ctx.createGain();
-    out.gain.value = volume01;
+    out.gain.value = perceptualGain(volume01);
     out.connect(this.master!);
     const nodes: AudioNode[] = [out];
     const timers: number[] = [];
