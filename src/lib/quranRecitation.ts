@@ -1,0 +1,240 @@
+// src/lib/quranRecitation.ts
+// Data layer for word-by-word synced Qur'an recitation (Quran.com API v4).
+//
+// Two reciters are supported, both with full-surah audio and word-level
+// timing segments:
+//   7 = Mishary Rashid Alafasy (default)
+//   2 = Abdul Basit Abdul Samad (Murattal)
+
+export interface Reciter {
+  id: number;
+  name: string;
+  shortName: string;
+}
+
+export const RECITERS: Reciter[] = [
+  { id: 7, name: "Mishary Rashid Alafasy", shortName: "Alafasy" },
+  { id: 2, name: "Abdul Basit Abdul Samad", shortName: "Abdul Basit" },
+];
+
+export const DEFAULT_RECITER_ID = 7;
+const RECITER_STORAGE_KEY = "quran-reciter";
+
+export function loadSavedReciterId(): number {
+  try {
+    const saved = Number(localStorage.getItem(RECITER_STORAGE_KEY));
+    return RECITERS.some((r) => r.id === saved) ? saved : DEFAULT_RECITER_ID;
+  } catch {
+    return DEFAULT_RECITER_ID;
+  }
+}
+
+export function saveReciterId(id: number): void {
+  try {
+    localStorage.setItem(RECITER_STORAGE_KEY, String(id));
+  } catch {
+    // storage unavailable — choice just won't persist
+  }
+}
+
+export const SURAH_ENGLISH_NAMES: string[] = [
+  "Al-Fatihah", "Al-Baqarah", "Ali 'Imran", "An-Nisa", "Al-Ma'idah",
+  "Al-An'am", "Al-A'raf", "Al-Anfal", "At-Tawbah", "Yunus", "Hud",
+  "Yusuf", "Ar-Ra'd", "Ibrahim", "Al-Hijr", "An-Nahl", "Al-Isra",
+  "Al-Kahf", "Maryam", "Taha", "Al-Anbiya", "Al-Hajj", "Al-Mu'minun",
+  "An-Nur", "Al-Furqan", "Ash-Shu'ara", "An-Naml", "Al-Qasas",
+  "Al-Ankabut", "Ar-Rum", "Luqman", "As-Sajdah", "Al-Ahzab", "Saba",
+  "Fatir", "Ya-Sin", "As-Saffat", "Sad", "Az-Zumar", "Ghafir",
+  "Fussilat", "Ash-Shura", "Az-Zukhruf", "Ad-Dukhan", "Al-Jathiyah",
+  "Al-Ahqaf", "Muhammad", "Al-Fath", "Al-Hujurat", "Qaf",
+  "Adh-Dhariyat", "At-Tur", "An-Najm", "Al-Qamar", "Ar-Rahman",
+  "Al-Waqi'ah", "Al-Hadid", "Al-Mujadila", "Al-Hashr", "Al-Mumtahanah",
+  "As-Saff", "Al-Jumu'ah", "Al-Munafiqun", "At-Taghabun", "At-Talaq",
+  "At-Tahrim", "Al-Mulk", "Al-Qalam", "Al-Haqqah", "Al-Ma'arij",
+  "Nuh", "Al-Jinn", "Al-Muzzammil", "Al-Muddaththir", "Al-Qiyamah",
+  "Al-Insan", "Al-Mursalat", "An-Naba", "An-Nazi'at", "Abasa",
+  "At-Takwir", "Al-Infitar", "Al-Mutaffifin", "Al-Inshiqaq",
+  "Al-Buruj", "At-Tariq", "Al-A'la", "Al-Ghashiyah", "Al-Fajr",
+  "Al-Balad", "Ash-Shams", "Al-Layl", "Ad-Duha", "Ash-Sharh",
+  "At-Tin", "Al-Alaq", "Al-Qadr", "Al-Bayyinah", "Az-Zalzalah",
+  "Al-Adiyat", "Al-Qari'ah", "At-Takathur", "Al-Asr", "Al-Humazah",
+  "Al-Fil", "Quraysh", "Al-Ma'un", "Al-Kawthar", "Al-Kafirun",
+  "An-Nasr", "Al-Masad", "Al-Ikhlas", "Al-Falaq", "An-Nas",
+];
+
+export interface WordSegment {
+  /** 1-based word position within the verse */
+  position: number;
+  startMs: number;
+  endMs: number;
+}
+
+export interface VerseTiming {
+  verseKey: string;
+  /** 1-based verse number */
+  verseNumber: number;
+  fromMs: number;
+  toMs: number;
+  segments: WordSegment[];
+}
+
+export interface ChapterRecitation {
+  audioUrl: string;
+  timings: VerseTiming[];
+}
+
+export interface QuranWord {
+  position: number;
+  arabic: string;
+  transliteration: string;
+  /** English word-by-word translation */
+  translation: string;
+}
+
+export interface VerseWords {
+  verseNumber: number;
+  words: QuranWord[];
+}
+
+const API_BASE = "https://api.quran.com/api/v4";
+
+const recitationCache = new Map<string, Promise<ChapterRecitation>>();
+const wordsCache = new Map<number, Promise<VerseWords[]>>();
+
+/**
+ * Full-surah audio URL + verse/word timestamps for a reciter.
+ * GET /chapter_recitations/{reciterId}/{chapter}?segments=true
+ */
+export function fetchChapterRecitation(
+  reciterId: number,
+  chapter: number
+): Promise<ChapterRecitation> {
+  const key = `${reciterId}:${chapter}`;
+  const cached = recitationCache.get(key);
+  if (cached) return cached;
+
+  const promise = (async (): Promise<ChapterRecitation> => {
+    const res = await fetch(
+      `${API_BASE}/chapter_recitations/${reciterId}/${chapter}?segments=true`
+    );
+    if (!res.ok) throw new Error(`Recitation request failed (${res.status})`);
+    const data = await res.json();
+    const file = data?.audio_file;
+    if (!file?.audio_url || !Array.isArray(file.timestamps)) {
+      throw new Error("Recitation data unavailable for this surah");
+    }
+    const timings: VerseTiming[] = file.timestamps.map((t: any) => ({
+      verseKey: String(t.verse_key),
+      verseNumber: Number(String(t.verse_key).split(":")[1]) || 0,
+      fromMs: Number(t.timestamp_from) || 0,
+      toMs: Number(t.timestamp_to) || 0,
+      segments: (Array.isArray(t.segments) ? t.segments : [])
+        .filter(
+          (s: any) =>
+            Array.isArray(s) &&
+            s.length >= 3 &&
+            s.every((n: any) => typeof n === "number")
+        )
+        .map((s: number[]) => ({
+          position: s[0],
+          startMs: s[1],
+          endMs: s[2],
+        })),
+    }));
+    timings.sort((a, b) => a.verseNumber - b.verseNumber);
+    return { audioUrl: String(file.audio_url), timings };
+  })();
+
+  recitationCache.set(key, promise);
+  // Don't cache failures forever — allow a retry on next attempt.
+  promise.catch(() => recitationCache.delete(key));
+  return promise;
+}
+
+/**
+ * Word-by-word Arabic / transliteration / English translation for a surah.
+ * GET /verses/by_chapter/{chapter}?words=true (paginated, max 50/page)
+ */
+export function fetchVerseWords(chapter: number): Promise<VerseWords[]> {
+  const cached = wordsCache.get(chapter);
+  if (cached) return cached;
+
+  const promise = (async (): Promise<VerseWords[]> => {
+    const verses: VerseWords[] = [];
+    let page: number | null = 1;
+    while (page !== null) {
+      const res: Response = await fetch(
+        `${API_BASE}/verses/by_chapter/${chapter}?language=en&words=true` +
+          `&word_fields=text_uthmani&per_page=50&page=${page}`
+      );
+      if (!res.ok) throw new Error(`Words request failed (${res.status})`);
+      const data: any = await res.json();
+      for (const verse of data?.verses ?? []) {
+        const words: QuranWord[] = (verse.words ?? [])
+          .filter((w: any) => w.char_type_name === "word")
+          .map((w: any) => ({
+            position: Number(w.position),
+            arabic: String(w.text_uthmani ?? w.text ?? ""),
+            transliteration: String(w.transliteration?.text ?? ""),
+            translation: String(w.translation?.text ?? "")
+              .replace(/\s+/g, " ")
+              .trim(),
+          }));
+        verses.push({ verseNumber: Number(verse.verse_number), words });
+      }
+      page = data?.pagination?.next_page ?? null;
+    }
+    verses.sort((a, b) => a.verseNumber - b.verseNumber);
+    if (!verses.length) throw new Error("No word data for this surah");
+    return verses;
+  })();
+
+  wordsCache.set(chapter, promise);
+  promise.catch(() => wordsCache.delete(chapter));
+  return promise;
+}
+
+/**
+ * Given playback position, find the current verse index (0-based into
+ * timings) and current word position (1-based, or null between words).
+ */
+export function locateInTimings(
+  timings: VerseTiming[],
+  timeMs: number
+): { verseIndex: number; wordPosition: number | null } {
+  if (!timings.length) return { verseIndex: 0, wordPosition: null };
+
+  // Binary search for the last verse whose start is <= timeMs.
+  let lo = 0;
+  let hi = timings.length - 1;
+  let verseIndex = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (timings[mid].fromMs <= timeMs) {
+      verseIndex = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+
+  const segments = timings[verseIndex].segments;
+  let wordPosition: number | null = null;
+  for (const seg of segments) {
+    if (timeMs >= seg.startMs && timeMs < seg.endMs) {
+      wordPosition = seg.position;
+      break;
+    }
+    if (seg.startMs > timeMs) break;
+  }
+  // In a short gap between words, keep the previous word highlighted.
+  if (wordPosition === null && segments.length && timeMs >= segments[0].startMs) {
+    for (let i = segments.length - 1; i >= 0; i--) {
+      if (segments[i].startMs <= timeMs) {
+        wordPosition = segments[i].position;
+        break;
+      }
+    }
+  }
+  return { verseIndex, wordPosition };
+}

@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import { clearQuranCache } from "./lib/quranApi";
+import QuranMiniPlayer from "./components/QuranMiniPlayer";
 
 const queryClient = new QueryClient();
 
@@ -33,6 +34,9 @@ const App = () => (
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
+      {/* Global recitation mini-player: visible on every page while a
+          surah is loaded, so playback survives navigation. */}
+      <QuranMiniPlayer />
     </TooltipProvider>
   </QueryClientProvider>
 );

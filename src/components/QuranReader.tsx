@@ -12,7 +12,8 @@ import { Switch } from "@/components/ui/switch";
 import { useQuranAudio } from "@/contexts/QuranAudioContext";
 import { useTranslation } from "@/contexts/TranslationContext";
 import { fetchSurahVerses, loadCachedSurah, VerseDTO } from "@/lib/quranApi";
-import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
+import { fetchVerseWords, RECITERS, VerseWords } from "@/lib/quranRecitation";
+import { Loader2, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 
@@ -154,7 +155,11 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const [selectedSurah, setSelectedSurah] = useState<string>("1");
   const [verses, setVerses] = useState<VerseDTO[]>([]);
   const [showTranslation, setShowTranslation] = useState<boolean>(true);
-  const [showTransliteration, setShowTransliteration] = useState<boolean>(false);
+  const [showTransliteration, setShowTransliteration] = useState<boolean>(true);
+  // Word-by-word data (Arabic / transliteration / English translation)
+  // for the selected surah; null while loading or if the fetch failed,
+  // in which case the plain verse text below is rendered instead.
+  const [verseWords, setVerseWords] = useState<VerseWords[] | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -201,6 +206,22 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
     };
   }, [selectedSurah, language]);
 
+  // Load word-by-word data for highlighting (non-fatal if it fails)
+  useEffect(() => {
+    let mounted = true;
+    setVerseWords(null);
+    fetchVerseWords(Number(selectedSurah))
+      .then((w) => {
+        if (mounted) setVerseWords(w);
+      })
+      .catch(() => {
+        if (mounted) setVerseWords(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [selectedSurah]);
+
   // Sync verses with global context
   useEffect(() => {
     if (verses.length > 0 && quranAudio.currentSurah === Number(selectedSurah)) {
@@ -212,8 +233,10 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
 
   // Auto-scroll to current playing verse
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [quranAudio.currentVerse]);
+    if (isVisible && quranAudio.currentSurah === Number(selectedSurah)) {
+      activeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [quranAudio.currentVerse, quranAudio.currentSurah, selectedSurah, isVisible]);
 
   // Control functions
   const togglePlay = () => {
@@ -240,17 +263,18 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   };
 
   const handleVerseClick = (index: number) => {
-    if (quranAudio.currentSurah === Number(selectedSurah) && quranAudio.isPlaying) {
-      // Surah is playing, can't change verse by clicking
-      return;
+    if (quranAudio.currentSurah === Number(selectedSurah) && quranAudio.isLoaded) {
+      // Seek within the loaded surah and play from that verse
+      quranAudio.seekToVerse(index, true);
+    } else {
+      quranAudio.playSurah(Number(selectedSurah), verses, index);
     }
-    // Not playing or different surah - start from clicked verse
-    quranAudio.playSurah(Number(selectedSurah), verses, index);
   };
 
   // Determine current state for UI
-  const isCurrentSurahPlaying = quranAudio.currentSurah === Number(selectedSurah) && quranAudio.isPlaying;
-  const currentDisplayVerse = quranAudio.currentSurah === Number(selectedSurah) ? quranAudio.currentVerse : 0;
+  const isCurrentSurahLoaded = quranAudio.currentSurah === Number(selectedSurah) && quranAudio.isLoaded;
+  const isCurrentSurahPlaying = isCurrentSurahLoaded && quranAudio.isPlaying;
+  const currentDisplayVerse = isCurrentSurahLoaded ? quranAudio.currentVerse : 0;
 
 
 
@@ -272,12 +296,28 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           </SelectContent>
         </Select>
 
+        <Select
+          value={String(quranAudio.reciterId)}
+          onValueChange={(v) => quranAudio.setReciter(Number(v))}
+        >
+          <SelectTrigger className="w-[200px]" title="Reciter">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {RECITERS.map((r) => (
+              <SelectItem key={r.id} value={String(r.id)}>
+                {r.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
         <div className="flex items-center gap-2 sm:gap-2 gap-1">
           <Button
             variant="outline"
             size="icon"
             onClick={prevVerse}
-            disabled={currentDisplayVerse === 0 || !verses.length || !isCurrentSurahPlaying}
+            disabled={currentDisplayVerse === 0 || !verses.length || !isCurrentSurahLoaded}
             className="h-10 w-10 sm:h-9 sm:w-9"
           >
             <SkipBack className="h-5 w-5 sm:h-4 sm:w-4" />
@@ -286,16 +326,22 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
             variant="default"
             size="icon"
             onClick={togglePlay}
-            disabled={!verses.length || loading}
+            disabled={!verses.length || loading || quranAudio.isLoading}
             className="h-12 w-12 sm:h-9 sm:w-9"
           >
-            {isCurrentSurahPlaying ? <Pause className="h-6 w-6 sm:h-4 sm:w-4" /> : <Play className="h-6 w-6 sm:h-4 sm:w-4" />}
+            {quranAudio.isLoading && isCurrentSurahLoaded ? (
+              <Loader2 className="h-6 w-6 animate-spin sm:h-4 sm:w-4" />
+            ) : isCurrentSurahPlaying ? (
+              <Pause className="h-6 w-6 sm:h-4 sm:w-4" />
+            ) : (
+              <Play className="h-6 w-6 sm:h-4 sm:w-4" />
+            )}
           </Button>
           <Button
             variant="outline"
             size="icon"
             onClick={nextVerse}
-            disabled={!verses.length || currentDisplayVerse === verses.length - 1 || !isCurrentSurahPlaying}
+            disabled={!verses.length || currentDisplayVerse === verses.length - 1 || !isCurrentSurahLoaded}
             className="h-10 w-10 sm:h-9 sm:w-9"
           >
             <SkipForward className="h-5 w-5 sm:h-4 sm:w-4" />
@@ -309,10 +355,18 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
 
       {loading && <div className="text-sm text-muted-foreground">{t('quran.loading')}</div>}
       {error && <div className="text-sm text-red-500">{t('quran.error')}: {error}</div>}
+      {quranAudio.error && isCurrentSurahLoaded && (
+        <div className="text-sm text-red-500">{t('quran.error')}: {quranAudio.error}</div>
+      )}
 
       <div className="max-h-[65vh] overflow-y-auto space-y-3">
         {verses.map((v, idx) => {
-          const active = idx === currentDisplayVerse && isCurrentSurahPlaying;
+          const active = idx === currentDisplayVerse && isCurrentSurahLoaded;
+          const words = verseWords?.[idx]?.words;
+          const wordClass = (position: number) =>
+            active && quranAudio.currentWord === position
+              ? "bg-accent text-accent-foreground rounded px-0.5 transition-colors"
+              : "rounded px-0.5 transition-colors";
           return (
             <div
               key={idx}
@@ -322,15 +376,27 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                 }`}
             >
               <p dir="rtl" className="text-right text-xl leading-relaxed">
-                {v.arabic}
+                {words
+                  ? words.map((w) => (
+                      <span key={w.position} className={wordClass(w.position)}>
+                        {w.arabic}{" "}
+                      </span>
+                    ))
+                  : v.arabic}
               </p>
-              {showTransliteration && v.transliteration && (
+              {showTransliteration && (words || v.transliteration) && (
                 <div className="mt-3 pt-2 border-t border-border/30">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground/60 mb-1">
                     {t('quran.transliteration.section')}
                   </p>
                   <p className="text-sm text-blue-600 dark:text-blue-400 italic font-medium">
-                    {v.transliteration}
+                    {words
+                      ? words.map((w) => (
+                          <span key={w.position} className={wordClass(w.position)}>
+                            {w.transliteration}{" "}
+                          </span>
+                        ))
+                      : v.transliteration}
                   </p>
                 </div>
               )}
@@ -339,6 +405,15 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   <p className="text-xs uppercase tracking-wide text-muted-foreground/60 mb-1">
                     {t('quran.translation.section')}
                   </p>
+                  {words && (
+                    <p className="text-sm font-medium">
+                      {words.map((w) => (
+                        <span key={w.position} className={wordClass(w.position)}>
+                          {w.translation}{" "}
+                        </span>
+                      ))}
+                    </p>
+                  )}
                   <p className="text-sm text-muted-foreground">
                     {v.translation}
                   </p>
