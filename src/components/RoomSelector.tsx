@@ -672,10 +672,6 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
           <p className="text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto px-4">
             {t('main.subtitle')}
           </p>
-          <p className="text-xs sm:text-sm text-muted-foreground/80 max-w-3xl mx-auto mt-4 sm:mt-6 leading-relaxed px-4">
-            {t('main.message')}
-          </p>
-
           {/* Theme Settings */}
           <div className="flex justify-center mt-6">
             <ThemeSelector />
