@@ -171,7 +171,12 @@ export function translateText(text: string, language: string): Promise<string> {
   return promise;
 }
 
-/** Translate many strings; returns a map source -> translated. */
+/** Translate many strings; returns a map source -> translated.
+ * Short strings (room names, labels) are grouped into single requests
+ * joined by newlines — a language switch needs ~15 requests instead of
+ * ~370, so visible labels update in seconds. A group whose line count
+ * doesn't round-trip falls back to per-string translation. Input order
+ * is preserved as priority: earlier groups finish/report first. */
 export async function translateBatch(
   texts: string[],
   language: string,
@@ -179,15 +184,51 @@ export async function translateBatch(
 ): Promise<Record<string, string>> {
   const unique = [...new Set(texts.filter((t) => t.trim()))];
   const out: Record<string, string> = {};
-  let done = 0;
-  await Promise.all(
-    unique.map(async (text) => {
-      out[text] = await translateText(text, language);
-      done++;
-      if (onProgress && (done % 20 === 0 || done === unique.length)) {
-        onProgress({ ...out });
+  const store = loadCache();
+  const pending = unique.filter((text) => {
+    const hit = store[language]?.[text];
+    if (hit) out[text] = hit;
+    return !hit;
+  });
+  if (Object.keys(out).length) onProgress?.({ ...out });
+
+  const short = pending.filter((t) => t.length <= 80 && !t.includes('\n'));
+  const long = pending.filter((t) => !(t.length <= 80 && !t.includes('\n')));
+  const groups: string[][] = [];
+  let group: string[] = [];
+  let groupChars = 0;
+  for (const text of short) {
+    if (group.length && (group.length >= 25 || groupChars + text.length > 400)) {
+      groups.push(group); group = []; groupChars = 0;
+    }
+    group.push(text); groupChars += text.length + 1;
+  }
+  if (group.length) groups.push(group);
+
+  const jobs: Array<() => Promise<void>> = [
+    ...groups.map((group) => async () => {
+      const joined = await translateText(group.join('\n'), language);
+      const lines = joined.split('\n').map((l) => l.trim());
+      if (lines.length === group.length && joined !== group.join('\n')) {
+        group.forEach((text, i) => {
+          out[text] = lines[i] || text;
+          if (out[text] !== text) (store[language] ??= {})[text] = out[text];
+        });
+        saveCache();
+      } else {
+        await Promise.all(group.map(async (text) => {
+          out[text] = await translateText(text, language);
+        }));
       }
+      onProgress?.({ ...out });
     }),
-  );
+    ...long.map((text) => async () => {
+      out[text] = await translateText(text, language);
+      onProgress?.({ ...out });
+    }),
+  ];
+  // Sequential dispatch keeps priority order; translateText's own queue
+  // still parallelizes the underlying requests.
+  await Promise.all(jobs.map((job) => job()));
   return out;
 }

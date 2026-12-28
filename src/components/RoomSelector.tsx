@@ -11,7 +11,15 @@ import { useSearchParams } from "react-router-dom";
 interface RoomSelectorProps { onSelectRoom: (roomId: string) => void; }
 
 type Filter = 'all' | RoomCategory;
-const REGIONS = ['All regions', 'Europe', 'Asia', 'Africa', 'Americas & Oceania'];
+const REGIONS = [
+  { value: 'All regions', key: 'region.all' },
+  { value: 'Europe', key: 'region.europe' },
+  { value: 'Asia', key: 'region.asia' },
+  { value: 'Africa', key: 'region.africa' },
+  { value: 'Americas & Oceania', key: 'region.americas.oceania' },
+];
+const regionKey = (region: string) =>
+  REGIONS.find((r) => r.value === region)?.key ?? 'region.all';
 const PER_PAGE = 24;
 
 export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
@@ -26,8 +34,10 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
   const filtered = useMemo(() => ROOMS.filter((r) =>
     (filter === 'all' || r.category === filter) &&
     (filter !== 'cities' || region === 'All regions' || r.region === region) &&
-    (query.trim() === '' || r.name.toLowerCase().includes(query.trim().toLowerCase()))
-  ), [filter, region, query]);
+    (query.trim() === '' ||
+      r.name.toLowerCase().includes(query.trim().toLowerCase()) ||
+      t(`room.${r.id}.name`).toLowerCase().includes(query.trim().toLowerCase()))
+  ), [filter, region, query, t]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const safePage = Math.min(page, totalPages - 1);
@@ -71,9 +81,9 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
         {filter === 'cities' && (
           <div className="flex flex-wrap justify-center gap-1 sm:gap-2 mb-3">
             {REGIONS.map((r) => (
-              <Button key={r} onClick={() => { setRegion(r); setPage(0); }}
-                variant={region === r ? 'default' : 'outline'} size="sm"
-                className="px-2 py-1 text-xs">{r}</Button>
+              <Button key={r.value} onClick={() => { setRegion(r.value); setPage(0); }}
+                variant={region === r.value ? 'default' : 'outline'} size="sm"
+                className="px-2 py-1 text-xs">{t(r.key)}</Button>
             ))}
           </div>
         )}
@@ -90,7 +100,7 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
               className="overflow-hidden shadow-soft hover:shadow-glow transition-all duration-300 hover:scale-[1.02] bg-card border-border cursor-pointer"
               onClick={() => onSelectRoom(room.id)}>
               <div className="relative">
-                <img src={room.thumb} alt={room.name} loading="lazy"
+                <img src={room.thumb} alt={t(`room.${room.id}.name`)} loading="lazy"
                   className="aspect-video w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                 <div className="absolute bottom-1 sm:bottom-3 left-1 sm:left-3 right-1 sm:right-3">
@@ -98,7 +108,7 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
                     {t(`room.${room.id}.name`)}
                   </h3>
                   <p className="text-white/85 text-xs drop-shadow hidden sm:block">
-                    {room.region ?? t(`filter.${room.category}`)}
+                    {room.region ? t(regionKey(room.region)) : t(`filter.${room.category}`)}
                   </p>
                 </div>
               </div>

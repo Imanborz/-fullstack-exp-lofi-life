@@ -57,7 +57,7 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
           <h3 className="text-lg font-semibold text-gray-900">{t('sound.controls')}</h3>
           <Button variant="ghost" size="sm" onClick={onClose} className="text-gray-500 hover:text-gray-700">×</Button>
         </div>
-        {room && <p className="text-xs text-gray-500 mb-3">{room.name}</p>}
+        {room && <p className="text-xs text-gray-500 mb-3">{t(`room.${room.id}.name`)}</p>}
 
         <div className="flex items-center justify-between mb-3">
           <span className="text-sm font-medium text-gray-900">{t('sound.ambient.sounds')}</span>

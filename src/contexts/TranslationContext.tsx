@@ -18,6 +18,8 @@ const TranslationContext = createContext<TranslationContextType | undefined>(und
 
 const translations = {
   en: {
+    'region.all': 'All regions', 'region.europe': 'Europe', 'region.asia': 'Asia',
+    'region.africa': 'Africa', 'region.americas.oceania': 'Americas & Oceania',
     // Navigation & General
     'app.title': 'Islamic Lofi Rooms',
     'nav.rooms': 'Rooms',
@@ -436,6 +438,10 @@ const translations = {
     'tetris.blocks.remaining': 'blocks remaining',
   },
   ru: {
+    'filter.chilling': 'Отдых', 'filter.mechanics': 'Механика', 'filter.outside': 'На улице',
+    'filter.cities': 'Города', 'filter.worlds': 'Миры', 'filter.search.rooms': 'Поиск комнат...',
+    'region.all': 'Все регионы', 'region.europe': 'Европа', 'region.asia': 'Азия',
+    'region.africa': 'Африка', 'region.americas.oceania': 'Америка и Океания',
     // Navigation & General
     'app.title': 'Исламские Lofi Комнаты',
     'nav.rooms': 'Комнаты',
@@ -635,6 +641,11 @@ const translations = {
     'controls.drag.hint': 'Перетаскивайте компоненты для изменения их положения. Настройки сохраняются для каждой комнаты.',
   },
   nl: {
+    'filter.all': 'Alles', 'filter.chilling': 'Ontspannen', 'filter.sports': 'Sport',
+    'filter.mechanics': 'Mechanica', 'filter.outside': 'Buiten', 'filter.cities': 'Steden',
+    'filter.worlds': 'Werelden', 'filter.search.rooms': 'Zoek kamers...',
+    'region.all': 'Alle regio\'s', 'region.europe': 'Europa', 'region.asia': 'Azië',
+    'region.africa': 'Afrika', 'region.americas.oceania': 'Amerika & Oceanië',
     // Navigation & General
     'app.title': 'Islamitische Lofi Kamers',
     'nav.rooms': 'Kamers',
@@ -752,6 +763,11 @@ const translations = {
     'navigation.back': 'Terug',
   },
   fr: {
+    'filter.all': 'Tout', 'filter.chilling': 'Détente', 'filter.sports': 'Sports',
+    'filter.mechanics': 'Mécanique', 'filter.outside': 'Extérieur', 'filter.cities': 'Villes',
+    'filter.worlds': 'Mondes', 'filter.search.rooms': 'Rechercher des salles...',
+    'region.all': 'Toutes les régions', 'region.europe': 'Europe', 'region.asia': 'Asie',
+    'region.africa': 'Afrique', 'region.americas.oceania': 'Amériques & Océanie',
     // Navigation & General
     'app.title': 'Salles Lofi Islamiques',
     'nav.rooms': 'Salles',
@@ -833,6 +849,11 @@ const translations = {
     'navigation.back': 'Retour',
   },
   de: {
+    'filter.all': 'Alle', 'filter.chilling': 'Entspannen', 'filter.sports': 'Sport',
+    'filter.mechanics': 'Mechanik', 'filter.outside': 'Draußen', 'filter.cities': 'Städte',
+    'filter.worlds': 'Welten', 'filter.search.rooms': 'Räume suchen...',
+    'region.all': 'Alle Regionen', 'region.europe': 'Europa', 'region.asia': 'Asien',
+    'region.africa': 'Afrika', 'region.americas.oceania': 'Amerika & Ozeanien',
     // All German translations including theme selector
     'app.title': 'Islamische Lofi Räume',
 
@@ -926,8 +947,15 @@ export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ childre
       return;
     }
     // Room names included: they follow the selected language via MT.
+    // Visible-first: filters, room names and sound labels translate
+    // before long body strings, so the selector updates immediately.
+    const rank = (key: string) =>
+      key.startsWith('filter.') || key.startsWith('region.') ? 0
+      : key.startsWith('room.') && key.endsWith('.name') ? 1
+      : key.startsWith('sound.') || key.startsWith('nav.') ? 2 : 3;
     const sources = Object.entries(dict.en)
       .filter(([key]) => !dict[language]?.[key])
+      .sort(([a], [b]) => rank(a) - rank(b))
       .map(([, value]) => value);
     translateBatch(sources, language, (partial) => {
       if (!cancelled) setMtStrings(partial);
