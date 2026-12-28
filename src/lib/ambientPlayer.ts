@@ -56,7 +56,7 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
     // Iman auditioned all three rain recordings: 1 and 3 preferred.
     case 'rain': return [{ file: pick(['rain-1', 'rain-3', 'rain-1', 'rain-3', 'rain-2'], seed), kind: 'loop' }];
     case 'wind': return [{ file: HEAVY_WIND_ROOMS.has(ctx.roomId) ? 'wind-heavy' : 'wind-soft', kind: 'loop' }];
-    case 'pages': return [{ file: pick(['pages-1', 'pages-2', 'pages-3'], seed), kind: 'oneshot', minGapMs: 12000, maxGapMs: 25000, firstGapMs: [3000, 9000] }];
+    case 'pages': return [{ file: pick(['pages-1', 'pages-2', 'pages-3'], seed), kind: 'oneshot', minGapMs: 10000, maxGapMs: 10000, firstGapMs: [3000, 9000] }];
     case 'thunder': return [
       { file: 'thunder-1', kind: 'oneshot', minGapMs: 15000, maxGapMs: 35000, firstGapMs: [4000, 12000] },
       { file: 'thunder-2', kind: 'oneshot', minGapMs: 15000, maxGapMs: 35000, firstGapMs: [4000, 12000] },
