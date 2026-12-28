@@ -388,32 +388,13 @@
   background: radial-gradient(ellipse 62% 52% at 50% 88%, rgba(255,150,60,.20), transparent 70%);
   mix-blend-mode: screen; animation: fx-flicker 2.6s ease-in-out infinite; }
 @keyframes fx-flicker { 0%,100%{opacity:.72} 28%{opacity:1} 47%{opacity:.6} 71%{opacity:.94} 86%{opacity:.78} }
-/* Animated wood fire over the painted fireplace (RoomEffects FireplaceFx) */
-.fx-fireplace { position:absolute; aspect-ratio: 1.5; transform: translate(-50%,-100%);
-  mix-blend-mode: screen; }
-.fx-fire-glow { position:absolute; left:50%; bottom:-12%; width:190%; height:150%;
-  transform: translateX(-50%); border-radius:9999px; filter: blur(10px);
-  background: radial-gradient(ellipse at 50% 82%, rgba(255,140,40,.42), rgba(255,90,20,.16) 52%, transparent 72%);
-  animation: fx-flicker 2.4s ease-in-out infinite; }
-.fx-flame { position:absolute; bottom:4%; width:17%; transform-origin: 50% 100%;
-  border-radius: 50% 50% 50% 50% / 68% 68% 32% 32%; filter: blur(1.5px);
-  background: radial-gradient(ellipse at 50% 88%, rgba(255,246,190,.95) 0%, rgba(255,196,64,.88) 34%, rgba(255,116,24,.72) 62%, rgba(214,48,8,0) 88%);
-  animation: fx-flame-dance ease-in-out infinite alternate; }
-@keyframes fx-flame-dance {
-  0% { transform: scaleY(.86) skewX(-4deg); opacity:.82; }
-  45% { transform: scaleY(1.08) skewX(3deg); opacity:1; }
-  100% { transform: scaleY(.94) skewX(-2deg) scaleX(.94); opacity:.9; } }
-.fx-ember-bed { position:absolute; left:8%; right:8%; bottom:0; height:13%; border-radius:9999px;
-  filter: blur(3px);
-  background: radial-gradient(ellipse at 50% 50%, rgba(255,190,80,.9), rgba(255,96,20,.55) 55%, transparent 78%);
-  animation: fx-flicker 1.9s ease-in-out infinite; }
-.fx-ember { position:absolute; bottom:10%; border-radius:9999px; opacity:0;
-  background: radial-gradient(circle, rgba(255,220,150,1), rgba(255,130,30,.0) 72%);
-  animation: fx-ember-rise linear infinite; }
-@keyframes fx-ember-rise {
-  0% { transform: translate(0,0); opacity:0; }
-  14% { opacity:.95; }
-  100% { transform: translate(var(--drift,0px),-9vh); opacity:0; } }
+/* Real fire video overlay (RoomEffects FireplaceFx): screen blend
+   knocks out the black background, radial mask feathers the edges. */
+.fx-fire-video { position:absolute; aspect-ratio: 352/368; height:auto;
+  transform: translate(-50%,-100%); object-fit: cover;
+  mix-blend-mode: screen; opacity:.88; pointer-events:none;
+  -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 62%, #000 52%, transparent 78%);
+  mask-image: radial-gradient(ellipse 72% 68% at 50% 62%, #000 52%, transparent 78%); }
 .fx-waves { position:absolute; left:0; right:0; bottom:0; height:30%;
   background: linear-gradient(180deg, transparent, rgba(120,200,235,.13));
   animation: fx-waves-shimmer 5.5s ease-in-out infinite alternate; }
@@ -427,5 +408,5 @@
 @keyframes fx-mote-rise { 0%{transform:translateY(14px);opacity:0} 30%{opacity:.85} 70%{opacity:.5} 100%{transform:translateY(-34px);opacity:0} }
 @media (prefers-reduced-motion: reduce) {
   .room-fx *, .room-fx { animation: none !important; }
-  .fx-rain, .fx-snow, .fx-mote, .fx-lightning, .fx-fireplace { display: none !important; }
+  .fx-rain, .fx-snow, .fx-mote, .fx-lightning, .fx-fire-video { display: none !important; }
 }

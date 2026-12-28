@@ -1,44 +1,40 @@
 import { useMemo } from 'react';
 import type { EffectTag } from '@/lib/rooms';
 
-/** Where the fire sits in each fireplace room's image (percent of the
- *  frame: x = centre of the firebox, y = base of the flames, w = width
- *  of the flame cluster). Audited against the room images 2026-12-28. */
+/** Where the fire sits in each fireplace room's 16:9 image (percent:
+ *  x = centre of the firebox, y = base of the flames/logs, w = width).
+ *  Audited full-size against each room image 2026-12-28. The overlay
+ *  lives inside the same 16:9 cover stage as the background image
+ *  (Room.tsx), so these percentages stay glued to the firebox at any
+ *  viewport aspect ratio. */
 const FIREPLACE_POS: Record<string, { x: number; y: number; w: number }> = {
-  'living-room': { x: 43, y: 68, w: 11 },
-  'winter-fireplace': { x: 68, y: 63, w: 12 },
-  'snowy-cabin-window': { x: 20, y: 67, w: 11 },
-  'ski-lodge': { x: 72, y: 65, w: 10 },
-  'campfire-night': { x: 37, y: 79, w: 9 },
-  'forest-cabin': { x: 11, y: 84, w: 13 },
-  'mountain-lodge': { x: 38, y: 81, w: 13 },
+  'living-room': { x: 62, y: 69, w: 10 },
+  'winter-fireplace': { x: 53, y: 63, w: 11 },
+  'snowy-cabin-window': { x: 25.5, y: 64, w: 10 },
+  'ski-lodge': { x: 52, y: 64, w: 9.5 },
+  'campfire-night': { x: 46.5, y: 80, w: 9 },
+  'forest-cabin': { x: 11.5, y: 77, w: 13 },
+  'mountain-lodge': { x: 12, y: 72, w: 12.5 },
 };
-const DEFAULT_FIRE = { x: 50, y: 82, w: 12 };
+const DEFAULT_FIRE = { x: 50, y: 82, w: 11 };
 
-/** Animated wood fire: layered flickering flames, rising embers and a
- *  warm glow, blended over the painted fireplace (screen blend). */
+/** Real fire footage (Coverr, royalty-free; see public/fx/CREDITS.md)
+ *  screen-blended over the painted fireplace, feather-masked at the
+ *  edges, with a subtle warm glow pulse. No CSS flames. */
 const FireplaceFx = ({ roomId }: { roomId?: string }) => {
   const pos = (roomId && FIREPLACE_POS[roomId]) || DEFAULT_FIRE;
-  const flames = useMemo(() => Array.from({ length: 7 }, (_, i) => ({
-    left: 6 + i * 13.5, h: 52 + ((i * 29) % 44), delay: (i * 0.23) % 1.1, dur: 0.9 + ((i * 17) % 10) / 16,
-  })), []);
-  const embers = useMemo(() => Array.from({ length: 16 }, (_, i) => ({
-    left: 12 + ((i * 37.3) % 76), size: 2 + (i % 3), delay: (i * 0.47) % 3.4, dur: 2.2 + ((i * 13) % 10) / 6,
-    drift: ((i * 23) % 17) - 8,
-  })), []);
   return (
     <>
-      <div className="fx-firelight" style={{ background: `radial-gradient(ellipse 46% 42% at ${pos.x}% ${pos.y}%, rgba(255,150,60,.22), transparent 70%)` }} />
-      <div className="fx-fireplace" style={{ left: `${pos.x}%`, top: `${pos.y}%`, width: `${pos.w}%` }}>
-        <div className="fx-fire-glow" />
-        {flames.map((f, i) => (
-          <span key={`f${i}`} className="fx-flame" style={{ left: `${f.left}%`, height: `${f.h}%`, animationDelay: `${f.delay}s`, animationDuration: `${f.dur}s` }} />
-        ))}
-        <div className="fx-ember-bed" />
-        {embers.map((e, i) => (
-          <span key={`e${i}`} className="fx-ember" style={{ left: `${e.left}%`, width: e.size, height: e.size, animationDelay: `${e.delay}s`, animationDuration: `${e.dur}s`, ['--drift' as string]: `${e.drift}px` }} />
-        ))}
-      </div>
+      <div className="fx-firelight" style={{ background: `radial-gradient(ellipse 40% 36% at ${pos.x}% ${pos.y - 6}%, rgba(255,150,60,.18), transparent 70%)` }} />
+      <video
+        className="fx-fire-video"
+        style={{ left: `${pos.x}%`, top: `${pos.y}%`, width: `${pos.w}%` }}
+        autoPlay muted loop playsInline preload="auto" aria-hidden
+        poster="/fx/fire-poster.jpg"
+      >
+        <source src="/fx/fire-loop.webm" type="video/webm" />
+        <source src="/fx/fire-loop.mp4" type="video/mp4" />
+      </video>
     </>
   );
 };

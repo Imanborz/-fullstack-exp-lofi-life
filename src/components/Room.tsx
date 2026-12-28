@@ -43,7 +43,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
         const x = (e.clientX / window.innerWidth - 0.5) * 2;
         const y = (e.clientY / window.innerHeight - 0.5) * 2;
         if (bgRef.current) {
-          bgRef.current.style.transform = `translate(${x * 12}px, ${y * 12}px) scale(1.06)`;
+          bgRef.current.style.transform = `translate(calc(-50% + ${x * 12}px), calc(-50% + ${y * 12}px)) scale(1.06)`;
         }
       });
     };
@@ -65,20 +65,26 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
 
   return (
     <div className="min-h-screen relative overflow-hidden">
+      {/* 16:9 cover stage: exactly replicates bg-cover cropping of the
+          16:9 room image at any viewport aspect, and the effects overlay
+          lives inside it so positioned FX (fireplace video) stay glued
+          to the image instead of drifting on portrait screens. */}
       <div ref={bgRef}
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+        className="absolute bg-no-repeat"
         style={{
+          left: "50%", top: "50%",
+          width: "max(100vw, 177.78vh)", height: "max(100vh, 56.25vw)",
           backgroundImage: `url(${room.image})`,
-          transform: "scale(1.06)",
+          backgroundSize: "100% 100%",
+          transform: "translate(-50%, -50%) scale(1.06)",
           transition: "transform 0.1s ease-out, filter 0.6s ease",
           filter: isDarkMode ? "brightness(0.35) contrast(1.15)" : "brightness(0.88) contrast(1.05)",
         }}>
         <div className={`absolute inset-0 transition-all duration-1000 ${isDarkMode
           ? "bg-gradient-to-br from-black/50 via-blue-900/30 to-black/60"
           : "bg-gradient-to-br from-black/15 via-transparent to-black/25"}`} />
+        <RoomEffects effects={room.effects} roomId={room.id} />
       </div>
-
-      <RoomEffects effects={room.effects} roomId={room.id} />
 
       <div className="absolute top-4 sm:top-6 left-4 sm:left-6 right-4 sm:right-6 flex justify-between items-start gap-4 z-10">
         <Button onClick={onBack} variant="secondary" size="sm"
