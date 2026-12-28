@@ -2,7 +2,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useTranslation } from '@/contexts/TranslationContext';
-import { translateText } from '@/lib/machineTranslate';
 import { ChevronLeft, ChevronRight, Copy, Loader2, Share2, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -145,12 +144,14 @@ const hadithCache = new Map<string, Hadith[]>();
 const COLLECTION_OFFSET: Record<string, number> = { bukhari: 0, muslim: 92 };
 const COLLECTION_TOTALS: Record<string, number> = { bukhari: 7275, muslim: 7190 };
 
-async function fetchHadithFromAPI(collection: string, page: number, limit: number = 10, language: string = 'en'): Promise<{ hadith: Hadith[], total: number, autoTranslated: boolean }> {
+async function fetchHadithFromAPI(collection: string, page: number, limit: number = 10, language: string = 'en'): Promise<{ hadith: Hadith[], total: number, englishFallback: boolean }> {
   const edition = HADITH_EDITIONS[language];
-  const autoTranslated = !edition && language !== 'en';
+  // Official translations only: languages without an official edition
+  // show the official English edition with an explanatory note.
+  const englishFallback = !edition && language !== 'en';
   const cacheKey = `${collection}_${page}_${limit}_${language}`;
   if (hadithCache.has(cacheKey)) {
-    return { hadith: hadithCache.get(cacheKey)!, total: COLLECTION_TOTALS[collection] || 7000, autoTranslated };
+    return { hadith: hadithCache.get(cacheKey)!, total: COLLECTION_TOTALS[collection] || 7000, englishFallback };
   }
 
   try {
@@ -196,10 +197,7 @@ async function fetchHadithFromAPI(collection: string, page: number, limit: numbe
         if (!h) continue;
 
         const arabicText = ar?.text || '';
-        let translationText = h.text || '';
-        if (autoTranslated && translationText) {
-          translationText = await translateText(translationText, language);
-        }
+        const translationText = h.text || '';
 
         // Skip empty hadith (e.g. Muslim introduction entries)
         if (!translationText && !arabicText) continue;
@@ -222,22 +220,14 @@ async function fetchHadithFromAPI(collection: string, page: number, limit: numbe
 
     if (hadithList.length > 0) {
       hadithCache.set(cacheKey, hadithList);
-      return { hadith: hadithList, total: COLLECTION_TOTALS[collection] || 7000, autoTranslated };
+      return { hadith: hadithList, total: COLLECTION_TOTALS[collection] || 7000, englishFallback };
     }
   } catch (err) {
     console.warn('Failed to fetch hadith from API:', err);
   }
 
   const fallback = fallbackHadith[collection] || [];
-  if (autoTranslated) {
-    const translated = await Promise.all(fallback.map(async (h) => ({
-      ...h,
-      translation: await translateText(h.translation, language),
-      translationWords: undefined,
-    })));
-    return { hadith: translated, total: translated.length, autoTranslated };
-  }
-  return { hadith: fallback, total: fallback.length, autoTranslated };
+  return { hadith: fallback, total: fallback.length, englishFallback };
 }
 
 export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, collection }) => {
@@ -251,7 +241,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [showJumpDialog, setShowJumpDialog] = useState(false);
-  const [autoTranslated, setAutoTranslated] = useState(false);
+  const [englishFallback, setAutoTranslated] = useState(false);
   const [jumpInput, setJumpInput] = useState('');
   const PAGE_SIZE = 10;
 
@@ -265,7 +255,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
       const result = await fetchHadithFromAPI(collection, page, PAGE_SIZE, language);
       setHadithList(result.hadith);
       setTotalHadith(result.total);
-      setAutoTranslated(result.autoTranslated);
+      setAutoTranslated(result.englishFallback);
       if (targetIndexRef.current !== null) {
         setCurrentHadithIndex(targetIndexRef.current);
         targetIndexRef.current = null;
@@ -440,8 +430,8 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
               dir="auto"
             >
               {renderTextWithHighlight(currentHadith.translation, currentHadith.translationWords, 'translation')}
-              {autoTranslated && (
-                <p className="mt-2 text-xs text-muted-foreground italic">{t('hadith.auto.translated')}</p>
+              {englishFallback && (
+                <p className="mt-2 text-xs text-muted-foreground italic">{t('hadith.no.official.translation')}</p>
               )}
             </div>
 

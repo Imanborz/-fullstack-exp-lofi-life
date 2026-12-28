@@ -344,7 +344,7 @@ const translations = {
     'hadith.previous': 'Previous',
     'hadith.next': 'Next',
     'hadith.none': 'No hadith available.',
-    'hadith.auto.translated': 'Auto-translated from English — no official translation in this language yet.',
+    'hadith.no.official.translation': 'No official translation in this language yet — showing the English translation.',
     'hadith.bukhari': 'Sahih al-Bukhari',
     'hadith.muslim': 'Sahih Muslim',
     'quran.reciter': 'Reciter',
