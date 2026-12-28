@@ -43,9 +43,12 @@ const HEAVY_WIND_ROOMS = new Set([
   'desert-camp', 'sahara-dunes', 'antarctica-aurora', 'iceland-northern-lights',
   'grand-canyon',
 ]);
-// Heavy-rain-night / winter-cold rooms: combo recording occupies the
-// wind-rain slot instead of separate rain + wind sliders.
-const WIND_RAIN_COMBO_ROOMS = new Set(['snowy-cabin-window', 'winter-fireplace', 'night-train-cabin']);
+// Heavy-rain rooms only: combo recording occupies the wind-rain slot
+// instead of separate rain + wind sliders. Snowy rooms must NOT use it
+// (Iman, 2026-12-28: rain sound while snowing outside is wrong) — they
+// get the soft cold breeze + fireplace crackle instead. No room
+// currently qualifies; keep the set for future heavy-rain rooms.
+const WIND_RAIN_COMBO_ROOMS = new Set<string>([]);
 const FOREST_WIND_ROOMS = new Set(['forest-cabin', 'treehouse', 'spring-garden-room']);
 const OUTSIDE_WIND_ROOMS = new Set(['city-balcony', 'golf', 'tennis', 'archery-range', 'cycling']);
 const LEAVES_WIND_ROOMS = new Set(['treehouse']);

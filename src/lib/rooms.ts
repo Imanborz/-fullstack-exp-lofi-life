@@ -84,8 +84,7 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "pages",
-   "rain",
-   "fireplace"
+   "rain"
   ]
  },
  {
@@ -119,7 +118,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "train",
-   "wind-rain"
+   "rain",
+   "wind"
   ]
  },
  {
@@ -164,7 +164,6 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/chilling/ramadan-nights.webp",
   "thumb": "/rooms/chilling/thumbs/ramadan-nights.webp",
   "effects": [
-   "fireplace",
    "twinkle"
   ],
   "sounds": [
@@ -182,10 +181,12 @@ export const ROOMS: RoomDef[] = [
   "thumb": "/rooms/chilling/thumbs/snowy-cabin-window.webp",
   "effects": [
    "snow",
+   "fireplace",
    "steam"
   ],
   "sounds": [
-   "wind-rain",
+   "wind",
+   "fireplace",
    "pages"
   ]
  },
@@ -270,7 +271,7 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "wind-rain",
+   "wind",
    "fireplace",
    "pages"
   ]
@@ -762,12 +763,10 @@ export const ROOMS: RoomDef[] = [
   "thumb": "/rooms/outside/thumbs/desert-camp.webp",
   "effects": [
    "wind",
-   "fireplace",
    "steam"
   ],
   "sounds": [
    "wind",
-   "fireplace",
    "forest",
    "birds"
   ]

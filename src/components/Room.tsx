@@ -78,7 +78,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
           : "bg-gradient-to-br from-black/15 via-transparent to-black/25"}`} />
       </div>
 
-      <RoomEffects effects={room.effects} />
+      <RoomEffects effects={room.effects} roomId={room.id} />
 
       <div className="absolute top-4 sm:top-6 left-4 sm:left-6 right-4 sm:right-6 flex justify-between items-start gap-4 z-10">
         <Button onClick={onBack} variant="secondary" size="sm"
