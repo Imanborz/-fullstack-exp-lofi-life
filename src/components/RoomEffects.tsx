@@ -9,16 +9,22 @@ import type { EffectTag } from '@/lib/rooms';
  *  viewport aspect ratio. */
 const FIREPLACE_POS: Record<string, { x: number; y: number; w: number }> = {
   // bounds (left–right, top, log base) measured on gridded images;
-  // x = firebox centre, w = 75% of opening width, y = log base.
-  'living-room': { x: 64.3, y: 68, w: 10.5 },        // 57–71.5, top 50
-  'winter-fireplace': { x: 52.8, y: 60, w: 11 },     // 45–60.5, top 40
-  'snowy-cabin-window': { x: 28.8, y: 63, w: 8.5 },  // 23–34.5, top 49
-  'ski-lodge': { x: 55, y: 63.5, w: 7.5 },           // 50–60, top 47
-  'campfire-night': { x: 49, y: 78.5, w: 8 },        // pit 43–55, top 69
-  'forest-cabin': { x: 11.8, y: 74, w: 10.5 },       // 4.5–19, top 50
-  'mountain-lodge': { x: 11.8, y: 68, w: 11.5 },     // 3.5–20, top 45
+  // x = firebox centre, y = log base. w is HALF the opening-relative
+  // width used before: the clip is near-square (352x368), so on the
+  // 16:9 stage its height is ~1.86x w in image-height percent — at
+  // w=11 the flames spanned the whole opening and spilled over the
+  // stones. At these widths flame height is ~7–11% of image height,
+  // sitting on the logs with tips well below the opening top.
+  // Verified by compositing a clip frame into all 7 rooms.
+  'living-room': { x: 64.3, y: 68, w: 5.25 },        // 57–71.5, top 50
+  'winter-fireplace': { x: 52.8, y: 60, w: 5.5 },    // 45–60.5, top 40
+  'snowy-cabin-window': { x: 28.8, y: 63, w: 4.25 }, // 23–34.5, top 49
+  'ski-lodge': { x: 55, y: 63.5, w: 3.75 },          // 50–60, top 47
+  'campfire-night': { x: 49, y: 78.5, w: 4 },        // pit 43–55, top 69
+  'forest-cabin': { x: 11.8, y: 74, w: 5.25 },       // 4.5–19, top 50
+  'mountain-lodge': { x: 11.8, y: 68, w: 5.75 },     // 3.5–20, top 45
 };
-const DEFAULT_FIRE = { x: 50, y: 82, w: 11 };
+const DEFAULT_FIRE = { x: 50, y: 82, w: 5.5 };
 
 /** Real fire footage (Coverr, royalty-free; see public/fx/CREDITS.md)
  *  screen-blended over the painted fireplace, feather-masked at the
