@@ -13,7 +13,19 @@ export const SOUND_LABELS: Record<string, string> = {
   pool: 'Pool water',
 };
 
-interface Channel { gain: GainNode; stop: () => void; }
+interface Channel { gain: GainNode; stop: () => void; intensity: number; }
+
+// Per-sound trim applied on top of the perceptual slider curve, so even a
+// 100% slider stays a gentle background bed (never full-scale harshness).
+// Combined with the curve: 1% is inaudible, 25% a soft background, 50%
+// gentle, 100% present but calm. Only storm-intensity rooms get harder.
+const SOUND_TRIM: Record<string, number> = {
+  rain: 0.55, thunder: 0.7, wind: 0.45, fireplace: 0.5, birds: 0.6,
+  crickets: 0.6, waves: 0.5, crowd: 0.45, ball: 0.5, train: 0.45,
+  city: 0.45, hum: 0.6, flicker: 0.6, pages: 0.5, kitchen: 0.55,
+  forest: 0.45, pool: 0.45,
+};
+const trimFor = (id: string) => SOUND_TRIM[id] ?? 0.4;
 
 class AmbientEngine {
   private ctx: AudioContext | null = null;
@@ -25,7 +37,7 @@ class AmbientEngine {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
-      this.master.gain.value = perceptualGain(0.8) * 0.9;
+      this.master.gain.value = perceptualGain(0.75) * 0.9;
       // Gentle limiter so several sounds at 100% don't clip.
       const limiter = this.ctx.createDynamicsCompressor();
       limiter.threshold.value = -12;
@@ -58,7 +70,7 @@ class AmbientEngine {
 
   setVolume(id: string, volume01: number) {
     const ch = this.channels.get(id);
-    if (ch && this.ctx) ch.gain.gain.setTargetAtTime(perceptualGain(volume01), this.ctx.currentTime, 0.05);
+    if (ch && this.ctx) ch.gain.gain.setTargetAtTime(perceptualGain(volume01) * trimFor(id), this.ctx.currentTime, 0.05);
   }
 
   stop(id: string) {
@@ -68,11 +80,19 @@ class AmbientEngine {
 
   stopAll() { [...this.channels.keys()].forEach((id) => this.stop(id)); }
 
-  start(id: string, volume01: number) {
-    if (this.channels.has(id)) { this.setVolume(id, volume01); return; }
+  // intensity 0..1: calm rooms ~0.25 (soft white-noise bed), sports ~0.45,
+  // thunderstorm/storm rooms 1 (heavier rain, real thunder). Crossing the
+  // calm/storm boundary restarts the channel with the other variant.
+  start(id: string, volume01: number, intensity = 0.25) {
+    const existing = this.channels.get(id);
+    if (existing) {
+      if (Math.abs(existing.intensity - intensity) < 0.4) { this.setVolume(id, volume01); return; }
+      this.stop(id);
+    }
+    const storm = intensity > 0.7;
     const ctx = this.ensure();
     const out = ctx.createGain();
-    out.gain.value = perceptualGain(volume01);
+    out.gain.value = perceptualGain(volume01) * trimFor(id);
     out.connect(this.master!);
     const nodes: AudioNode[] = [out];
     const timers: number[] = [];
@@ -119,114 +139,130 @@ class AmbientEngine {
 
     switch (id) {
       case 'rain': {
-        const a = noise('lowpass', 1400, 0.4, 0.55);
-        noise('highpass', 3500, 0.4, 0.10);
-        lfo(a.g.gain, 0.07, 0.10, 0.55);
-        every(120, 700, () => burst(2500 + Math.random() * 2500, 0.05, 0.05, 'highpass'));
+        // Gentle patter on a window: soft lowpassed bed, no hiss, sparse
+        // droplet ticks. Heavy variant only in storm rooms.
+        if (storm) {
+          const a = noise('lowpass', 1100, 0.4, 0.7);
+          noise('highpass', 4000, 0.4, 0.035);
+          lfo(a.g.gain, 0.05, 0.1, 0.7);
+          every(150, 600, () => burst(2800 + Math.random() * 2200, 0.04, 0.04, 'highpass'));
+        } else {
+          const a = noise('lowpass', 720, 0.4, 0.48);
+          noise('bandpass', 1300, 0.6, 0.05);
+          lfo(a.g.gain, 0.04, 0.06, 0.48);
+          every(450, 1800, () => burst(2600 + Math.random() * 1800, 0.03, 0.022, 'highpass'));
+        }
         break;
       }
       case 'thunder':
-        noise('lowpass', 220, 0.5, 0.16);
-        every(7000, 18000, () => { burst(70, 2.8, 0.9, 'lowpass'); burst(120, 1.6, 0.4, 'lowpass'); });
+        // Only assigned to thunderstorm-type rooms. Distant, infrequent.
+        noise('lowpass', 180, 0.5, 0.06);
+        every(12000, 30000, () => { burst(65, 3.2, 0.38, 'lowpass'); burst(110, 1.8, 0.18, 'lowpass'); });
         break;
       case 'wind': {
-        const a = noise('bandpass', 500, 0.8, 0.5);
-        lfo(a.f.frequency, 0.06, 260, 520);
-        lfo(a.g.gain, 0.045, 0.22, 0.5);
+        // Slow breathing breeze: 12-20s LFO periods, low cutoff, low gain.
+        const base = storm ? 0.42 : 0.3;
+        const a = noise('bandpass', 340, 0.5, base);
+        lfo(a.f.frequency, 0.07, storm ? 140 : 85, 340);
+        lfo(a.g.gain, 0.05, base * 0.35, base);
         break;
       }
       case 'fireplace':
-        noise('lowpass', 480, 0.5, 0.4);
-        every(90, 650, () => burst(900 + Math.random() * 2200, 0.06, 0.16));
-        every(1500, 5000, () => burst(300, 0.18, 0.22, 'lowpass'));
+        noise('lowpass', 380, 0.5, 0.34);
+        every(280, 1300, () => burst(800 + Math.random() * 1600, 0.05, 0.045));
+        every(3000, 9000, () => burst(260, 0.16, 0.07, 'lowpass'));
         break;
       case 'birds':
-        noise('bandpass', 900, 0.4, 0.05);
-        every(900, 4200, () => {
-          const f = 2400 + Math.random() * 1800;
-          tone(f, 0.16, 0.055, 'sine', f * (1.15 + Math.random() * 0.3));
-          if (Math.random() > 0.5) setTimeout(() => tone(f * 1.1, 0.12, 0.045, 'sine', f * 0.9), 190);
+        noise('bandpass', 700, 0.4, 0.015);
+        every(4000, 12000, () => {
+          const f = 2400 + Math.random() * 1600;
+          tone(f, 0.15, 0.018, 'sine', f * (1.12 + Math.random() * 0.25));
+          if (Math.random() > 0.6) setTimeout(() => tone(f * 1.08, 0.11, 0.014, 'sine', f * 0.92), 220);
         });
         break;
       case 'crickets': {
-        const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 4400;
+        const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 4200;
         const g = ctx.createGain(); g.gain.value = 0;
-        const pulse = ctx.createOscillator(); pulse.type = 'square'; pulse.frequency.value = 13;
-        const pg = ctx.createGain(); pg.gain.value = 0.016;
+        const pulse = ctx.createOscillator(); pulse.type = 'square'; pulse.frequency.value = 11;
+        const pg = ctx.createGain(); pg.gain.value = 0.006;
         pulse.connect(pg).connect(g.gain);
         o.connect(g).connect(out); o.start(); pulse.start();
         nodes.push(o, g, pulse, pg);
-        noise('lowpass', 600, 0.5, 0.05);
+        noise('lowpass', 500, 0.5, 0.02);
         break;
       }
       case 'waves': {
-        const a = noise('lowpass', 700, 0.5, 0.5);
-        lfo(a.g.gain, 0.09, 0.32, 0.5);
-        lfo(a.f.frequency, 0.09, 260, 700);
+        const a = noise('lowpass', 540, 0.5, 0.42);
+        lfo(a.g.gain, 0.07, 0.17, 0.42);
+        lfo(a.f.frequency, 0.07, 150, 540);
         break;
       }
       case 'crowd': {
-        const a = noise('bandpass', 650, 0.7, 0.34);
-        noise('bandpass', 1200, 1.4, 0.10);
-        lfo(a.g.gain, 0.05, 0.14, 0.34);
-        every(2500, 8000, () => burst(500 + Math.random() * 500, 0.7, 0.10));
+        const a = noise('bandpass', 540, 0.7, 0.22);
+        noise('bandpass', 1050, 1.2, 0.04);
+        lfo(a.g.gain, 0.04, 0.06, 0.22);
+        every(6000, 16000, () => burst(480 + Math.random() * 420, 0.8, 0.035));
         break;
       }
       case 'ball':
-        noise('bandpass', 600, 0.6, 0.06);
-        every(1100, 3800, () => { tone(95, 0.16, 0.5, 'sine', 55); burst(700, 0.07, 0.10); });
-        every(6000, 14000, () => burst(1800, 0.25, 0.06, 'highpass')); // distant whistle-ish
+        noise('bandpass', 540, 0.6, 0.02);
+        every(2600, 7000, () => { tone(92, 0.15, 0.16, 'sine', 58); burst(650, 0.06, 0.035); });
+        every(16000, 32000, () => burst(1750, 0.22, 0.014, 'highpass')); // far-off whistle
         break;
       case 'train': {
-        const a = noise('lowpass', 320, 0.6, 0.55);
-        lfo(a.g.gain, 0.8, 0.10, 0.55);
-        every(750, 850, () => { burst(180, 0.09, 0.25, 'lowpass'); setTimeout(() => burst(180, 0.09, 0.2, 'lowpass'), 130); });
+        const a = noise('lowpass', 260, 0.6, 0.4);
+        lfo(a.g.gain, 0.5, 0.05, 0.4);
+        every(880, 960, () => { burst(165, 0.08, 0.09, 'lowpass'); setTimeout(() => burst(165, 0.08, 0.07, 'lowpass'), 140); });
         break;
       }
       case 'city':
-        noise('lowpass', 420, 0.5, 0.30);
-        noise('bandpass', 1000, 0.8, 0.05);
-        every(4000, 11000, () => burst(300 + Math.random() * 300, 1.1, 0.07, 'lowpass'));
+        noise('lowpass', 350, 0.5, 0.22);
+        noise('bandpass', 900, 0.8, 0.02);
+        every(8000, 20000, () => burst(280 + Math.random() * 260, 1.2, 0.03, 'lowpass'));
         break;
       case 'hum': case 'flicker': {
         const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 100;
-        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
-        const g = ctx.createGain(); g.gain.value = id === 'hum' ? 0.028 : 0.012;
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 340;
+        const g = ctx.createGain(); g.gain.value = id === 'hum' ? 0.01 : 0.004;
         o.connect(f).connect(g).connect(out); o.start(); nodes.push(o, f, g);
-        if (id === 'flicker') every(1800, 7000, () => {
-          g.gain.setTargetAtTime(0.07, ctx.currentTime, 0.01);
-          setTimeout(() => g.gain.setTargetAtTime(0.012, ctx.currentTime, 0.03), 90 + Math.random() * 160);
-          burst(3200, 0.05, 0.05, 'highpass');
+        if (id === 'flicker') every(5000, 14000, () => {
+          g.gain.setTargetAtTime(0.02, ctx.currentTime, 0.01);
+          setTimeout(() => g.gain.setTargetAtTime(0.004, ctx.currentTime, 0.04), 80 + Math.random() * 120);
+          burst(3000, 0.04, 0.014, 'highpass');
         });
         break;
       }
       case 'pages':
-        noise('lowpass', 900, 0.5, 0.035);
-        every(3500, 10000, () => burst(1600, 0.45, 0.11, 'bandpass'));
+        // No noise bed at all — just an occasional soft page swish.
+        every(12000, 25000, () => {
+          burst(1350, 0.5, 0.045, 'bandpass');
+          if (Math.random() > 0.7) setTimeout(() => burst(1200, 0.4, 0.028, 'bandpass'), 650);
+        });
         break;
       case 'kitchen':
-        noise('lowpass', 800, 0.5, 0.07);
-        every(500, 2400, () => burst(500 + Math.random() * 700, 0.10, 0.08, 'bandpass')); // simmer bubbles
-        every(6000, 15000, () => tone(1900 + Math.random() * 900, 0.35, 0.035, 'triangle')); // soft clink
+        noise('lowpass', 650, 0.5, 0.035);
+        every(1200, 4000, () => burst(460 + Math.random() * 560, 0.09, 0.03, 'bandpass')); // simmer bubbles
+        every(12000, 30000, () => tone(1800 + Math.random() * 800, 0.3, 0.014, 'triangle')); // soft clink
         break;
       case 'forest': {
-        const a = noise('bandpass', 750, 0.5, 0.22);
-        lfo(a.g.gain, 0.05, 0.10, 0.22);
-        every(1600, 6000, () => tone(2600 + Math.random() * 1400, 0.14, 0.035, 'sine', 3200));
+        const a = noise('bandpass', 640, 0.5, 0.14);
+        lfo(a.g.gain, 0.04, 0.05, 0.14);
+        every(5000, 14000, () => tone(2500 + Math.random() * 1200, 0.13, 0.016, 'sine', 3000));
         break;
       }
       case 'pool': {
-        const a = noise('bandpass', 950, 0.7, 0.30);
-        lfo(a.g.gain, 0.13, 0.13, 0.30);
-        every(900, 3500, () => burst(1200 + Math.random() * 900, 0.22, 0.07, 'bandpass'));
+        const a = noise('bandpass', 800, 0.7, 0.18);
+        lfo(a.g.gain, 0.09, 0.06, 0.18);
+        every(3000, 9000, () => burst(1100 + Math.random() * 800, 0.2, 0.03, 'bandpass'));
         break;
       }
       default:
-        noise('lowpass', 700, 0.5, 0.25);
+        noise('lowpass', 600, 0.5, 0.15);
     }
 
     this.channels.set(id, {
       gain: out,
+      intensity,
       stop: () => {
         timers.forEach((t) => clearTimeout(t));
         try { out.gain.setTargetAtTime(0, ctx.currentTime, 0.08); } catch { /* noop */ }
