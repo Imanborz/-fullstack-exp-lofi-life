@@ -149,6 +149,80 @@ const surahs: Surah[] = [
   { number: 114, name: "الناس", englishName: "An-Nas", verses: 6 },
 ];
 
+/**
+ * Renders an official verse translation with a moving highlight that
+ * follows the recitation. There is no official word-alignment data for
+ * verse translations (only English has true word-by-word data, shown
+ * separately above), so the current Arabic word position is mapped
+ * proportionally onto the translation's word tokens: Arabic word k of N
+ * highlights the token(s) at roughly k/N through the translation.
+ * This is approximate — word order differs between languages — but it
+ * moves in sync and gives readers a place to follow. The translation
+ * text itself is the untouched official translation.
+ */
+function HighlightedTranslation({
+  text,
+  arabicWordCount,
+  currentWord,
+  active,
+}: {
+  text: string;
+  arabicWordCount: number;
+  currentWord: number | null;
+  active: boolean;
+}) {
+  // Split keeping whitespace so punctuation/spacing render unchanged.
+  const parts = text.split(/(\s+)/);
+  const tokenCount = parts.filter((p) => p.trim().length > 0).length;
+
+  let highlightStart = -1;
+  let highlightEnd = -1; // inclusive token indices
+  if (active && currentWord !== null && arabicWordCount > 0 && tokenCount > 0) {
+    const wordPos = Math.min(Math.max(currentWord, 1), arabicWordCount);
+    // Window of 1–3 tokens, sized by how many translation tokens each
+    // Arabic word accounts for, so movement is smooth and visible.
+    const windowSize = Math.min(
+      3,
+      Math.max(1, Math.round(tokenCount / arabicWordCount))
+    );
+    const center = Math.floor(((wordPos - 0.5) / arabicWordCount) * tokenCount);
+    highlightStart = Math.min(
+      Math.max(center - Math.floor(windowSize / 2), 0),
+      Math.max(tokenCount - windowSize, 0)
+    );
+    highlightEnd = Math.min(highlightStart + windowSize - 1, tokenCount - 1);
+    // Last Arabic word: make sure the highlight reaches the final token.
+    if (wordPos === arabicWordCount) {
+      highlightEnd = tokenCount - 1;
+      highlightStart = Math.min(highlightStart, highlightEnd);
+    }
+  }
+
+  let tokenIndex = -1;
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (!part.trim()) return <span key={i}>{part}</span>;
+        tokenIndex += 1;
+        const highlighted =
+          tokenIndex >= highlightStart && tokenIndex <= highlightEnd;
+        return (
+          <span
+            key={i}
+            className={
+              highlighted
+                ? "bg-accent text-accent-foreground rounded px-0.5 transition-colors"
+                : "rounded px-0.5 transition-colors"
+            }
+          >
+            {part}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const { t, language } = useTranslation();
   const quranAudio = useQuranAudio();
@@ -421,10 +495,18 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   <p
                     dir="auto"
                     className={`text-base leading-relaxed text-foreground rounded px-1 -mx-1 transition-colors ${
-                      active ? "bg-accent/30 font-medium" : ""
+                      active ? "bg-accent/10 font-medium" : ""
                     }`}
                   >
-                    {v.translation}
+                    <HighlightedTranslation
+                      text={v.translation}
+                      arabicWordCount={
+                        words?.length ??
+                        v.arabic.split(/\s+/).filter(Boolean).length
+                      }
+                      currentWord={quranAudio.currentWord}
+                      active={active}
+                    />
                   </p>
                   <p className="text-xs text-muted-foreground/70 mt-1">
                     {getLanguage(language).name} · {getLanguage(language).translator}
