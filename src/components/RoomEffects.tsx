@@ -16,13 +16,13 @@ const FIREPLACE_POS: Record<string, { x: number; y: number; w: number }> = {
   // stones. At these widths flame height is ~7–11% of image height,
   // sitting on the logs with tips well below the opening top.
   // Verified by compositing a clip frame into all 7 rooms.
-  'living-room': { x: 64.3, y: 68, w: 5.25 },        // 57–71.5, top 50
-  'winter-fireplace': { x: 52.8, y: 60, w: 5.5 },    // 45–60.5, top 40
-  'snowy-cabin-window': { x: 28.8, y: 63, w: 4.25 }, // 23–34.5, top 49
-  'ski-lodge': { x: 55, y: 63.5, w: 3.75 },          // 50–60, top 47
-  'campfire-night': { x: 49, y: 78.5, w: 4 },        // pit 43–55, top 69
-  'forest-cabin': { x: 11.8, y: 74, w: 5.25 },       // 4.5–19, top 50
-  'mountain-lodge': { x: 11.8, y: 68, w: 5.75 },     // 3.5–20, top 45
+  'living-room': { x: 65.1, y: 68, w: 5.25 },        // 57–71.5, top 50
+  'winter-fireplace': { x: 53.8, y: 60, w: 5.5 },    // 45–60.5, top 40
+  'snowy-cabin-window': { x: 29.3, y: 63, w: 4.25 }, // 23–34.5, top 49
+  'ski-lodge': { x: 55.4, y: 63.5, w: 3.75 },          // 50–60, top 47
+  'campfire-night': { x: 50.1, y: 78.5, w: 4 },        // pit 43–55, top 69
+  'forest-cabin': { x: 12.6, y: 74, w: 5.25 },       // 4.5–19, top 50
+  'mountain-lodge': { x: 13.0, y: 68, w: 5.75 },     // 3.5–20, top 45
 };
 const DEFAULT_FIRE = { x: 50, y: 82, w: 5.5 };
 
