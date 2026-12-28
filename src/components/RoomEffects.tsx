@@ -30,21 +30,26 @@ const DEFAULT_FIRE = { x: 50, y: 82, w: 5.5 };
  *  screen-blended over the painted fireplace, feather-masked at the
  *  edges, with a subtle warm glow pulse. No CSS flames.
  *  Twin instances side by side (Iman 2026-12-28: single fire left a
- *  gap on the right): centres offset ±35% of the single width from
- *  the firebox centre, same size as the approved single. Combined
- *  span = 1.7w, still inside every measured firebox bound above
- *  (widest case mountain-lodge: 6.9–16.7 within 3.5–20). The right
- *  instance is mirrored and time-offset so the two don't move in
- *  sync. */
+ *  gap on the right, and ±35% still left a big right gap in his
+ *  living-room video): each scaled 1.15x, centres offset ±55% of
+ *  the scaled width from the firebox centre. Combined span =
+ *  2.1 x 1.15w = 2.42w, filling most of the log width while still
+ *  inside every measured firebox bound above (tightest cases:
+ *  living-room 58.0–70.6 within 57–71.5, ski-lodge 50.5–59.5
+ *  within 50–60, snowy-cabin 23.7–33.9 within 23–34.5). Flame
+ *  height ~1.86 x 1.15w = 2.14w in image-height percent (8–12%),
+ *  tips still well below every opening top. The right instance is
+ *  mirrored and time-offset so the two don't move in sync. */
 const FireplaceFx = ({ roomId }: { roomId?: string }) => {
   const pos = (roomId && FIREPLACE_POS[roomId]) || DEFAULT_FIRE;
-  const off = pos.w * 0.35;
+  const fw = pos.w * 1.15;
+  const off = fw * 0.55;
   const fire = (cx: number, mirrored: boolean) => (
     <video
       key={mirrored ? 'r' : 'l'}
       className="fx-fire-video"
       style={{
-        left: `${cx}%`, top: `${pos.y}%`, width: `${pos.w}%`,
+        left: `${cx}%`, top: `${pos.y}%`, width: `${fw}%`,
         ...(mirrored ? { transform: 'translate(-50%,-100%) scaleX(-1)' } : {}),
       }}
       autoPlay muted loop playsInline preload="auto" aria-hidden
