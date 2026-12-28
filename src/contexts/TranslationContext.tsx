@@ -641,7 +641,7 @@ const translations = {
     'controls.drag.hint': 'Перетаскивайте компоненты для изменения их положения. Настройки сохраняются для каждой комнаты.',
   },
   nl: {
-    'filter.all': 'Alles', 'filter.chilling': 'Ontspannen', 'filter.sports': 'Sport',
+    'filter.all': 'Alle', 'filter.chilling': 'Ontspannen', 'filter.sports': 'Sport',
     'filter.mechanics': 'Mechanica', 'filter.outside': 'Buiten', 'filter.cities': 'Steden',
     'filter.worlds': 'Werelden', 'filter.search.rooms': 'Zoek kamers...',
     'region.all': 'Alle regio\'s', 'region.europe': 'Europa', 'region.asia': 'Azië',
@@ -763,7 +763,7 @@ const translations = {
     'navigation.back': 'Terug',
   },
   fr: {
-    'filter.all': 'Tout', 'filter.chilling': 'Détente', 'filter.sports': 'Sports',
+    'filter.all': 'Tous', 'filter.chilling': 'Détente', 'filter.sports': 'Sports',
     'filter.mechanics': 'Mécanique', 'filter.outside': 'Extérieur', 'filter.cities': 'Villes',
     'filter.worlds': 'Mondes', 'filter.search.rooms': 'Rechercher des salles...',
     'region.all': 'Toutes les régions', 'region.europe': 'Europe', 'region.asia': 'Asie',
@@ -926,8 +926,10 @@ export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ childre
     const saved = localStorage.getItem('app-language');
     return saved && LANGUAGE_CODES.includes(saved) ? saved : 'en';
   });
-  // Machine-translated UI strings for languages without a dictionary:
-  // English source text -> translated text.
+  // Machine-translated UI strings, keyed by translation KEY (not by
+  // English source text) so a cached MT result for one string can
+  // never leak into a different key that happens to share the same
+  // English text. Hand-written dictionary entries always win in t().
   const [mtStrings, setMtStrings] = useState<Record<string, string>>({});
 
   const handleSetLanguage = useCallback((lang: Language) => {
@@ -953,24 +955,34 @@ export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ childre
       key.startsWith('filter.') || key.startsWith('region.') ? 0
       : key.startsWith('room.') && key.endsWith('.name') ? 1
       : key.startsWith('sound.') || key.startsWith('nav.') ? 2 : 3;
-    const sources = Object.entries(dict.en)
+    // Only keys WITHOUT a hand-written dictionary entry are sent to
+    // MT — dictionary strings are never machine-translated, so a
+    // stale MT cache entry can never override them.
+    const entries = Object.entries(dict.en)
       .filter(([key]) => !dict[language]?.[key])
-      .sort(([a], [b]) => rank(a) - rank(b))
-      .map(([, value]) => value);
-    translateBatch(sources, language, (partial) => {
-      if (!cancelled) setMtStrings(partial);
+      .sort(([a], [b]) => rank(a) - rank(b));
+    const byKey = (bySource: Record<string, string>) => {
+      const out: Record<string, string> = {};
+      for (const [key, value] of entries) {
+        if (bySource[value]) out[key] = bySource[value];
+      }
+      return out;
+    };
+    translateBatch(entries.map(([, value]) => value), language, (partial) => {
+      if (!cancelled) setMtStrings(byKey(partial));
     }).then((all) => {
-      if (!cancelled) setMtStrings(all);
+      if (!cancelled) setMtStrings(byKey(all));
     }).catch(() => { /* stay English */ });
     return () => { cancelled = true; };
   }, [language]);
 
   const t = useCallback((key: string): string => {
     const dict = translations as Record<string, Record<string, string>>;
+    // Hand-written dictionary always wins over machine translation.
     const own = dict[language]?.[key];
     if (own) return own;
     const english = dict.en?.[key] ?? key;
-    return mtStrings[english] ?? english;
+    return mtStrings[key] ?? english;
   }, [language, mtStrings]);
 
   const value = useMemo(() => ({

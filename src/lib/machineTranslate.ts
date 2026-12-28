@@ -8,7 +8,12 @@
 // translated at most once per visitor. Failures resolve to the English
 // source text — the UI never breaks because MT is unavailable.
 
-const CACHE_KEY = 'mt-cache-v1';
+// v2: v1 could hold stale translations for strings that later gained
+// hand-written dictionary entries (e.g. category tabs showing MT
+// "Koelen/Monteurs/Woonplaatsen" instead of the Dutch dictionary).
+// Bump this whenever dictionary coverage changes materially.
+const CACHE_KEY = 'mt-cache-v2';
+const LEGACY_CACHE_KEYS = ['mt-cache-v1'];
 const MAX_CHUNK = 450; // MyMemory rejects long queries; chunk by sentence
 
 // Site language code -> MT provider code where they differ.
@@ -32,6 +37,9 @@ type CacheShape = Record<string, Record<string, string>>;
 let cache: CacheShape | null = null;
 function loadCache(): CacheShape {
   if (cache) return cache;
+  try {
+    for (const legacy of LEGACY_CACHE_KEYS) localStorage.removeItem(legacy);
+  } catch { /* noop */ }
   try {
     cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') as CacheShape;
   } catch {
