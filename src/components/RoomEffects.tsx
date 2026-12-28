@@ -28,21 +28,38 @@ const DEFAULT_FIRE = { x: 50, y: 82, w: 5.5 };
 
 /** Real fire footage (Coverr, royalty-free; see public/fx/CREDITS.md)
  *  screen-blended over the painted fireplace, feather-masked at the
- *  edges, with a subtle warm glow pulse. No CSS flames. */
+ *  edges, with a subtle warm glow pulse. No CSS flames.
+ *  Twin instances side by side (Iman 2026-12-28: single fire left a
+ *  gap on the right): centres offset ±35% of the single width from
+ *  the firebox centre, same size as the approved single. Combined
+ *  span = 1.7w, still inside every measured firebox bound above
+ *  (widest case mountain-lodge: 6.9–16.7 within 3.5–20). The right
+ *  instance is mirrored and time-offset so the two don't move in
+ *  sync. */
 const FireplaceFx = ({ roomId }: { roomId?: string }) => {
   const pos = (roomId && FIREPLACE_POS[roomId]) || DEFAULT_FIRE;
+  const off = pos.w * 0.35;
+  const fire = (cx: number, mirrored: boolean) => (
+    <video
+      key={mirrored ? 'r' : 'l'}
+      className="fx-fire-video"
+      style={{
+        left: `${cx}%`, top: `${pos.y}%`, width: `${pos.w}%`,
+        ...(mirrored ? { transform: 'translate(-50%,-100%) scaleX(-1)' } : {}),
+      }}
+      autoPlay muted loop playsInline preload="auto" aria-hidden
+      poster="/fx/fire-poster.jpg"
+      onLoadedMetadata={mirrored ? (e) => { e.currentTarget.currentTime = 3.7; } : undefined}
+    >
+      <source src="/fx/fire-loop.webm" type="video/webm" />
+      <source src="/fx/fire-loop.mp4" type="video/mp4" />
+    </video>
+  );
   return (
     <>
       <div className="fx-firelight" style={{ background: `radial-gradient(ellipse 40% 36% at ${pos.x}% ${pos.y - 6}%, rgba(255,150,60,.18), transparent 70%)` }} />
-      <video
-        className="fx-fire-video"
-        style={{ left: `${pos.x}%`, top: `${pos.y}%`, width: `${pos.w}%` }}
-        autoPlay muted loop playsInline preload="auto" aria-hidden
-        poster="/fx/fire-poster.jpg"
-      >
-        <source src="/fx/fire-loop.webm" type="video/webm" />
-        <source src="/fx/fire-loop.mp4" type="video/mp4" />
-      </video>
+      {fire(pos.x - off, false)}
+      {fire(pos.x + off, true)}
     </>
   );
 };
