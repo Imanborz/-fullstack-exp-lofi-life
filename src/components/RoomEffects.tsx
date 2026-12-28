@@ -10,7 +10,7 @@ import type { EffectTag } from '@/lib/rooms';
 const FIREPLACE_POS: Record<string, { x: number; y: number; w: number }> = {
   'living-room': { x: 62, y: 69, w: 10 },
   'winter-fireplace': { x: 53, y: 63, w: 11 },
-  'snowy-cabin-window': { x: 25.5, y: 64, w: 10 },
+  'snowy-cabin-window': { x: 28, y: 63, w: 8.5 },
   'ski-lodge': { x: 52, y: 64, w: 9.5 },
   'campfire-night': { x: 46.5, y: 80, w: 9 },
   'forest-cabin': { x: 11.5, y: 77, w: 13 },
