@@ -6,7 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useSound } from '@/contexts/SoundContext';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { SOUND_LABELS } from '@/lib/ambientAudio';
+import { SOUND_LABELS } from '@/lib/ambientPlayer';
 import { roomById } from '@/lib/rooms';
 import { BookOpen, Volume2, VolumeX } from 'lucide-react';
 

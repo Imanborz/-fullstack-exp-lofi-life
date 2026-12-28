@@ -1,0 +1,224 @@
+// Ambient sound playback from real CC0 recordings in public/sounds
+// (see public/sounds/CREDITS.md). No synthesized sounds: loops are
+// pre-crossfaded MP3s, and page turns / thunder / ball kicks are real
+// one-shot recordings triggered at random intervals.
+
+import { perceptualGain } from './volumeCurve';
+
+export const SOUND_LABELS: Record<string, string> = {
+  rain: 'Rain', thunder: 'Thunder', wind: 'Wind', fireplace: 'Fireplace',
+  birds: 'Birds outside', crickets: 'Crickets', waves: 'Waves',
+  crowd: 'Crowd murmur', ball: 'Ball sounds', train: 'Train',
+  city: 'City murmur', pages: 'Page turns', kitchen: 'Kitchen sounds',
+  forest: 'Forest', pool: 'Pool water',
+};
+
+export interface RoomSoundContext {
+  roomId: string;
+  category?: string;
+  effects?: string[];
+}
+
+// Per-sound trim on top of the perceptual slider curve. Recordings are
+// loudness-normalized to about -23 LUFS, so trims stay close to 1; the
+// curve + calm defaults keep them a soft background bed.
+const SOUND_TRIM: Record<string, number> = {
+  rain: 0.9, thunder: 0.9, wind: 0.8, fireplace: 0.9, birds: 0.8,
+  crickets: 0.8, waves: 0.9, crowd: 0.75, ball: 0.85, train: 0.8,
+  city: 0.75, pages: 0.9, kitchen: 0.8, forest: 0.8, pool: 0.75,
+};
+const trimFor = (id: string) => SOUND_TRIM[id] ?? 0.8;
+
+// Rooms where the heavy-wind recording fits; everywhere else soft wind.
+const HEAVY_WIND_ROOMS = new Set([
+  'thunderstorm-room', 'beach-hut', 'surf', 'boat-deck', 'dubai-wind',
+  'desert-camp', 'sahara-dunes', 'antarctica-aurora', 'iceland-northern-lights',
+  'grand-canyon', 'cycling', 'mountain-lodge', 'ski-lodge',
+]);
+// Rooms where a real match ambience fits the crowd slider.
+const MATCH_CROWD_ROOMS = new Set(['soccer', 'american-football', 'basketball', 'volleyball', 'ice-hockey']);
+
+const hash = (s: string): number => {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+};
+const pick = <T,>(options: T[], seed: string): T => options[hash(seed) % options.length];
+
+interface SoundFile { file: string; kind: 'loop' | 'oneshot'; minGapMs?: number; maxGapMs?: number; firstGapMs?: [number, number]; }
+
+/** Which recording(s) a sound slider plays in a given room. Variants are
+ *  chosen deterministically from the room id, so each room keeps its own
+ *  rain/page/fireplace/city recording across visits. */
+const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
+  const seed = `${ctx.roomId}:${id}`;
+  switch (id) {
+    // Iman auditioned all three rain recordings: 1 and 3 preferred.
+    case 'rain': return [{ file: pick(['rain-1', 'rain-3', 'rain-1', 'rain-3', 'rain-2'], seed), kind: 'loop' }];
+    case 'wind': return [{ file: HEAVY_WIND_ROOMS.has(ctx.roomId) ? 'wind-heavy' : 'wind-soft', kind: 'loop' }];
+    case 'pages': return [{ file: pick(['pages-1', 'pages-2', 'pages-3'], seed), kind: 'oneshot', minGapMs: 12000, maxGapMs: 25000, firstGapMs: [3000, 9000] }];
+    case 'thunder': return [
+      { file: 'thunder-1', kind: 'oneshot', minGapMs: 15000, maxGapMs: 35000, firstGapMs: [4000, 12000] },
+      { file: 'thunder-2', kind: 'oneshot', minGapMs: 15000, maxGapMs: 35000, firstGapMs: [4000, 12000] },
+    ];
+    case 'ball': return [
+      { file: 'ball-kick', kind: 'oneshot', minGapMs: 4000, maxGapMs: 9000, firstGapMs: [1500, 5000] },
+      { file: 'ball-net', kind: 'oneshot', minGapMs: 4000, maxGapMs: 9000, firstGapMs: [1500, 5000] },
+    ];
+    case 'fireplace': return [{ file: pick(['fireplace-1', 'fireplace-2'], seed), kind: 'loop' }];
+    case 'city': return [{ file: pick(['city-1', 'city-2'], seed), kind: 'loop' }];
+    case 'crowd': return [{
+      file: MATCH_CROWD_ROOMS.has(ctx.roomId) ? 'crowd-match' : pick(['crowd-cafe', 'crowd-market'], seed),
+      kind: 'loop',
+    }];
+    case 'birds': return [{ file: 'birds-1', kind: 'loop' }];
+    case 'waves': return [{ file: 'waves-1', kind: 'loop' }];
+    case 'train': return [{ file: 'train-1', kind: 'loop' }];
+    case 'kitchen': return [{ file: 'kitchen-1', kind: 'loop' }];
+    case 'crickets': return [{ file: 'crickets-1', kind: 'loop' }];
+    case 'forest': return [{ file: 'forest-1', kind: 'loop' }];
+    case 'pool': return [{ file: 'pool-1', kind: 'loop' }];
+    default: return [];
+  }
+};
+
+const FADE_MS = 1500;
+
+interface Channel {
+  key: string;
+  volume01: number;
+  fade: number; // 0..1 crossfade factor
+  fadeTimer: number | null;
+  loopAudio: HTMLAudioElement | null;
+  oneShotTimer: number | null;
+  oneShotAudios: Set<HTMLAudioElement>;
+  stopping: boolean;
+}
+
+class AmbientPlayer {
+  private channels = new Map<string, Channel>();
+  private master01 = 0.75;
+  private masterMuted = false;
+
+  private effectiveVolume(ch: Channel): number {
+    if (this.masterMuted) return 0;
+    const id = ch.key.split(':')[0];
+    return Math.min(1, perceptualGain(ch.volume01) * perceptualGain(this.master01) * 0.9 * trimFor(id) * ch.fade);
+  }
+
+  private applyVolume(ch: Channel) {
+    const v = this.effectiveVolume(ch);
+    if (ch.loopAudio) ch.loopAudio.volume = v;
+    ch.oneShotAudios.forEach((a) => { a.volume = v; });
+  }
+
+  setMaster(volume01: number, muted: boolean) {
+    this.master01 = volume01;
+    this.masterMuted = muted;
+    this.channels.forEach((ch) => this.applyVolume(ch));
+  }
+
+  isPlaying(id: string) { return [...this.channels.keys()].some((k) => k.startsWith(`${id}:`)); }
+
+  private fadeTo(ch: Channel, target: number, onDone?: () => void) {
+    if (ch.fadeTimer) window.clearInterval(ch.fadeTimer);
+    const start = ch.fade;
+    const startTime = performance.now();
+    ch.fadeTimer = window.setInterval(() => {
+      const t = Math.min(1, (performance.now() - startTime) / FADE_MS);
+      ch.fade = start + (target - start) * t;
+      this.applyVolume(ch);
+      if (t >= 1) {
+        if (ch.fadeTimer) window.clearInterval(ch.fadeTimer);
+        ch.fadeTimer = null;
+        onDone?.();
+      }
+    }, 50);
+  }
+
+  start(id: string, volume01: number, ctx: RoomSoundContext) {
+    const files = filesFor(id, ctx);
+    if (files.length === 0) return;
+    const key = `${id}:${ctx.roomId}:${files.map((f) => f.file).join('+')}`;
+    const existing = this.channels.get(key);
+    if (existing) {
+      existing.volume01 = volume01;
+      if (existing.stopping) {
+        // Revive a channel that was fading out (slider back up / re-enter).
+        existing.stopping = false;
+        if (existing.loopAudio?.paused) void existing.loopAudio.play().catch(() => { /* ignore */ });
+        this.fadeTo(existing, 1);
+        if (!existing.loopAudio && existing.oneShotTimer === null) this.scheduleOneShots(existing, files, true);
+      } else {
+        if (existing.loopAudio?.paused) void existing.loopAudio.play().catch(() => { /* ignore */ });
+        this.applyVolume(existing);
+      }
+      return;
+    }
+    // Same slider in a different room/variant: fade the old one out.
+    [...this.channels.values()]
+      .filter((ch) => ch.key.startsWith(`${id}:`) && ch.key !== key)
+      .forEach((ch) => this.stopChannel(ch));
+
+    const ch: Channel = {
+      key, volume01, fade: 0, fadeTimer: null,
+      loopAudio: null, oneShotTimer: null, oneShotAudios: new Set(), stopping: false,
+    };
+    this.channels.set(key, ch);
+
+    const loop = files.find((f) => f.kind === 'loop');
+    if (loop) {
+      const audio = new Audio(`/sounds/${loop.file}.mp3`);
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.volume = 0;
+      ch.loopAudio = audio;
+      void audio.play().catch(() => { /* autoplay blocked until interaction; slider toggle retries */ });
+    }
+    if (files.some((f) => f.kind === 'oneshot')) this.scheduleOneShots(ch, files, true);
+    this.fadeTo(ch, 1);
+  }
+
+  private scheduleOneShots(ch: Channel, files: SoundFile[], first: boolean) {
+    const oneShots = files.filter((f) => f.kind === 'oneshot');
+    if (oneShots.length === 0) return;
+    const spec = oneShots[Math.floor(Math.random() * oneShots.length)];
+    const [min, max] = first && spec.firstGapMs ? spec.firstGapMs : [spec.minGapMs ?? 10000, spec.maxGapMs ?? 20000];
+    ch.oneShotTimer = window.setTimeout(() => {
+      ch.oneShotTimer = null;
+      if (ch.stopping) return;
+      const audio = new Audio(`/sounds/${spec.file}.mp3`);
+      audio.preload = 'auto';
+      audio.volume = this.effectiveVolume(ch);
+      ch.oneShotAudios.add(audio);
+      audio.onended = () => ch.oneShotAudios.delete(audio);
+      void audio.play().catch(() => { /* ignore */ });
+      this.scheduleOneShots(ch, files, false);
+    }, min + Math.random() * (max - min));
+  }
+
+  setVolume(id: string, volume01: number, ctx: RoomSoundContext) {
+    this.start(id, volume01, ctx);
+  }
+
+  private stopChannel(ch: Channel) {
+    if (ch.stopping) return;
+    ch.stopping = true;
+    if (ch.oneShotTimer) { window.clearTimeout(ch.oneShotTimer); ch.oneShotTimer = null; }
+    this.fadeTo(ch, 0, () => {
+      ch.loopAudio?.pause();
+      ch.oneShotAudios.forEach((a) => a.pause());
+      if (this.channels.get(ch.key) === ch) this.channels.delete(ch.key);
+    });
+  }
+
+  stop(id: string) {
+    [...this.channels.values()]
+      .filter((ch) => ch.key.startsWith(`${id}:`))
+      .forEach((ch) => this.stopChannel(ch));
+  }
+
+  stopAll() { [...this.channels.values()].forEach((ch) => this.stopChannel(ch)); }
+}
+
+export const ambientEngine = new AmbientPlayer();

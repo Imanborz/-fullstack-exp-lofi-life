@@ -1,28 +1,27 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { ambientEngine } from '@/lib/ambientAudio';
+import { ambientEngine, RoomSoundContext } from '@/lib/ambientPlayer';
 import { roomById } from '@/lib/rooms';
 
 // Calm-room defaults: ambient sound is a soft white-noise bed under the
 // recitation, so sliders start low (15-35). Only storm rooms start higher.
 export const DEFAULT_SOUND_VOLUMES: Record<string, number> = {
   rain: 35, thunder: 45, wind: 25, fireplace: 35, birds: 20, crickets: 20,
-  waves: 35, crowd: 25, ball: 25, train: 30, city: 25, hum: 15,
-  flicker: 20, pages: 25, kitchen: 25, forest: 30, pool: 30,
+  waves: 35, crowd: 25, ball: 25, train: 30, city: 25,
+  pages: 25, kitchen: 25, forest: 30, pool: 30,
 };
 // Thunderstorm/storm rooms are the one place harder noise is intended.
 const STORM_SOUND_VOLUMES: Record<string, number> = {
-  rain: 55, thunder: 50, wind: 45, flicker: 30,
+  rain: 55, thunder: 50, wind: 45,
 };
 const isStormRoom = (roomId: string) => {
   const room = roomById(roomId);
   return !!room && (room.effects.includes('lightning') || room.sounds.includes('thunder'));
 };
-// Synthesis intensity: calm 0.25, sports/mechanics 0.45, storm 1.
-const roomIntensity = (roomId: string): number => {
+// Recording variant selection (soft vs heavy wind, match vs cafe crowd,
+// per-room rain/page variants) is driven by the room itself.
+const roomContext = (roomId: string): RoomSoundContext => {
   const room = roomById(roomId);
-  if (!room) return 0.25;
-  if (isStormRoom(roomId)) return 1;
-  return room.category === 'sports' || room.category === 'mechanics' ? 0.45 : 0.25;
+  return { roomId, category: room?.category, effects: room?.effects };
 };
 
 type RoomVolumes = Record<string, Record<string, number>>;
@@ -75,7 +74,7 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     ambientEngine.setMaster(masterVolume / 100, isMasterMuted);
     const vols = volumesFor(roomId);
     room.sounds.forEach((s) => {
-      if (vols[s] > 0) ambientEngine.start(s, vols[s] / 100, roomIntensity(roomId));
+      if (vols[s] > 0) ambientEngine.start(s, vols[s] / 100, roomContext(roomId));
       else ambientEngine.stop(s);
     });
   }, [enabled, masterVolume, isMasterMuted, volumesFor]);
@@ -90,7 +89,7 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const setRoomSoundVolume = useCallback((roomId: string, soundId: string, volume: number) => {
     setRoomVolumes((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [soundId]: volume } }));
     if (enabled) {
-      if (volume > 0) ambientEngine.start(soundId, volume / 100, roomIntensity(roomId));
+      if (volume > 0) ambientEngine.start(soundId, volume / 100, roomContext(roomId));
       else ambientEngine.stop(soundId);
     }
   }, [enabled]);
