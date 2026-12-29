@@ -69,6 +69,8 @@ true peak -3 dB) for use as quiet room ambience. No synthesized sounds are used.
 | `mumbling-food.mp3` (300s) | Hallway_2 (people chatting in another room, voices) | https://freesound.org/people/o_ciz/sounds/475650/ | CC0 1.0 | Iman pick for Cities rooms with food, no furnace; 262s source crossfade-looped to 300s, no ping-pong, fade seam |
 | `mumbling-nofood.mp3` (300s) | Hallway_1 (people chatting in another room, voices) | https://freesound.org/people/o_ciz/sounds/475647/ | CC0 1.0 | Iman pick for Cities rooms without food; 153s source crossfade-looped to 300s, no ping-pong, fade seam |
 | `mumbling-dinner.mp3` (300s) | Dinner Atmo | https://freesound.org/people/burkay/sounds/325558/ | CC0 1.0 | Iman pick for Cities furnace/fireplace+food rooms; 73s source crossfade-looped to 300s, no ping-pong, fade seam |
+| `cats.mp3` (300s) | Cat purring .wav | https://freesound.org/people/pickleparade/sounds/262955/ | CC0 1.0 | Iman pick for Animals > Cats; 259s source crossfade-looped to 300s, no ping-pong, fade seam |
+| `cat-meow.mp3` (1.5s) | Adult female cat - Perran Meow | https://freesound.org/people/Sadiquecat/sounds/814892/ | CC0 1.0 | single meow one-shot, plays randomly every 45-120s while Cats is selected |
 
 Preview MP3s were downloaded from the Freesound CDN URLs listed in the
 candidate research file; originals remain at the source pages above.

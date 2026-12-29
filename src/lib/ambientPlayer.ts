@@ -178,8 +178,13 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
     case 'car-riding': return [{ file: 'car-riding', kind: 'loop' }];
     case 'kitchen': return [{ file: 'cooking', kind: 'loop' }]; // legacy id
     case 'crickets': return [{ file: 'crickets-1', kind: 'loop' }];
-    // Alive placeholder: file public/sounds/cats.mp3 added separately.
-    case 'cats': return [{ file: 'cats', kind: 'loop' }];
+    // Cats (Iman pick): purring loop + occasional single meow every
+    // 45-120s. Both live on this channel, so the meow only plays while
+    // Cats is selected with volume > 0 and follows the Cats slider.
+    case 'cats': return [
+      { file: 'cats', kind: 'loop' },
+      { file: 'cat-meow', kind: 'oneshot', minGapMs: 45000, maxGapMs: 120000, firstGapMs: [45000, 120000] },
+    ];
     case 'forest': return [{ file: 'forest-1', kind: 'loop' }];
     case 'pool': return [{ file: 'pool-long', kind: 'loop' }];
     default: return [];
@@ -279,7 +284,9 @@ class AmbientPlayer {
         existing.stopping = false;
         if (existing.loopAudio?.paused) this.tryPlay(existing.loopAudio);
         this.fadeTo(existing, 1);
-        if (!existing.loopAudio && existing.oneShotTimer === null) this.scheduleOneShots(existing, files, true);
+        // Reschedule one-shots too (stopChannel cleared the timer);
+        // channels like cats have both a loop and one-shots.
+        if (existing.oneShotTimer === null) this.scheduleOneShots(existing, files, true);
       } else {
         if (existing.loopAudio?.paused) this.tryPlay(existing.loopAudio);
         this.applyVolume(existing);
