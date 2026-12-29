@@ -439,31 +439,79 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
       {design === 'rolled' && (
         <svg viewBox="0 0 128 64" className="w-[88px] h-11 sm:w-32 sm:h-16 drop-shadow-lg" role="img" aria-label={tooltip}>
           <defs>
-            <pattern id="matFloral" width="14" height="14" patternUnits="userSpaceOnUse">
-              <g fill={patSoft}>
-                <circle cx="7" cy="4" r="2" /><circle cx="4" cy="7" r="2" /><circle cx="10" cy="7" r="2" /><circle cx="7" cy="10" r="2" />
-              </g>
-              <circle cx="7" cy="7" r="1.4" fill={pat} />
-            </pattern>
             <linearGradient id="matRoll" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={light} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={deep} />
             </linearGradient>
+            <linearGradient id="matRollShade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.28" />
+              <stop offset="32%" stopColor="#ffffff" stopOpacity="0" />
+              <stop offset="78%" stopColor="#000000" stopOpacity="0" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="0.20" />
+            </linearGradient>
             <clipPath id="matRollBody"><path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" /></clipPath>
           </defs>
-          {/* Rolled mat: plain oval cylinder like a kitchen paper roll, no strings/fringe/bow */}
+          {/* Rolled mat: oval cylinder fully covered in pink flowers + white
+              lace arabesque like the reference — no empty middle, no bow/strings.
+              The colour picker recolours the base; flowers/lace stay visible. */}
           <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill="url(#matRoll)" stroke={deep} strokeWidth="1.6" />
           <g clipPath="url(#matRollBody)">
-            <rect x="26" y="8" width="22" height="48" fill="url(#matFloral)" opacity="0.9" />
-            <rect x="88" y="8" width="22" height="48" fill="url(#matFloral)" opacity="0.9" />
-            <rect x="48" y="8" width="40" height="48" fill={pat} fillOpacity="0.35" />
-            <path d="M54 18 q5 -4 10 0 q5 4 10 0 M54 46 q5 4 10 0 q5 -4 10 0" fill="none" stroke={pat} strokeWidth="1.3" />
-            <rect x="16" y="8" width="108" height="10" fill="#ffffff" fillOpacity="0.18" />
+            {/* Dusty-pink floral bands at both ends, as in the reference */}
+            <rect x="22" y="8" width="18" height="48" fill="#cf9db8" fillOpacity="0.55" />
+            <rect x="102" y="8" width="20" height="48" fill="#cf9db8" fillOpacity="0.55" />
+            {/* White lace arabesque medallions spanning the whole roll */}
+            {[40, 66, 92].map(cx => (
+              <g key={cx} fill="#ffffff" fillOpacity="0.16" stroke="#ffffff" strokeOpacity="0.95" style={{ filter: 'drop-shadow(0 0 1.2px rgba(90,40,60,0.55))' }}>
+                <path d={`M${cx} 9 Q${cx + 13} 16 ${cx + 12} 32 Q${cx + 13} 48 ${cx} 55 Q${cx - 13} 48 ${cx - 12} 32 Q${cx - 13} 16 ${cx} 9 Z`} strokeWidth="1.7" />
+                <path d={`M${cx} 14 Q${cx + 9} 20 ${cx + 8.5} 32 Q${cx + 9} 44 ${cx} 50 Q${cx - 9} 44 ${cx - 8.5} 32 Q${cx - 9} 20 ${cx} 14 Z`} fill="none" strokeWidth="1" strokeOpacity="0.8" />
+                <circle cx={cx} cy="32" r="2.4" fillOpacity="0.35" strokeWidth="0.9" />
+                {[18, 25, 39, 46].map(cy => <circle key={cy} cx={cx} cy={cy} r="1.5" fillOpacity="0.3" strokeWidth="0.8" />)}
+              </g>
+            ))}
+            {/* Scalloped lace seams between the medallions */}
+            {[53, 79].map(x => (
+              <path key={x} d={`M${x} 8 q4 6 0 12 q-4 6 0 12 q4 6 0 12 q-4 6 0 12`} fill="none" stroke="#ffffff" strokeOpacity="0.75" strokeWidth="1.3" />
+            ))}
+            {/* Dense pink flowers + sage leaves over every part of the roll */}
+            {[16, 32, 48].map((cy, row) =>
+              [28, 44, 60, 76, 92, 108].map((baseX, col) => {
+                const cx = baseX + (row % 2 ? 8 : 0);
+                const petal = (row + col) % 3 === 0 ? '#d96f9e' : (row + col) % 3 === 1 ? '#e58bb1' : '#efabc6';
+                return (
+                  <g key={`${row}-${col}`}>
+                    <ellipse cx={cx - 6} cy={cy + 4} rx="4.4" ry="2" fill="#8fae94" fillOpacity="0.9" transform={`rotate(-32 ${cx - 6} ${cy + 4})`} />
+                    <ellipse cx={cx + 6} cy={cy - 4} rx="4.4" ry="2" fill="#a7c2a4" fillOpacity="0.9" transform={`rotate(-32 ${cx + 6} ${cy - 4})`} />
+                    {[0, 72, 144, 216, 288].map(a => (
+                      <circle key={a} cx={cx + 3.4 * Math.cos(a * Math.PI / 180)} cy={cy + 3.4 * Math.sin(a * Math.PI / 180)}
+                        r="3.1" fill={petal} stroke="#ffffff" strokeOpacity="0.65" strokeWidth="0.7" />
+                    ))}
+                    <circle cx={cx} cy={cy} r="1.9" fill="#f7d774" stroke="#ffffff" strokeOpacity="0.8" strokeWidth="0.6" />
+                  </g>
+                );
+              })
+            )}
+            {/* Tiny buds + cute gold sparkle stars in the gaps */}
+            {[[36, 24], [52, 40], [68, 24], [84, 40], [100, 24], [116, 40], [36, 40], [100, 40]].map(([cx, cy]) => (
+              <g key={`${cx}-${cy}`}>
+                <circle cx={cx} cy={cy} r="2" fill="#e58bb1" stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.6" />
+                <circle cx={cx} cy={cy} r="0.8" fill="#fff3f8" />
+              </g>
+            ))}
+            {[[47, 15], [73, 49], [99, 15], [60, 32], [86, 32]].map(([cx, cy]) => (
+              <path key={`${cx}-${cy}`} d={`M${cx} ${cy - 3.4} Q${cx + 0.9} ${cy - 0.9} ${cx + 3.4} ${cy} Q${cx + 0.9} ${cy + 0.9} ${cx} ${cy + 3.4} Q${cx - 0.9} ${cy + 0.9} ${cx - 3.4} ${cy} Q${cx - 0.9} ${cy - 0.9} ${cx} ${cy - 3.4} Z`}
+                fill="#f6c453" stroke="#ffffff" strokeOpacity="0.75" strokeWidth="0.5" />
+            ))}
+            {/* Cylindrical shading over the pattern */}
+            <rect x="16" y="8" width="108" height="48" fill="url(#matRollShade)" />
           </g>
-          {/* Oval rolled end with spiral */}
+          <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill="none" stroke={deep} strokeWidth="1.6" />
+          {/* Oval rolled end with spiral + floral dots */}
           <ellipse cx="16" cy="32" rx="9" ry="24" fill={light} stroke={deep} strokeWidth="1.6" />
-          <ellipse cx="16" cy="32" rx="6" ry="17" fill="none" stroke={patSoft} strokeWidth="1.6" />
+          <ellipse cx="16" cy="32" rx="6" ry="17" fill="none" stroke="#d96f9e" strokeOpacity="0.75" strokeWidth="1.6" />
           <ellipse cx="16" cy="32" rx="3" ry="9.5" fill="none" stroke={deep} strokeWidth="1.4" />
-          <ellipse cx="16" cy="32" rx="1.2" ry="4" fill={patSoft} />
+          <ellipse cx="16" cy="32" rx="1.2" ry="4" fill="#e58bb1" />
+          {[[13, 16], [19, 24], [13, 40], [19, 48]].map(([cx, cy]) => (
+            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" fill="#e58bb1" stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.5" />
+          ))}
         </svg>
       )}
       <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
