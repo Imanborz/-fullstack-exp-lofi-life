@@ -86,6 +86,39 @@ const FireplaceFx = ({ roomId }: { roomId?: string }) => {
   );
 };
 
+/** Rain only falls OUTSIDE: window/outside areas per rain room
+ *  (percent rects [x1,y1,x2,y2] of the 16:9 image, audited on
+ *  gridded contact sheets 2026-12-29). Rain drops render inside
+ *  overflow-hidden containers clipped to these rects, so rain
+ *  never falls inside a closed room (Iman: Bedroom rain was
+ *  falling indoors). A rain room with no entry gets no rain. */
+const RAIN_WINDOWS: Record<string, [number, number, number, number][]> = {
+  'bedroom': [[0, 0, 18, 58]],
+  'living-room': [[0, 0, 20, 45]],
+  'night-train-cabin': [[52, 2, 88, 42]],
+  'rainy-attic': [[42, 0, 74, 42]],
+  'thunderstorm-room': [[2, 2, 38, 68]],
+  'treehouse': [[0, 0, 52, 62]],           // open balcony/outside
+  'fishing-dock-cabin': [[58, 5, 100, 72]],
+  'surf': [[18, 5, 68, 68]],
+  'car-garage': [[68, 5, 100, 52]],
+  'amsterdam': [[0, 0, 40, 55]],
+  'bandar-seri-begawan': [[48, 3, 96, 52]],
+  'brussels': [[68, 0, 100, 58]],
+  'dhaka': [[3, 5, 38, 78]],
+  'dublin': [[2, 0, 40, 68]],
+  'georgia': [[38, 3, 100, 62]],
+  'hong-kong': [[2, 5, 20, 70], [62, 12, 96, 62]],
+  'jakarta': [[38, 10, 68, 62]],
+  'kuala-lumpur': [[28, 8, 66, 58]],
+  'london-rain': [[58, 0, 90, 55]],
+  'seoul-rain': [[32, 5, 92, 50]],
+  'taipei': [[35, 5, 86, 72]],
+  'cozy-bus': [[48, 0, 100, 72]],
+  'noisy-bus': [[5, 12, 72, 62], [82, 25, 100, 58]],
+  'full-tram': [[62, 0, 100, 72]],
+};
+
 /** Subtle animated overlays (rain, snow, aurora, fireplace…) driven by
  *  the room's effect tags. Pure CSS, respects prefers-reduced-motion
  *  via the .room-fx media query in index.css. */
@@ -103,8 +136,12 @@ export const RoomEffects = ({ effects, roomId }: { effects: EffectTag[]; roomId?
 
   return (
     <div className="room-fx absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
-      {effects.includes('rain') && drops.map((d, i) => (
-        <span key={`r${i}`} className="fx-rain" style={{ left: `${d.left}%`, animationDelay: `${d.delay}s`, animationDuration: `${d.dur}s` }} />
+      {effects.includes('rain') && (roomId ? RAIN_WINDOWS[roomId] ?? [] : []).map(([x1, y1, x2, y2], ri) => (
+        <div key={`rw${ri}`} className="absolute overflow-hidden" style={{ left: `${x1}%`, top: `${y1}%`, width: `${x2 - x1}%`, height: `${y2 - y1}%` }}>
+          {drops.map((d, i) => (
+            <span key={`r${i}`} className="fx-rain" style={{ left: `${d.left}%`, animationDelay: `${d.delay}s`, animationDuration: `${d.dur}s` }} />
+          ))}
+        </div>
       ))}
       {effects.includes('snow') && flakes.map((f, i) => (
         <span key={`s${i}`} className="fx-snow" style={{ left: `${f.left}%`, width: f.size, height: f.size, animationDelay: `${f.delay}s`, animationDuration: `${f.dur}s` }} />
