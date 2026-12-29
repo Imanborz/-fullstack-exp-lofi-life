@@ -10,7 +10,7 @@ import { SOUND_LABELS } from '@/lib/ambientPlayer';
 import { roomById } from '@/lib/rooms';
 import { BookOpen, Volume2, VolumeX } from 'lucide-react';
 import { useState } from 'react';
-import { isAliveSound } from '@/lib/alive';
+import { ALIVE_LABELS, ALIVE_OPTIONS, aliveIdForSound } from '@/lib/alive';
 import { AliveChecklist, SpiderwebIcon, aliveTitle } from './AlivePanel';
 
 interface SoundControlsProps {
@@ -27,7 +27,8 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
   const {
     enabled, setEnabled, masterVolume, setMasterVolume,
     isMasterMuted, setMasterMuted, volumesFor, setRoomSoundVolume, startRoomSounds,
-    
+    alive, aliveVolumes, setAliveVolume,
+
   } = useSound();
   const [showAlive, setShowAlive] = useState(false);
   const { volume: quranVolume, setVolume: setQuranVolume } = useQuranAudio();
@@ -89,14 +90,22 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
         <div className="space-y-3">
           {row(t('sound.quran'), quranVolume, setQuranVolume, <BookOpen className="w-4 h-4" />)}
           <Separator />
-          {/* Alive sounds (mumbling/people/birds/crickets) have no slider
-              here — they live in the Alive panel. Transport keeps all. */}
-          {(room?.sounds ?? [])
-            .filter((s) => room?.category === 'transport' || !isAliveSound(s))
-            .map((s) =>
+          {/* All room sounds incl. humans (mumbling/people), birds and
+              crickets have sliders here again (Iman: back as before);
+              their Alive checkboxes sync with these bars. */}
+          {(room?.sounds ?? []).map((s) =>
             row(t(`sound.${s}`) !== `sound.${s}` ? t(`sound.${s}`) : (SOUND_LABELS[s] ?? s),
               volumes[s] ?? 0,
               (v) => setRoomSoundVolume(roomId, s, v)))}
+          {/* Selected Alive options without a room slider above (e.g.
+              Cats) get their own volume bar here to drag. Placeholder
+              animal sounds are added later; cats is prepared. */}
+          {ALIVE_OPTIONS
+            .filter((id) => alive[id] && !(room?.sounds ?? []).some((s) => aliveIdForSound(s) === id))
+            .map((id) =>
+              row(`${t(`alive.${id}`) !== `alive.${id}` ? t(`alive.${id}`) : ALIVE_LABELS[id]}${id === 'cats' ? '' : ' (coming soon)'}`,
+                aliveVolumes[id] ?? 30,
+                (v) => setAliveVolume(id, v)))}
         </div>
 
         <Separator className="my-4" />

@@ -15,7 +15,7 @@ export const SpiderwebIcon = ({ className }: { className?: string }) => (
 );
 
 export const aliveTitle = (t: (k: string) => string) =>
-  t('alive.title') !== 'alive.title' ? t('alive.title') : 'Alive';
+  t('alive.title') !== 'alive.title' ? t('alive.title') : 'Animals';
 
 /** Alive checklist: humans/birds/crickets + future animal options. */
 export const AliveChecklist = () => {

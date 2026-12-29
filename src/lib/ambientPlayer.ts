@@ -12,7 +12,7 @@ export const SOUND_LABELS: Record<string, string> = {
   city: 'City murmur', pages: 'Page turns', kitchen: 'Kitchen sounds',
   forest: 'Forest', pool: 'Pool water',
   cooking: 'Cooking', dishes: 'Dishes', match: 'Match',
-  people: 'People mumbling', mumbling: 'Family Voices', traffic: 'Traffic',
+  people: 'People mumbling', mumbling: 'Family Voices', traffic: 'Traffic', cats: 'Cats',
   basketball: 'Basketball game', tennis: 'Tennis match',
   badminton: 'Badminton hall', lake: 'Lake water',
   'bus-cozy': 'Cozy bus', 'bus-noisy': 'Noisy bus',
@@ -36,7 +36,7 @@ const SOUND_TRIM: Record<string, number> = {
   rain: 0.9, thunder: 0.9, wind: 0.8, 'wind-rain': 0.85, fireplace: 0.9, birds: 0.8,
   crickets: 0.8, waves: 0.9, crowd: 0.75, ball: 0.85, train: 0.8,
   city: 0.75, pages: 0.9, kitchen: 0.8, forest: 0.8, pool: 0.75,
-  cooking: 0.8, dishes: 0.8, match: 0.75, people: 0.75, mumbling: 0.75, traffic: 0.7,
+  cooking: 0.8, dishes: 0.8, match: 0.75, people: 0.75, mumbling: 0.75, traffic: 0.7, cats: 0.8,
   basketball: 0.75, tennis: 0.75, badminton: 0.75, lake: 0.8,
   'bus-cozy': 0.75, 'bus-noisy': 0.7, 'plane-cabin': 0.75, 'plane-flying': 0.7,
   'plane-quiet': 0.75, 'tram-cozy': 0.75, 'tram-full': 0.7, 'tram-silent': 0.75,
@@ -178,6 +178,8 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
     case 'car-riding': return [{ file: 'car-riding', kind: 'loop' }];
     case 'kitchen': return [{ file: 'cooking', kind: 'loop' }]; // legacy id
     case 'crickets': return [{ file: 'crickets-1', kind: 'loop' }];
+    // Alive placeholder: file public/sounds/cats.mp3 added separately.
+    case 'cats': return [{ file: 'cats', kind: 'loop' }];
     case 'forest': return [{ file: 'forest-1', kind: 'loop' }];
     case 'pool': return [{ file: 'pool-long', kind: 'loop' }];
     default: return [];
@@ -201,6 +203,33 @@ class AmbientPlayer {
   private channels = new Map<string, Channel>();
   private master01 = 0.75;
   private masterMuted = false;
+  private gestureRetryArmed = false;
+
+  /** Browsers block audio.play() outside a user gesture (room entry via
+   *  a React effect after navigation can lose the click's activation,
+   *  which is why sounds only started after dragging a slider — the
+   *  drag retried play() inside a gesture). If a play() is rejected,
+   *  retry every paused channel on the next pointer/key gesture. */
+  private armGestureRetry() {
+    if (this.gestureRetryArmed || typeof window === 'undefined') return;
+    this.gestureRetryArmed = true;
+    const retry = () => {
+      this.gestureRetryArmed = false;
+      window.removeEventListener('pointerdown', retry);
+      window.removeEventListener('keydown', retry);
+      this.channels.forEach((ch) => {
+        if (!ch.stopping && ch.loopAudio?.paused) {
+          void ch.loopAudio.play().catch(() => this.armGestureRetry());
+        }
+      });
+    };
+    window.addEventListener('pointerdown', retry);
+    window.addEventListener('keydown', retry);
+  }
+
+  private tryPlay(audio: HTMLAudioElement) {
+    void audio.play().catch(() => this.armGestureRetry());
+  }
 
   private effectiveVolume(ch: Channel): number {
     if (this.masterMuted) return 0;
@@ -248,11 +277,11 @@ class AmbientPlayer {
       if (existing.stopping) {
         // Revive a channel that was fading out (slider back up / re-enter).
         existing.stopping = false;
-        if (existing.loopAudio?.paused) void existing.loopAudio.play().catch(() => { /* ignore */ });
+        if (existing.loopAudio?.paused) this.tryPlay(existing.loopAudio);
         this.fadeTo(existing, 1);
         if (!existing.loopAudio && existing.oneShotTimer === null) this.scheduleOneShots(existing, files, true);
       } else {
-        if (existing.loopAudio?.paused) void existing.loopAudio.play().catch(() => { /* ignore */ });
+        if (existing.loopAudio?.paused) this.tryPlay(existing.loopAudio);
         this.applyVolume(existing);
       }
       return;
@@ -275,7 +304,10 @@ class AmbientPlayer {
       audio.preload = 'auto';
       audio.volume = 0;
       ch.loopAudio = audio;
-      void audio.play().catch(() => { /* autoplay blocked until interaction; slider toggle retries */ });
+      this.tryPlay(audio);
+      // Also retry once the file can play, in case the first attempt
+      // raced loading/activation.
+      audio.addEventListener('canplay', () => { if (!ch.stopping && audio.paused) this.tryPlay(audio); }, { once: true });
     }
     if (files.some((f) => f.kind === 'oneshot')) this.scheduleOneShots(ch, files, true);
     this.fadeTo(ch, 1);

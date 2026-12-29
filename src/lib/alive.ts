@@ -7,7 +7,7 @@ export const ALIVE_OPTIONS = [
   'bees', 'big-cat', 'birds', 'cats', 'chickens', 'cockatiels', 'cows',
   'crickets', 'crows', 'dogs', 'dolphins', 'fish', 'goats', 'hen',
   'horses', 'humans', 'mosquitoes', 'owl', 'parrots', 'sheep',
-  'small-humans', 'snakes', 'whales', 'wolves',
+  'snakes', 'whales', 'wolves',
 ] as const;
 export type AliveId = (typeof ALIVE_OPTIONS)[number];
 
@@ -17,20 +17,20 @@ export const ALIVE_LABELS: Record<AliveId, string> = {
   crickets: 'Crickets', crows: 'Crows', dogs: 'Dogs', dolphins: 'Dolphins',
   fish: 'Fish', goats: 'Goats', hen: 'Hen', horses: 'Horses',
   humans: 'Humans', mosquitoes: 'Mosquitoes', owl: 'Owl', parrots: 'Parrots',
-  sheep: 'Sheep', 'small-humans': 'Small humans', snakes: 'Snakes',
+  sheep: 'Sheep', snakes: 'Snakes',
   whales: 'Whales', wolves: 'Wolves',
 };
 
-// Iman correction (2026-12-29): alive sounds are hidden in this panel
-// until turned on — everything starts OFF. (Key bumped to v2 so the old
-// default-on choices don't carry over.)
+// Iman correction (2026-12-29): humans/birds/crickets are back in the
+// ambience mixer and audible immediately on room entry, so they default
+// ON; placeholder animals default OFF until selected. (Key bumped to v3.)
 export const DEFAULT_ALIVE: Record<AliveId, boolean> = Object.fromEntries(
-  ALIVE_OPTIONS.map((id) => [id, false]),
+  ALIVE_OPTIONS.map((id) => [id, id === 'humans' || id === 'birds' || id === 'crickets']),
 ) as Record<AliveId, boolean>;
 
 export type AliveState = Record<AliveId, boolean>;
 
-const KEY = 'alive-options-v2';
+const KEY = 'alive-options-v3';
 export const loadAlive = (): AliveState => {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || '{}') as Partial<AliveState>;
@@ -41,9 +41,9 @@ export const saveAlive = (state: AliveState) => {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* noop */ }
 };
 
-/** Sounds that live only in the Alive panel (no mixer slider) outside
- *  Transport rooms. Humans = mumbling (per-room family variant) +
- *  people (chosen café/restaurant sound). */
+/** Sounds bound to Alive options. They ALSO have normal mixer sliders
+ *  (Iman: humans back as before); the Alive checkbox and slider sync.
+ *  Humans = mumbling (per-room family variant) + people (café sound). */
 export const ALIVE_SOUND_IDS = ['mumbling', 'people', 'birds', 'crickets'] as const;
 export const isAliveSound = (soundId: string): boolean =>
   (ALIVE_SOUND_IDS as readonly string[]).includes(soundId);
@@ -57,4 +57,26 @@ export const aliveAllows = (alive: AliveState, soundId: string, category?: strin
   if (soundId === 'birds' && !alive.birds) return false;
   if (soundId === 'crickets' && !alive.crickets) return false;
   return true;
+};
+
+/** Which Alive option a room sound belongs to (for slider sync). */
+export const aliveIdForSound = (soundId: string): AliveId | null =>
+  soundId === 'mumbling' || soundId === 'people' ? 'humans'
+  : soundId === 'birds' ? 'birds'
+  : soundId === 'crickets' ? 'crickets'
+  : null;
+
+/** Placeholder animals with a prepared sound id (file added separately).
+ *  Selecting the option shows its volume bar in the mixer; playback
+ *  starts once public/sounds/<id>.mp3 exists. */
+export const ALIVE_SOUND_FILE: Partial<Record<AliveId, string>> = { cats: 'cats' };
+
+const VOL_KEY = 'alive-volumes-v1';
+export type AliveVolumes = Partial<Record<AliveId, number>>;
+export const loadAliveVolumes = (): AliveVolumes => {
+  try { return JSON.parse(localStorage.getItem(VOL_KEY) || '{}') as AliveVolumes; }
+  catch { return {}; }
+};
+export const saveAliveVolumes = (v: AliveVolumes) => {
+  try { localStorage.setItem(VOL_KEY, JSON.stringify(v)); } catch { /* noop */ }
 };

@@ -5,15 +5,20 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 
 import { useTranslation } from '@/contexts/TranslationContext';
+import { useSound } from '@/contexts/SoundContext';
 
 const Index = () => {
   const { t } = useTranslation();
   const { roomId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const { startRoomSounds } = useSound();
 
   const handleSelectRoom = (roomId: string) => {
-    console.log('Selecting room:', roomId);
+    // Start ambience synchronously inside the click gesture: starting
+    // from a React effect after navigation can lose the browser's
+    // user-activation, so play() gets blocked until a slider drag.
+    startRoomSounds(roomId);
     // Preserve current search params when navigating to room
     const currentSearch = location.search;
     navigate(`/room/${roomId}${currentSearch}`);
