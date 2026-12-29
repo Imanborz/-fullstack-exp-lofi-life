@@ -93,30 +93,34 @@ const FireplaceFx = ({ roomId }: { roomId?: string }) => {
  *  never falls inside a closed room (Iman: Bedroom rain was
  *  falling indoors). A rain room with no entry gets no rain. */
 const RAIN_WINDOWS: Record<string, [number, number, number, number][]> = {
-  'bedroom': [[0, 0, 18, 58]],
-  'living-room': [[0, 0, 20, 45]],
-  'night-train-cabin': [[52, 2, 88, 42]],
-  'rainy-attic': [[42, 0, 74, 42]],
-  'thunderstorm-room': [[2, 2, 38, 68]],
-  'treehouse': [[0, 0, 52, 62]],           // open balcony/outside
-  'fishing-dock-cabin': [[58, 5, 100, 72]],
-  'surf': [[18, 5, 68, 68]],
-  'car-garage': [[68, 5, 100, 52]],
-  'amsterdam': [[0, 0, 40, 55]],
-  'bandar-seri-begawan': [[48, 3, 96, 52]],
-  'brussels': [[68, 0, 100, 58]],
-  'dhaka': [[3, 5, 38, 78]],
-  'dublin': [[2, 0, 40, 68]],
-  'georgia': [[38, 3, 100, 62]],
-  'hong-kong': [[2, 5, 20, 70], [62, 12, 96, 62]],
-  'jakarta': [[38, 10, 68, 62]],
-  'kuala-lumpur': [[28, 8, 66, 58]],
-  'london-rain': [[58, 0, 90, 55]],
-  'seoul-rain': [[32, 5, 92, 50]],
-  'taipei': [[35, 5, 86, 72]],
-  'cozy-bus': [[48, 0, 100, 72]],
-  'noisy-bus': [[5, 12, 72, 62], [82, 25, 100, 58]],
-  'full-tram': [[62, 0, 100, 72]],
+  // Tightened 2026-12-29 (Iman: rain fell over the plant): every rect
+  // sits strictly inside a glass pane — inset from frames/mullions/
+  // curtains, split where a frame or indoor object (plant, lamp,
+  // sofa, desk) crosses the glass, and stopping above sill objects.
+  'bedroom': [[1, 2, 8, 40], [10, 2, 16, 40]],
+  'living-room': [[2, 2, 10, 40], [12, 2, 19, 38]],
+  'night-train-cabin': [[32, 6, 50, 42], [52, 6, 60, 33], [61, 6, 85, 42]],
+  'rainy-attic': [[36, 16, 60, 34]], // slanted skylight: conservative inner rect
+  'thunderstorm-room': [[4, 4, 17, 60], [19, 4, 32, 60]],
+  'treehouse': [[2, 10, 24, 48], [26, 10, 46, 48]], // open balcony, above railing
+  'fishing-dock-cabin': [[44, 7, 56, 52], [60, 7, 74, 60], [78, 7, 97, 64]],
+  'surf': [[16, 7, 38, 60], [42, 7, 62, 56]],
+  'car-garage': [[76, 7, 85, 38], [89, 7, 98, 38]],
+  'amsterdam': [[7, 4, 14, 50], [17, 4, 26, 50], [30, 4, 39, 50]],
+  'bandar-seri-begawan': [[40, 8, 46, 48], [50, 8, 66, 48], [78, 8, 92, 40]],
+  'brussels': [[60, 4, 72, 56], [76, 4, 88, 56], [92, 4, 98, 56]],
+  'dhaka': [[5, 6, 16, 66], [20, 6, 28, 66], [32, 6, 35, 60]],
+  'dublin': [[5, 4, 18, 54], [22, 4, 34, 54]],
+  'georgia': [[34, 6, 60, 44], [44, 46, 60, 56], [64, 6, 95, 54]],
+  'hong-kong': [[4, 8, 9, 60], [11, 8, 18, 60], [42, 14, 56, 54], [60, 14, 74, 50]],
+  'jakarta': [[60, 14, 72, 44], [76, 14, 88, 58]],
+  'kuala-lumpur': [[10, 10, 22, 52], [26, 10, 42, 52], [46, 10, 62, 52]],
+  'london-rain': [[56, 4, 62, 52], [66, 4, 74, 52], [78, 4, 84, 52]],
+  'seoul-rain': [[32, 7, 50, 52], [54, 7, 72, 52], [76, 7, 90, 52]],
+  'taipei': [[46, 8, 60, 38], [62, 8, 92, 60]],
+  'cozy-bus': [[36, 14, 46, 42], [54, 4, 72, 50], [76, 4, 98, 62]],
+  'noisy-bus': [[6, 16, 16, 52], [20, 16, 32, 52], [36, 18, 48, 50], [52, 20, 55, 48], [59, 20, 62, 48], [84, 28, 92, 52], [94, 28, 99, 52]],
+  'full-tram': [[52, 20, 58, 64], [64, 6, 70, 66], [74, 6, 86, 66], [90, 6, 98, 66]],
 };
 
 /** Snow only falls OUTSIDE too: window/outside areas per snow room
@@ -128,30 +132,33 @@ const RAIN_WINDOWS: Record<string, [number, number, number, number][]> = {
  *  excluding the cabin wall. A snow room with no entry gets
  *  no snow. */
 const SNOW_WINDOWS: Record<string, [number, number, number, number][]> = {
-  'snowy-cabin-window': [[45, 5, 72, 62], [74, 5, 84, 62]],
-  'winter-fireplace': [[0, 0, 25, 58], [27, 5, 34, 52]],
-  'ice-hockey': [[0, 0, 20, 52]],
-  'ski-lodge': [[3, 5, 29, 65], [31, 10, 38, 62]],
-  'mountain-lodge': [[43, 15, 49, 52], [52, 8, 96, 58]],
-  'andorra-la-vella': [[7, 12, 24, 52], [63, 10, 93, 42]],
-  'astana': [[33, 6, 43, 55], [45, 3, 76, 58]],
-  'copenhagen': [[10, 0, 58, 56]],
-  'helsinki': [[14, 7, 84, 54]],
-  'kabul': [[21, 25, 27, 52], [29, 12, 57, 54]],
-  'minsk': [[48, 0, 100, 52]],
-  'moscow-snow': [[41, 16, 49, 58], [51, 12, 87, 60]],
-  'new-york-snow': [[0, 15, 55, 64]],
-  'oslo': [[44, 8, 96, 62]],
-  'ottawa': [[49, 4, 79, 52]],
-  'reykjavik': [[34, 3, 95, 58]],
-  'sarajevo': [[8, 14, 38, 62]],
-  'stockholm': [[0, 0, 61, 68]],
-  'tallinn': [[1, 6, 20, 55], [32, 11, 42, 46]],
-  'ulaanbaatar': [[65, 4, 96, 58]],
-  'vilnius': [[20, 8, 47, 48]],
-  'antarctica-aurora': [[18, 0, 100, 100]], // open balcony/outside
-  'iceland-northern-lights': [[18, 0, 100, 100]], // open balcony/outside
-  'swiss-alps': [[0, 28, 18, 62], [20, 10, 100, 100]], // open balcony/outside
+  // Tightened 2026-12-29 like RAIN_WINDOWS: strictly inside glass
+  // panes, split at mullions/curtains/indoor objects, above sill
+  // objects. Balcony rooms clip to open air above the railing/deck.
+  'snowy-cabin-window': [[46, 7, 58, 50], [62, 7, 70, 54], [74, 7, 82, 54]],
+  'winter-fireplace': [[3, 4, 16, 52], [20, 6, 26, 48]],
+  'ice-hockey': [[2, 4, 8, 48], [10, 4, 17, 48]],
+  'ski-lodge': [[5, 7, 26, 58], [30, 12, 36, 58]],
+  'mountain-lodge': [[44, 18, 48, 48], [54, 10, 94, 50]],
+  'andorra-la-vella': [[9, 14, 15, 46], [64, 12, 92, 38]],
+  'astana': [[46, 6, 74, 52]],
+  'copenhagen': [[13, 4, 22, 50], [26, 4, 30, 18], [26, 22, 38, 50], [42, 4, 52, 50]],
+  'helsinki': [[16, 24, 34, 48], [38, 10, 56, 48], [60, 10, 82, 48]],
+  'kabul': [[21, 27, 26, 46], [30, 14, 42, 50], [46, 14, 56, 50]],
+  'minsk': [[56, 4, 66, 44], [70, 4, 97, 48]],
+  'moscow-snow': [[38, 18, 48, 52], [52, 14, 90, 54]],
+  'new-york-snow': [[3, 14, 12, 56], [16, 14, 26, 56], [30, 14, 40, 50]],
+  'oslo': [[44, 10, 66, 56], [70, 10, 95, 56]],
+  'ottawa': [[50, 8, 60, 46], [64, 8, 78, 46]],
+  'reykjavik': [[36, 6, 62, 48], [66, 6, 94, 48]],
+  'sarajevo': [[10, 16, 22, 54], [26, 16, 36, 54]],
+  'stockholm': [[3, 4, 18, 58], [22, 4, 40, 58], [44, 4, 58, 58]],
+  'tallinn': [[3, 8, 16, 50], [34, 13, 40, 42]],
+  'ulaanbaatar': [[66, 8, 80, 52], [84, 8, 94, 52]],
+  'vilnius': [[22, 12, 32, 42], [36, 12, 45, 42]],
+  'antarctica-aurora': [[20, 4, 98, 50]], // open balcony, above railing/deck
+  'iceland-northern-lights': [[20, 4, 98, 60], [60, 62, 96, 90]],
+  'swiss-alps': [[2, 30, 16, 56], [22, 14, 98, 58]],
 };
 
 /** Subtle animated overlays (rain, snow, aurora, fireplace…) driven by

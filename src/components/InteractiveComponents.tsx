@@ -481,10 +481,7 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
         {/* soft shadow cast on the wall */}
         <div aria-hidden className="absolute inset-[4px] rounded-md bg-black/35 blur-[6px]"
           style={plane(-14, shape === 'front' ? 'translate(3px,5px)' : `translate(${shape === 'left-wall' ? 7 : -7}px,6px)`)} />
-        {/* stacked page backs (thickness) */}
-        <div aria-hidden className="absolute inset-[3px] rounded-md border border-[#c9b98f] bg-[#e2d5b6]" style={plane(-7, shape === 'front' ? 'rotate(2deg)' : '')} />
-        <div aria-hidden className="absolute inset-[2px] rounded-md border border-[#c9b98f] bg-[#efe5cd]" style={plane(-3.5, shape === 'front' ? 'rotate(-1.6deg)' : '')} />
-        <svg viewBox="0 0 80 96" className="absolute inset-0 w-full h-full drop-shadow-xl" style={plane(0)} role="img" aria-label={date.toLocaleDateString(language)}>
+        <svg viewBox="0 0 80 96" className="absolute inset-0 w-full h-full" style={plane(0)} role="img" aria-label={date.toLocaleDateString(language)}>
           <defs>
             <linearGradient id="cal-header" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={mix(colour, 255, 0.24)} /><stop offset="55%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.42)} />
@@ -504,8 +501,11 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
                 : <><stop offset="0%" stopColor="#000000" stopOpacity="0.06" /><stop offset="50%" stopColor="#ffffff" stopOpacity="0.05" /><stop offset="100%" stopColor="#000000" stopOpacity="0.08" /></>}
             </linearGradient>
           </defs>
+          {/* page thickness: thin edge peeking at bottom/right only, no sticker frame */}
+          <path d="M10 12 L70 12 Q74 12 74 17 L74 84 Q74 90 68 90 L16 90 Q10 90 10 84 Z" fill="#d9cfb4" />
+          <path d="M9 11 L69 11 Q73 11 73 16 L73 83 Q73 89 67 89 L15 89 Q9 89 9 83 Z" fill="#e7dec8" />
           {/* main page */}
-          <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-paper)" stroke="#c9b98f" strokeWidth="0.9" />
+          <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-paper)" stroke="rgba(60,45,20,0.25)" strokeWidth="0.5" />
           {/* coloured header */}
           <path d="M8 15 Q8 10 14 10 L66 10 Q72 10 72 15 L72 34 L8 34 Z" fill="url(#cal-header)" />
           <path d="M14 10 L40 10 L26 34 L10 34 Z" fill="#fff" opacity="0.13" />
@@ -531,7 +531,7 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
           <text x="40" y="70" textAnchor="middle" fontSize="30" fontWeight="bold" fill="#292524">{date.getDate()}</text>
           <text x="40" y="84" textAnchor="middle" fontSize="8.5" fill={accent}>{date.getFullYear()}</text>
           {/* curled corner */}
-          <path d="M72 76 L60 88 L72 88 Z" fill="#e3d5b4" stroke="#c9b98f" strokeWidth="0.6" />
+          <path d="M72 76 L60 88 L72 88 Z" fill="#e3d5b4" stroke="rgba(60,45,20,0.2)" strokeWidth="0.5" />
           <path d="M72 76 L60 88 L66 82 Q70 79 72 76 Z" fill="#fffdf6" opacity="0.8" />
           {/* perspective shading over the whole page */}
           <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-shade)" />
