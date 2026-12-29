@@ -89,7 +89,7 @@ export const HADITH_BOOKS: HadithBook[] = [
 
 export const hadithBook = (id: HadithBookId) => HADITH_BOOKS.find(b => b.id === id)!;
 export const chapterFor = (book: HadithBook, num: number) =>
-  book.chapters.find(c => num >= c.first && num <= c.last) ?? book.chapters[book.chapters.length - 1];
+  book.chapters.find(c => num >= c.first && num <= c.last) ?? book.chapters[book.chapters.length - 1] ?? { n: 0, ar: '', en: '', first: 1, last: book.total };
 
 // ---- grading classification ----
 export type GradeKind = 'sahih' | 'hasan' | 'daif' | 'mawdu' | 'unknown';

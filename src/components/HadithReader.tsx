@@ -34,9 +34,11 @@ const cache = new Map<string, Hadith | null>();
 const chapterCache = new Map<string, Hadith[]>();
 
 async function fetchJson(url: string) {
-  const r = await fetch(url);
-  if (!r.ok) return null;
-  return r.json().catch(() => null);
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    return await r.json().catch(() => null);
+  } catch { return null; }
 }
 
 
@@ -354,8 +356,6 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
     return () => window.removeEventListener('keydown', onKey);
   }, [isVisible, onClose]);
 
-  if (!isVisible) return null;
-
   const toggleFavourite = () => {
     const next = isFavourite
       ? favourites.filter(f => !(f.book === collection && f.num === num))
@@ -435,6 +435,8 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
     // gradeMatches reads sahihOnly/includeHasan/book from this render
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, language, view, isVisible, collection, sahihOnly, includeHasan]);
+
+  if (!isVisible) return null;
 
   const jumpToSearch = () => {
     if (wordResults?.rows.length) { openAt(wordResults.rows[0].num); return; }
