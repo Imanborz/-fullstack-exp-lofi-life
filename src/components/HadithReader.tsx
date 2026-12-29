@@ -11,6 +11,8 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, St
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { BookWindow } from './BookWindow';
+import { LanguageSelector } from './LanguageSelector';
+import { getLanguage, isRtlLanguage } from '@/lib/languages';
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from '@/lib/bookSearch';
 
 interface HadithReaderProps {
@@ -27,7 +29,7 @@ interface Hadith {
   grades: { name: string; grade: string }[];
   /** 'variant' = alternate-chain entry whose text sunnah.com merges
    *  into the previous hadith; same text shown with a note. */
-  note?: 'variant' | 'englishMissing';
+  note?: 'variant' | 'englishMissing' | 'translationMissing';
 }
 
 const cache = new Map<string, Hadith | null>();
@@ -68,8 +70,14 @@ const ahmedText = (row: any) => ({
 async function fetchHadith(bookId: HadithBookId, num: number, language: string): Promise<{ hadith: Hadith | null; englishFallback: boolean }> {
   const book = hadithBook(bookId);
   const edition = book.editions[language];
-  const englishFallback = !edition && language !== 'en' && book.note !== 'arabicOnly';
-  const key = `${bookId}_${num}_${edition ?? 'eng'}`;
+  // Sahih al-Bukhari / Sahih Muslim: full official translations only
+  // (bn/en/fr/id/ru/ta/tr/ur). No English fallback is ever displayed
+  // for these two books: a language without an official edition
+  // shows the Arabic only, and the reader offers the language
+  // picker (same place as in the Qur'an) to choose an official one.
+  const sahihPair = book.authenticity === 'sahihOnly';
+  const englishFallback = !sahihPair && !edition && language !== 'en' && book.note !== 'arabicOnly';
+  const key = `${bookId}_${num}_${edition ?? (sahihPair ? 'none' : 'eng')}`;
   if (cache.has(key)) return { hadith: cache.get(key)!, englishFallback };
 
   let hadith: Hadith | null = null;
@@ -85,7 +93,9 @@ async function fetchHadith(bookId: HadithBookId, num: number, language: string):
     if (h || a) hadith = { num, arabic: a?.text || '', translation: h?.text || '', narrator: '', grades: Array.isArray(h?.grades) ? h.grades : [] };
   } else if (book.slug) {
     const [tr, ar] = await Promise.all([
-      fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${edition ?? 'eng'}-${book.slug}/${num}.json`),
+      edition || !sahihPair
+        ? fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${edition ?? 'eng'}-${book.slug}/${num}.json`)
+        : Promise.resolve(null),
       fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-${book.slug}/${num}.json`),
     ]);
     const h = tr?.hadiths?.[0];
@@ -105,7 +115,7 @@ async function fetchHadith(bookId: HadithBookId, num: number, language: string):
       // variants (reference points elsewhere / fractional
       // arabicnumber) show the previous hadith's text with a note,
       // exactly how sunnah.com merges both chains under one number.
-      const wantEnglish = !edition || language === 'en';
+      const wantEnglish = language === 'en' || (!edition && !sahihPair);
       if ((!hadith.arabic || (wantEnglish && !hadith.translation)) && book.ahmedPath) {
         const chapter = chapterFor(book, num);
         const ref = h?.reference ?? a?.reference;
@@ -130,8 +140,8 @@ async function fetchHadith(bookId: HadithBookId, num: number, language: string):
           }
         }
       }
-      if (hadith.arabic && !hadith.translation && book.note !== 'arabicOnly') {
-        hadith.note = hadith.note ?? 'englishMissing';
+      if (hadith.arabic && !hadith.translation && edition && book.note !== 'arabicOnly') {
+        hadith.note = hadith.note ?? (language === 'en' ? 'englishMissing' : 'translationMissing');
       }
     }
   } else {
@@ -210,7 +220,8 @@ function loadAhmedCorpus(bookId: HadithBookId, onProgress?: (done: number, total
 
 function loadSearchSide(bookId: HadithBookId, side: 'ar' | 'tr', language: string) {
   const book = hadithBook(bookId);
-  const edition = side === 'ar' ? 'ara' : (book.editions[language] ?? 'eng');
+  const sahihPair = book.authenticity === 'sahihOnly';
+  const edition = side === 'ar' ? 'ara' : (book.editions[language] ?? (sahihPair ? 'none' : 'eng'));
   const key = `${bookId}_${side}_${edition}`;
   let cached = sideCache.get(key);
   if (!cached) {
@@ -226,7 +237,7 @@ function loadSearchSide(bookId: HadithBookId, side: 'ar' | 'tr', language: strin
           map.set(n, { text: text || '', grades: Array.isArray(grades) ? grades : prev?.grades ?? [] });
         }
       };
-      if (book.note === 'unavailable') return map;
+      if (book.note === 'unavailable' || edition === 'none') return map;
       if (!book.slug) {
         const rows = await loadAhmedCorpus(bookId);
         rows.forEach(r => add(r.num, side === 'ar' ? r.arabic : r.translation, r.grades));
@@ -591,7 +602,8 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
         ) : (
           <>
             {/* Reader header: go back | title + chapter + Hadith X of Y | star */}
-            <div data-window-drag data-book-chrome="top" className="flex items-center gap-2 p-4 border-b border-border shrink-0 cursor-grab active:cursor-grabbing select-none">
+            <div data-window-drag data-book-chrome="top" className="flex flex-col gap-2 p-4 border-b border-border shrink-0 cursor-grab active:cursor-grabbing select-none">
+             <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" onClick={() => setView('topics')}
                 className="text-muted-foreground hover:text-foreground shrink-0">
                 <ArrowLeft className="w-4 h-4 mr-1" />
@@ -611,6 +623,15 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
               <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground shrink-0">
                 <X className="w-4 h-4" />
               </Button>
+             </div>
+             {book.authenticity === 'sahihOnly' && (
+               <div className="flex items-center justify-between gap-2 flex-wrap">
+                 <LanguageSelector compact />
+                 <span className="text-xs text-muted-foreground">
+                   {Object.keys(book.editions).map(code => getLanguage(code).nativeName).join(' · ')}
+                 </span>
+               </div>
+             )}
             </div>
 
             {loading ? (
@@ -622,7 +643,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 <div className="mb-4"><GradeBadges bookId={collection} grades={hadith.grades} /></div>
                 {hadith.note && (
                   <p className="mb-4 text-xs text-muted-foreground italic">
-                    {t(hadith.note === 'variant' ? 'hadith.variant.note' : 'hadith.english.missing.note')}
+                    {t(hadith.note === 'variant' ? 'hadith.variant.note' : hadith.note === 'translationMissing' ? 'hadith.translation.missing.note' : 'hadith.english.missing.note')}
                   </p>
                 )}
                 {hadith.arabic && (
@@ -631,10 +652,13 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                     {hadith.arabic}
                   </div>
                 )}
+                {book.authenticity === 'sahihOnly' && !book.editions[language] && (
+                  <p className="mb-6 text-xs text-muted-foreground italic">{t('hadith.no.official.translation.arabic.only')}</p>
+                )}
                 {hadith.translation && (
                   <>
                     <Separator className="my-4" />
-                    <div className="mb-6 leading-relaxed text-foreground" dir="auto" style={{ fontSize: `${fontSize}px` }}>
+                    <div className={`mb-6 leading-relaxed text-foreground ${isRtlLanguage(language) ? 'text-right' : 'text-left'}`} dir={isRtlLanguage(language) ? 'rtl' : 'ltr'} style={{ fontSize: `${fontSize}px` }}>
                       {hadith.translation}
                       {englishFallback && (
                         <p className="mt-2 text-xs text-muted-foreground italic">{t('hadith.no.official.translation')}</p>

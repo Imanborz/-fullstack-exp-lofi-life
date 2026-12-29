@@ -441,6 +441,8 @@ const translations = {
     'hadith.grade.mawdu.warning': "Warning: This hadith is graded fabricated (mawdu'). Do not attribute it to the Prophet ﷺ.",
     'hadith.variant.note': 'Alternate chain (isnad variant) of the previous hadith — sunnah.com gives both chains under one number, so the same text is shown.',
     'hadith.english.missing.note': 'No English translation for this hadith in the source yet — Arabic shown.',
+    'hadith.translation.missing.note': 'No translation for this hadith in the chosen official edition yet — Arabic shown.',
+    'hadith.no.official.translation.arabic.only': 'No full official translation in this language yet — Arabic only. Choose one of the official translation languages above. Hadith are never machine-translated.',
     'hadith.group.quran': "Qur'an", 'hadith.group.nine': 'The Nine Books', 'hadith.group.primary': 'Other Primary Collections', 'hadith.group.selections': 'Selections',
     'hadith.bukhari': 'Sahih al-Bukhari',
     'hadith.muslim': 'Sahih Muslim',
