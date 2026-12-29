@@ -11,7 +11,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useQuranAudio } from "@/contexts/QuranAudioContext";
 import { useTranslation } from "@/contexts/TranslationContext";
-import { fetchSurahVerses, loadCachedSurah, VerseDTO } from "@/lib/quranApi";
+import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } from "@/lib/quranApi";
+import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
 import { fetchVerseWords, RECITERS, VerseWords } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
 import { BookWindow } from "./BookWindow";
@@ -242,6 +243,9 @@ function loadQuranFavourites(): QuranFavourite[] {
   } catch { return []; }
 }
 
+interface QuranWordResult { surah: number; verse: number; snippet: string; rtl: boolean }
+const rowNormCache = new WeakMap<object, string[]>();
+
 export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const { t, language } = useTranslation();
   const quranAudio = useQuranAudio();
@@ -273,6 +277,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const [search, setSearch] = useState('');
   const [showFavourites, setShowFavourites] = useState(false);
   const [favourites, setFavourites] = useState<QuranFavourite[]>(loadQuranFavourites);
+  const [wordResults, setWordResults] = useState<{ query: string; total: number; rows: QuranWordResult[] } | null>(null);
+  const [wordSearching, setWordSearching] = useState(false);
   const [readingVerse, setReadingVerse] = useState<number>(() => loadQuranPosition()?.verse ?? 0);
   const pendingScrollRef = useRef<{ surah: number; verse: number } | null>(
     (() => { const v = loadQuranPosition(); return v && (v.verse ?? 0) > 0 ? { surah: v.surah, verse: v.verse } : null; })()
@@ -461,12 +467,51 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
     : surahs;
 
   const jumpToSearch = () => {
+    if (wordResults?.rows.length) { openAt(wordResults.rows[0].surah, wordResults.rows[0].verse - 1); return; }
     const q = search.trim();
     const verseMatch = q.match(/^(\d+)\s*[:.]\s*(\d+)$/);
     if (verseMatch) { openAt(Number(verseMatch[1]), Number(verseMatch[2]) - 1); return; }
     if (/^\d+$/.test(q)) { openAt(Number(q)); return; }
     if (filteredSurahs.length) openAt(filteredSurahs[0].number);
   };
+
+  // Word search: typing a word (not a number / verse ref) finds every
+  // verse containing it in Arabic, transliteration or the chosen
+  // translation. Debounced; index loads once and is cached.
+  useEffect(() => {
+    const q = search.trim();
+    if (view !== 'topics' || q.length < 3 || /^\d+$/.test(q) || /^\d+\s*[:.]\s*\d+$/.test(q)) {
+      setWordResults(null); setWordSearching(false); return;
+    }
+    let alive = true;
+    setWordSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const index = await loadQuranSearchIndex(language);
+        if (!alive) return;
+        const groups = queryGroups(q);
+        const rows: QuranWordResult[] = [];
+        let total = 0;
+        for (const row of index) {
+          let norms = rowNormCache.get(row);
+          if (!norms) {
+            norms = [row.translation, row.transliteration, row.arabic, row.english].map(normalizeForSearch);
+            rowNormCache.set(row, norms);
+          }
+          if (!matchesGroups(norms, groups)) continue;
+          total++;
+          if (rows.length < SEARCH_RESULT_LIMIT) {
+            const fields = [row.translation, row.transliteration, row.arabic, row.english];
+            const hit = fields.findIndex((_, i) => matchesGroups([norms[i]], groups));
+            const field = fields[hit >= 0 ? hit : 0];
+            rows.push({ surah: row.surah, verse: row.verse, snippet: makeSnippet(field, groups), rtl: hit === 2 });
+          }
+        }
+        if (alive) { setWordResults({ query: q, total, rows }); setWordSearching(false); }
+      } catch { if (alive) { setWordResults({ query: q, total: 0, rows: [] }); setWordSearching(false); } }
+    }, 450);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [search, language, view]);
 
   const starButton = (active: boolean, onClick: () => void, label: string) => (
     <Button variant="ghost" size="sm" onClick={onClick} aria-label={label}
@@ -511,9 +556,9 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <input
                   type="text" value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setShowFavourites(false); }}
                   onKeyDown={(e) => { if (e.key === 'Enter') jumpToSearch(); }}
-                  placeholder={t('quran.search.placeholder')}
+                  placeholder={t('quran.search.word.placeholder')}
                   className="w-full h-10 text-sm border border-border rounded-md bg-background pl-9 pr-3"
                 />
               </div>
@@ -522,7 +567,52 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           </div>
 
           <div data-book-scroll className="overflow-y-auto flex-1 min-h-0">
-            {showFavourites ? (
+            {wordSearching ? (
+              <p className="p-4 text-sm text-muted-foreground flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin" />{t('book.search.searching')}
+              </p>
+            ) : wordResults ? (
+              wordResults.rows.length ? (
+                <>
+                  {filteredSurahs.filter((surah) => surah.englishName.toLowerCase().includes(query) || surah.name.includes(search.trim())).map((surah) => (
+                    <button key={`name-${surah.number}`} onClick={() => openAt(surah.number)}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 bg-muted/30">
+                      <span className="w-8 text-sm text-muted-foreground shrink-0">{surah.number}</span>
+                      <span className="flex-1 text-sm font-medium">{surah.englishName}</span>
+                      <span className="text-sm text-muted-foreground font-arabic" dir="rtl">{surah.name}</span>
+                    </button>
+                  ))}
+                  <p className="px-3 py-2 text-xs text-muted-foreground">
+                    {wordResults.total} {t('book.search.results')}
+                    {wordResults.total > wordResults.rows.length && <> · {t('book.search.showing.first')} {wordResults.rows.length}</>}
+                  </p>
+                  {wordResults.rows.map((r) => (
+                    <button key={`${r.surah}-${r.verse}`} onClick={() => openAt(r.surah, r.verse - 1)}
+                      className="w-full px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
+                      <span className="flex items-baseline gap-2">
+                        <span className="text-sm font-medium">{surahs[r.surah - 1]?.englishName} {r.surah}:{r.verse}</span>
+                        <span className="text-sm text-muted-foreground font-arabic" dir="rtl">{surahs[r.surah - 1]?.name}</span>
+                      </span>
+                      <span className={`block text-sm text-muted-foreground mt-0.5 ${r.rtl ? 'font-arabic text-right' : ''}`} dir={r.rtl ? 'rtl' : 'auto'}>{r.snippet}</span>
+                    </button>
+                  ))}
+                </>
+              ) : filteredSurahs.some((surah) => surah.englishName.toLowerCase().includes(query) || surah.name.includes(search.trim())) ? (
+                filteredSurahs.filter((surah) => surah.englishName.toLowerCase().includes(query) || surah.name.includes(search.trim())).map((surah, i) => (
+                  <button key={surah.number} onClick={() => openAt(surah.number)}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 ${i % 2 ? 'bg-muted/30' : ''}`}>
+                    <span className="w-8 text-sm text-muted-foreground shrink-0">{surah.number}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-medium truncate">{surah.englishName}</span>
+                      <span className="block text-sm text-muted-foreground font-arabic truncate" dir="rtl">{surah.name}</span>
+                    </span>
+                    <span className="text-xs text-muted-foreground shrink-0 tabular-nums">{surah.verses} {t('quran.verses.count')}</span>
+                  </button>
+                ))
+              ) : (
+                <p className="p-4 text-sm text-muted-foreground">{t('book.search.none')} “{wordResults.query}”</p>
+              )
+            ) : showFavourites ? (
               favourites.length ? favourites.map((f) => (
                 <button key={`${f.surah}-${f.verse}`} onClick={() => openAt(f.surah, f.verse)}
                   className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60">

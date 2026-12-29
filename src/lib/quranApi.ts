@@ -485,3 +485,60 @@ function getSurahInfo(surahNumber: number): { name: string; englishName: string;
 
   return surahs.find(s => s.number === surahNumber) || null;
 }
+
+// ---- Whole-Qur'an word search index ----
+// Built lazily on first word search, then cached per language for the
+// session: Arabic + transliteration + local English come from the
+// bundled texts; the chosen-language official translation is ONE
+// Quran.com request for all 6,236 verses (no chapter_number), not 114
+// per-surah requests. If that fetch fails, search still covers
+// Arabic/transliteration/English.
+export interface QuranSearchRow {
+  surah: number;
+  verse: number; // 1-based
+  arabic: string;
+  transliteration: string;
+  translation: string; // chosen-language official translation
+  english: string; // local English (searched too when language != en)
+}
+const searchIndexCache = new Map<string, Promise<QuranSearchRow[]>>();
+
+export function loadQuranSearchIndex(language: string = 'en'): Promise<QuranSearchRow[]> {
+  let cached = searchIndexCache.get(language);
+  if (!cached) {
+    cached = (async () => {
+      const [local, chosen] = await Promise.all([
+        getLocalSurahData(),
+        (async (): Promise<string[] | null> => {
+          try {
+            const { translationId } = getLanguage(language);
+            const r = await fetch(`https://api.quran.com/api/v4/quran/translations/${translationId}`);
+            if (!r.ok) return null;
+            const data = await r.json();
+            if (!Array.isArray(data?.translations) || data.translations.length < 6000) return null;
+            return data.translations.map((item: { text?: string }) => stripTranslationHtml(item.text || ''));
+          } catch { return null; }
+        })(),
+      ]);
+      const rows: QuranSearchRow[] = [];
+      let flat = 0;
+      for (let s = 1; s <= 114; s++) {
+        const texts = local[s]?.texts ?? [];
+        texts.forEach((text, i) => {
+          rows.push({
+            surah: s,
+            verse: i + 1,
+            arabic: text.arabic,
+            transliteration: arabicToScientificTransliteration(text.arabic),
+            translation: chosen?.[flat] || text.translation,
+            english: text.translation,
+          });
+          flat++;
+        });
+      }
+      return rows;
+    })();
+    searchIndexCache.set(language, cached);
+  }
+  return cached;
+}

@@ -11,6 +11,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, St
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { BookWindow } from './BookWindow';
+import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from '@/lib/bookSearch';
 
 interface HadithReaderProps {
   isVisible: boolean;
@@ -158,6 +159,95 @@ async function fetchHadith(bookId: HadithBookId, num: number, language: string):
 }
 
 
+
+// ---- Whole-book word search corpus ----
+// Loaded lazily on first word search, cached per book+edition for the
+// session. fawazahmed0 books: ONE whole-edition .min.json per side
+// (chosen official translation, or English fallback, + Arabic) instead
+// of ~40-97 per-section requests. AhmedBaset-only books: their
+// by_chapter files in parallel batches (cached in ahmedChapterCache).
+interface SearchRow { num: number; arabic: string; translation: string; grades: { name: string; grade: string }[] }
+const sideCache = new Map<string, Promise<Map<number, { text: string; grades: { name: string; grade: string }[]; norm?: string }>>>();
+const ahmedCorpusCache = new Map<string, Promise<SearchRow[]>>();
+
+function loadAhmedCorpus(bookId: HadithBookId, onProgress?: (done: number, total: number) => void): Promise<SearchRow[]> {
+  let cached = ahmedCorpusCache.get(bookId);
+  if (!cached) {
+    cached = (async () => {
+      const book = hadithBook(bookId);
+      const rows: SearchRow[] = [];
+      const chapters = book.chapters;
+      let done = 0;
+      for (let i = 0; i < chapters.length; i += 8) {
+        const batch = chapters.slice(i, i + 8);
+        const batchRows = await Promise.all(batch.map(async (c) => {
+          if (c.n === 0 && book.ahmedPath) {
+            // Darimi's last chapter has no by_chapter file: by_book.
+            const data = await fetchJson(`https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@v1.2.0/db/by_book/${book.ahmedPath}.json`);
+            return (data?.hadiths ?? []).filter((h: any) => h.chapterId === 0);
+          }
+          return ahmedChapterRows(bookId, c.n);
+        }));
+        batch.forEach((c, j) => {
+          batchRows[j].forEach((h: any, k: number) => rows.push({
+            num: c.first + k,
+            arabic: h.arabic || '',
+            translation: [h.english?.narrator, h.english?.text].filter(Boolean).join(' '),
+            grades: [],
+          }));
+        });
+        done += batch.length;
+        onProgress?.(done, chapters.length);
+      }
+      return rows.sort((a, b) => a.num - b.num);
+    })();
+    ahmedCorpusCache.set(bookId, cached);
+  }
+  return cached;
+}
+
+function loadSearchSide(bookId: HadithBookId, side: 'ar' | 'tr', language: string) {
+  const book = hadithBook(bookId);
+  const edition = side === 'ar' ? 'ara' : (book.editions[language] ?? 'eng');
+  const key = `${bookId}_${side}_${edition}`;
+  let cached = sideCache.get(key);
+  if (!cached) {
+    cached = (async () => {
+      const map = new Map<number, { text: string; grades: { name: string; grade: string }[]; norm?: string }>();
+      const add = (num: number, text: string, grades: any) => {
+        const n = Math.floor(num);
+        if (!n || n > book.total) return;
+        const prev = map.get(n);
+        // Fractional variant numbers (e.g. 402.2) fold into their base
+        // hadith; keep the first text, fill only if it was empty.
+        if (!prev || (!prev.text && text)) {
+          map.set(n, { text: text || '', grades: Array.isArray(grades) ? grades : prev?.grades ?? [] });
+        }
+      };
+      if (book.note === 'unavailable') return map;
+      if (!book.slug) {
+        const rows = await loadAhmedCorpus(bookId);
+        rows.forEach(r => add(r.num, side === 'ar' ? r.arabic : r.translation, r.grades));
+        return map;
+      }
+      if (book.slug === 'forties') {
+        const parts: [string, number][] = [['nawawi', 0], ['qudsi', 42], ['dehlawi', 82]];
+        const ed = side === 'ar' ? 'ara' : (language === 'fr' ? 'fra' : 'eng');
+        await Promise.all(parts.map(async ([part, offset]) => {
+          const data = await fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${ed}-${part}.min.json`);
+          (data?.hadiths ?? []).forEach((h: any) => add(offset + h.hadithnumber, h.text || '', h.grades));
+        }));
+        return map;
+      }
+      const data = await fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${edition}-${book.slug}.min.json`);
+      (data?.hadiths ?? []).forEach((h: any) => add(h.hadithnumber, h.text || '', h.grades));
+      return map;
+    })();
+    sideCache.set(key, cached);
+  }
+  return cached;
+}
+
 const GRADE_STYLE: Record<GradeKind, string> = {
   sahih: 'bg-green-600 text-white', hasan: 'bg-teal-500 text-white',
   daif: 'bg-amber-500 text-black', mawdu: 'bg-red-600 text-white',
@@ -210,6 +300,9 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   const [includeHasan, setIncludeHasan] = useState(false);
   const [filteredChapter, setFilteredChapter] = useState<{ chapter: number; rows: { num: number; grades: { name: string; grade: string }[] }[] } | null>(null);
   const [favourites, setFavourites] = useState(loadHadithFavourites);
+  const [wordResults, setWordResults] = useState<{ query: string; total: number; rows: { num: number; snippet: string; rtl: boolean; grades: { name: string; grade: string }[] }[] } | null>(null);
+  const [wordSearching, setWordSearching] = useState(false);
+  const [searchProgress, setSearchProgress] = useState('');
   const openedForRef = useRef<string | null>(null);
 
   const chapter = chapterFor(book, num);
@@ -232,6 +325,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
     openedForRef.current = collection;
     setShowFavourites(false);
     setSearch('');
+    setWordResults(null);
     setFavourites(loadHadithFavourites());
     const saved = loadHadithPosition(collection);
     if (saved) { setNum(Math.min(saved, book.total)); setView('reader'); }
@@ -285,7 +379,65 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
       .filter((r: any) => gradeMatches(r.grades));
     setFilteredChapter({ chapter: chapterN, rows });
   };
+
+  // Word search: typing a word (not a number) finds every hadith in
+  // this book containing it, in Arabic and/or the chosen official
+  // translation (English fallback). Debounced; corpus cached.
+  useEffect(() => {
+    const q = search.trim();
+    if (!isVisible || view !== 'topics' || q.length < 3 || /^\d+$/.test(q) || book.note === 'unavailable') {
+      setWordResults(null); setWordSearching(false); return;
+    }
+    let alive = true;
+    setWordSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        if (!book.slug) {
+          await loadAhmedCorpus(collection, (done, total) => {
+            if (alive) setSearchProgress(`${done}/${total}`);
+          });
+        }
+        const [tr, ar] = await Promise.all([
+          loadSearchSide(collection, 'tr', language),
+          loadSearchSide(collection, 'ar', language),
+        ]);
+        if (!alive) return;
+        const groups = queryGroups(q);
+        const nums = [...new Set([...tr.keys(), ...ar.keys()])].sort((a, b) => a - b);
+        const rows: { num: number; snippet: string; rtl: boolean; grades: { name: string; grade: string }[] }[] = [];
+        let total = 0;
+        for (const num of nums) {
+          const translation = tr.get(num)?.text ?? '';
+          const arabic = ar.get(num)?.text ?? '';
+          const grades = tr.get(num)?.grades?.length ? tr.get(num)!.grades : ar.get(num)?.grades ?? [];
+          if (!gradeMatches(grades)) continue;
+          const trEntry = tr.get(num); const arEntry = ar.get(num);
+          const normTr = trEntry ? (trEntry.norm ??= normalizeForSearch(translation)) : '';
+          const normAr = arEntry ? (arEntry.norm ??= normalizeForSearch(arabic)) : '';
+          if (!matchesGroups([normTr, normAr], groups)) continue;
+          total++;
+          if (rows.length < SEARCH_RESULT_LIMIT) {
+            const inTr = matchesGroups([normTr], groups);
+            rows.push({
+              num,
+              snippet: makeSnippet(inTr ? translation : arabic, groups),
+              rtl: !inTr,
+              grades,
+            });
+          }
+        }
+        if (alive) { setWordResults({ query: q, total, rows }); setWordSearching(false); setSearchProgress(''); }
+      } catch {
+        if (alive) { setWordResults({ query: q, total: 0, rows: [] }); setWordSearching(false); setSearchProgress(''); }
+      }
+    }, 450);
+    return () => { alive = false; clearTimeout(timer); };
+    // gradeMatches reads sahihOnly/includeHasan/book from this render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, language, view, isVisible, collection, sahihOnly, includeHasan]);
+
   const jumpToSearch = () => {
+    if (wordResults?.rows.length) { openAt(wordResults.rows[0].num); return; }
     const n = parseInt(search, 10);
     if (!Number.isNaN(n)) openAt(n);
   };
@@ -338,10 +490,10 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <input
-                    type="number" min={1} max={book.total} value={search}
-                    onChange={e => setSearch(e.target.value)}
+                    type="text" value={search}
+                    onChange={e => { setSearch(e.target.value); setShowFavourites(false); setFilteredChapter(null); }}
                     onKeyDown={e => { if (e.key === 'Enter') jumpToSearch(); }}
-                    placeholder={`${t('hadith.search.number')} (1–${book.total})`}
+                    placeholder={t('hadith.search.word.placeholder')}
                     className="w-full h-10 text-sm border border-border rounded-md bg-background pl-9 pr-3"
                   />
                 </div>
@@ -357,6 +509,47 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
             <div data-book-scroll className="overflow-y-auto flex-1 min-h-0 p-2">
               {book.note === 'unavailable' ? (
                 <p className="p-4 text-sm text-muted-foreground">{t('hadith.unavailable.note')}</p>
+              ) : wordSearching ? (
+                <p className="p-4 text-sm text-muted-foreground flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />{t('book.search.searching')}{searchProgress ? ` (${searchProgress})` : ''}
+                </p>
+              ) : wordResults ? (
+                wordResults.rows.length ? (
+                  <>
+                    {book.chapters.filter(c => (c.en && c.en.toLowerCase().includes(search.trim().toLowerCase())) || (c.ar && c.ar.includes(search.trim()))).map(c => (
+                      <button key={`ch-${c.n}`} onClick={() => openAt(c.first)}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 bg-muted/30">
+                        <span className="w-8 text-sm text-muted-foreground shrink-0">{c.n}</span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm font-medium truncate">{c.en || c.ar}</span>
+                          {c.en && c.ar && <span className="block text-sm text-muted-foreground font-arabic truncate" dir="rtl">{c.ar}</span>}
+                        </span>
+                        <span className="text-xs text-muted-foreground shrink-0 tabular-nums">{c.first} {t('hadith.to')} {c.last}</span>
+                      </button>
+                    ))}
+                    <p className="px-3 py-2 text-xs text-muted-foreground">
+                      {wordResults.total} {t('book.search.results')}
+                      {wordResults.total > wordResults.rows.length && <> · {t('book.search.showing.first')} {wordResults.rows.length}</>}
+                    </p>
+                    {wordResults.rows.map(r => {
+                      const c = chapterFor(book, r.num);
+                      return (
+                        <button key={r.num} onClick={() => openAt(r.num)}
+                          className="w-full px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
+                          <span className="flex items-baseline gap-2 flex-wrap">
+                            <span className="text-sm font-medium">{book.name} {r.num}</span>
+                            <span className="text-xs text-muted-foreground">{c.en || c.ar}</span>
+                            {c.en && c.ar && <span className="text-xs text-muted-foreground font-arabic" dir="rtl">{c.ar}</span>}
+                          </span>
+                          <span className={`block text-sm text-muted-foreground mt-0.5 ${r.rtl ? 'font-arabic text-right' : ''}`} dir={r.rtl ? 'rtl' : 'auto'}>{r.snippet}</span>
+                          <span className="block mt-1.5"><GradeBadges bookId={collection} grades={r.grades} /></span>
+                        </button>
+                      );
+                    })}
+                  </>
+                ) : (
+                  <p className="p-4 text-sm text-muted-foreground">{t('book.search.none')} “{wordResults.query}”</p>
+                )
               ) : filteredChapter ? (
                 <>
                   <button onClick={() => setFilteredChapter(null)} className="px-3 py-2 text-sm text-muted-foreground hover:text-foreground">← {t('hadith.go.back')}</button>
