@@ -10,6 +10,7 @@ import { InteractiveComponents } from "./InteractiveComponents";
 import { InteractiveControlsMenu } from "./InteractiveControlsMenu";
 import { RoomEffects } from "./RoomEffects";
 import { SoundControls } from "./SoundControls";
+import { AlivePanel, SpiderwebIcon, aliveTitle } from "./AlivePanel";
 import { useFavourites } from "@/lib/favourites";
 
 interface RoomProps { roomId: string; onBack: () => void; }
@@ -19,6 +20,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
   const { enabled, setEnabled, startRoomSounds, stopAllSounds } = useSound();
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [showMixer, setShowMixer] = useState(false);
+  const [showAlive, setShowAlive] = useState(false);
   const { isFavourite, toggle } = useFavourites();
   const bgRef = useRef<HTMLDivElement>(null);
   const room = roomById(roomId);
@@ -107,6 +109,12 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
           </Button>
           <Button variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground"
+            title={aliveTitle(t)} aria-label={aliveTitle(t)}
+            onClick={() => setShowAlive(true)}>
+            <SpiderwebIcon className="w-4 h-4" />
+          </Button>
+          <Button variant="secondary" size="sm"
+            className="bg-card/80 hover:bg-card text-card-foreground"
             title={t('filter.favourites')} aria-label={t('filter.favourites')}
             onClick={() => toggle(roomId)}>
             <Moon className={`w-4 h-4 ${isFavourite(roomId) ? 'fill-amber-400 text-amber-400' : ''}`} />
@@ -129,6 +137,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
       </Card>
 
       <SoundControls roomId={roomId} isVisible={showMixer} onClose={() => setShowMixer(false)} />
+      <AlivePanel isVisible={showAlive} onClose={() => setShowAlive(false)} />
     </div>
   );
 };
