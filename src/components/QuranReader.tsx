@@ -13,13 +13,12 @@ import { useQuranAudio } from "@/contexts/QuranAudioContext";
 import { useTranslation } from "@/contexts/TranslationContext";
 import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } from "@/lib/quranApi";
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
-import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
+import { fetchVerseWords, RECITERS, VerseWords } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
 import { BookWindow } from "./BookWindow";
-import { getLanguage } from "@/lib/languages";
-import { alignTranslation, RELATED_GLOSS_LANGUAGES } from "@/lib/quranAlignment";
+import { getLanguage, isRtlLanguage } from "@/lib/languages";
 import { ArrowLeft, Loader2, Pause, Play, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 
 interface QuranReaderProps {
@@ -151,72 +150,6 @@ const surahs: Surah[] = [
   { number: 113, name: "الفلق", englishName: "Al-Falaq", verses: 5 },
   { number: 114, name: "الناس", englishName: "An-Nas", verses: 6 },
 ];
-
-/**
- * Renders an official verse translation. Per Iman's rule, the
- * translation itself never word-highlights: languages with an exact
- * word-by-word gloss highlight that gloss line, and languages without
- * a perfect gloss highlight only the Arabic + transliteration — an
- * approximate translation highlight would mislead. (quranAlignment.ts
- * remains available if exact alignment data is ever obtained.)
- */
-function HighlightedTranslation({
-  text,
-  language,
-  arabicWordCount,
-  glossTexts,
-  transliterations,
-  relatedGloss,
-  currentWord,
-  active,
-}: {
-  text: string;
-  language: string;
-  arabicWordCount: number;
-  glossTexts?: string[];
-  transliterations?: string[];
-  relatedGloss?: boolean;
-  currentWord: number | null;
-  active: boolean;
-}) {
-  const { parts, ranges } = useMemo(
-    () =>
-      alignTranslation({
-        text,
-        language,
-        arabicWordCount,
-        glossTexts,
-        transliterations,
-        relatedGloss,
-      }),
-    [text, language, arabicWordCount, glossTexts, transliterations, relatedGloss]
-  );
-  const range =
-    active && currentWord !== null ? ranges[currentWord - 1] : undefined;
-  let tokenIndex = -1;
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (!part.isWord) return <span key={i}>{part.text}</span>;
-        tokenIndex += 1;
-        const highlighted =
-          !!range && tokenIndex >= range.start && tokenIndex < range.end;
-        return (
-          <span
-            key={i}
-            className={
-              highlighted
-                ? "bg-accent text-accent-foreground rounded px-0.5 transition-colors"
-                : "rounded px-0.5 transition-colors"
-            }
-          >
-            {part.text}
-          </span>
-        );
-      })}
-    </>
-  );
-}
 
 interface QuranFavourite { surah: number; verse: number }
 
@@ -497,7 +430,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
             const fields = [row.translation, row.transliteration, row.arabic, row.english];
             const hit = fields.findIndex((_, i) => matchesGroups([norms[i]], groups));
             const field = fields[hit >= 0 ? hit : 0];
-            rows.push({ surah: row.surah, verse: row.verse, snippet: makeSnippet(field, groups), rtl: hit === 2 });
+            rows.push({ surah: row.surah, verse: row.verse, snippet: makeSnippet(field, groups), rtl: hit === 2 || (hit === 0 && isRtlLanguage(language)) });
           }
         }
         if (alive) { setWordResults({ query: q, total, rows }); setWordSearching(false); }
@@ -765,7 +698,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   <p className="text-xs uppercase tracking-wide text-muted-foreground/60 mb-1">
                     {t('quran.transliteration.section')}
                   </p>
-                  <p className="text-sm text-blue-600 dark:text-blue-400 italic font-medium">
+                  <p dir="ltr" className="text-left text-sm text-blue-600 dark:text-blue-400 italic font-medium">
                     {words
                       ? words.map((w) => (
                           <span key={w.position} className={wordClass(w.position)}>
@@ -781,45 +714,41 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   <p className="text-xs uppercase tracking-wide text-muted-foreground/60 mb-1">
                     {t('quran.translation.section')}
                   </p>
-                  {words && WORD_GLOSS_LANGUAGES[language] && (
-                    <p dir="auto" className="text-sm font-medium">
-                      {words.map((w) => (
-                        <span key={w.position} className={wordClass(w.position)}>
-                          {w.translation ||
-                            (language === "inh" ? (
+                  {language === 'inh' ? (
+                    // Ingush has no full verse translation dataset; its
+                    // exact word-by-word gloss is the only translation,
+                    // so it stays (not a duplicate). Every other
+                    // language shows ONLY the normal full translation
+                    // below — the gloss joined as a sentence read
+                    // broken and duplicated it. Gloss data is kept in
+                    // code for Arabic/transliteration word highlighting.
+                    words && (
+                      <p dir="ltr" className="text-base leading-relaxed font-medium">
+                        {words.map((w) => (
+                          <span key={w.position} className={wordClass(w.position)}>
+                            {w.translation || (
                               <span className="text-muted-foreground/50">—</span>
-                            ) : (
-                              ""
-                            ))}{" "}
-                        </span>
-                      ))}
+                            )}{" "}
+                          </span>
+                        ))}
+                      </p>
+                    )
+                  ) : (
+                    <p
+                      dir={isRtlLanguage(language) ? "rtl" : "ltr"}
+                      className={`text-base leading-relaxed text-foreground rounded px-1 -mx-1 transition-colors ${
+                        isRtlLanguage(language) ? "text-right" : "text-left"
+                      } ${active && quranAudio.isPlaying ? "bg-accent/25" : ""}`}
+                    >
+                      {v.translation}
                     </p>
                   )}
-                  {language !== 'inh' && (
                   <p
-                    dir="auto"
-                    className="text-base leading-relaxed text-foreground"
+                    dir={isRtlLanguage(language) ? "rtl" : "ltr"}
+                    className={`text-xs text-muted-foreground/70 mt-1 ${
+                      isRtlLanguage(language) ? "text-right" : ""
+                    }`}
                   >
-                    <HighlightedTranslation
-                      text={v.translation}
-                      language={language}
-                      transliterations={words?.map((w) => w.transliteration)}
-                      relatedGloss={!!RELATED_GLOSS_LANGUAGES[language]}
-                      arabicWordCount={
-                        words?.length ??
-                        v.arabic.split(/\s+/).filter(Boolean).length
-                      }
-                      glossTexts={words?.map((w) => w.translation)}
-                      currentWord={quranAudio.currentWord}
-                      // No word highlight on the translation itself:
-                      // exact-gloss languages highlight the gloss line
-                      // above; approximate languages highlight only
-                      // Arabic + transliteration.
-                      active={false}
-                    />
-                  </p>
-                  )}
-                  <p className="text-xs text-muted-foreground/70 mt-1">
                     {getLanguage(language).name} · {getLanguage(language).translator}
                   </p>
                 </div>

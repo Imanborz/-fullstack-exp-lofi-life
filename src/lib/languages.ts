@@ -99,6 +99,17 @@ export const LANGUAGES: SiteLanguage[] = [
 export const LANGUAGE_CODES = LANGUAGES.map((l) => l.code);
 export type LanguageCode = (typeof LANGUAGES)[number]['code'];
 
+// Languages whose Qur'an translation is written right-to-left
+// (Arabic/Hebrew/Thaana scripts). Kurdish id 81 is Sorani (Arabic
+// script). Everything else in the catalog is left-to-right.
+export const RTL_LANGUAGE_CODES = new Set([
+  'he', 'ku', 'ps', 'fa', 'ur', 'ug', 'prs', 'dv', 'sd',
+]);
+
+export function isRtlLanguage(code: string): boolean {
+  return RTL_LANGUAGE_CODES.has(code);
+}
+
 export function getLanguage(code: string): SiteLanguage {
   return LANGUAGES.find((l) => l.code === code) ?? LANGUAGES.find((l) => l.code === 'en')!;
 }
