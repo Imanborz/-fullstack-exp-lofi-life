@@ -280,6 +280,24 @@
     @apply border-border;
   }
 
+  /* Native dropdown options: dark text on light, white text on dark in dark mode */
+  select {
+    color-scheme: light;
+  }
+  select option,
+  select optgroup {
+    background-color: #ffffff;
+    color: #171717;
+  }
+  .dark select {
+    color-scheme: dark;
+  }
+  .dark select option,
+  .dark select optgroup {
+    background-color: #171717;
+    color: #ffffff;
+  }
+
   html,
   body {
     @apply bg-background text-foreground;
