@@ -21,12 +21,14 @@ const blurIfMouse = (e: React.MouseEvent) => { if (e.detail > 0) (e.currentTarge
 
 // Isolated Clock widget — its 1s timer only re-renders this component, not the entire tree
 type ClockColour = 'black' | 'transparent' | 'white' | 'gold';
-const CLOCK_STYLES: Record<ClockColour, { bg: string; fg: string; border: string }> = {
-  black: { bg: 'rgba(0,0,0,0.7)', fg: '#ffffff', border: 'rgba(255,255,255,0.2)' },
-  transparent: { bg: 'transparent', fg: '#ffffff', border: 'rgba(255,255,255,0.35)' },
-  white: { bg: 'rgba(255,255,255,0.94)', fg: '#000000', border: 'rgba(0,0,0,0.15)' },
-  gold: { bg: 'linear-gradient(135deg,#f6d365,#d4af37 55%,#b8860b)', fg: '#000000', border: 'rgba(0,0,0,0.2)' },
+const CLOCK_STYLES: Record<ClockColour, { bg: string; fg: string; sub: string; border: string }> = {
+  black: { bg: 'rgba(0,0,0,0.85)', fg: '#ffffff', sub: '#ffffff', border: 'rgba(255,255,255,0.2)' },
+  transparent: { bg: 'transparent', fg: '#ffffff', sub: '#ffffff', border: 'rgba(255,255,255,0.35)' },
+  white: { bg: 'rgba(255,255,255,0.94)', fg: '#000000', sub: '#000000', border: 'rgba(0,0,0,0.15)' },
+  gold: { bg: 'linear-gradient(135deg,#f6d365,#d4af37 55%,#b8860b)', fg: '#000000', sub: '#1a1200', border: 'rgba(0,0,0,0.2)' },
 };
+type ClockFormat = 'square-text' | 'round-analog' | 'round-digital' | 'square-digital';
+const CLOCK_CYCLE: ClockFormat[] = ['square-text', 'round-analog', 'round-digital', 'square-digital'];
 
 const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
   position: Position;
@@ -39,7 +41,7 @@ const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTo
 }) => {
   const { t, language } = useTranslation();
   const [time, setTime] = useState(new Date());
-  const [round, setRound] = useState(() => { try { return localStorage.getItem('clock-format-v1') === 'round'; } catch { return false; } });
+  const [format, setFormat] = useState<ClockFormat>(() => { try { const v = localStorage.getItem('clock-format-v1'); return v === 'round' ? 'round-analog' : (CLOCK_CYCLE as string[]).includes(v ?? '') ? v as ClockFormat : 'square-text'; } catch { return 'square-text'; } });
   const [colour, setColour] = useState<ClockColour>(() => {
     try { const v = localStorage.getItem('clock-colour-v1'); return v === 'transparent' || v === 'white' || v === 'gold' ? v : 'black'; } catch { return 'black'; }
   });
@@ -48,10 +50,12 @@ const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTo
     const timer = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const toggleRound = () => setRound(prev => {
-    try { localStorage.setItem('clock-format-v1', prev ? 'square' : 'round'); } catch { /* ignore */ }
-    return !prev;
+  const cycleFormat = () => setFormat(prev => {
+    const next = CLOCK_CYCLE[(CLOCK_CYCLE.indexOf(prev) + 1) % CLOCK_CYCLE.length];
+    try { localStorage.setItem('clock-format-v1', next); } catch { /* ignore */ }
+    return next;
   });
+  const nextFormat = CLOCK_CYCLE[(CLOCK_CYCLE.indexOf(format) + 1) % CLOCK_CYCLE.length];
   const pickColour = (c: ClockColour) => {
     setColour(c); setShowColours(false);
     try { localStorage.setItem('clock-colour-v1', c); } catch { /* ignore */ }
@@ -72,9 +76,9 @@ const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTo
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
     >
-      <button type="button" aria-label={t(round ? 'clock.square' : 'clock.round')} title={t(round ? 'clock.square' : 'clock.round')}
-        className={`${btn} -top-2 -left-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); toggleRound(); }}>
-        {round ? <Square className="w-3 h-3" /> : <Circle className="w-3 h-3" />}
+      <button type="button" aria-label={t(`clock.format.${nextFormat}`)} title={t(`clock.format.${nextFormat}`)}
+        className={`${btn} -top-2 -left-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleFormat(); }}>
+        {nextFormat.startsWith('round') ? <Circle className="w-3 h-3" /> : <Square className="w-3 h-3" />}
       </button>
       <button type="button" aria-label={t('clock.colour')} title={t('clock.colour')}
         className={`${btn} -top-2 -right-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
@@ -91,7 +95,7 @@ const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTo
           ))}
         </div>
       )}
-      {round ? (
+      {format === 'round-analog' ? (
         <svg viewBox="0 0 100 100" className="w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] drop-shadow-lg" role="img"
           aria-label={time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}>
           <circle cx="50" cy="50" r="48" fill={colour === 'gold' ? 'url(#clockGold)' : style.bg} stroke={style.border} strokeWidth="1.5" />
@@ -108,16 +112,30 @@ const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTo
           {hand(sec * 6, 42, 1.2, 0.7)}
           <circle cx="50" cy="50" r="3" fill={style.fg} />
         </svg>
+      ) : format === 'round-digital' ? (
+        <div className="backdrop-blur-sm rounded-full shadow-lg border w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] flex items-center justify-center"
+          style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
+          <div className="text-xl sm:text-3xl font-mono font-bold leading-none">
+            {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
+          </div>
+        </div>
+      ) : format === 'square-digital' ? (
+        <div className="backdrop-blur-sm rounded-xl shadow-lg border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
+          style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
+          <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
+            {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
+          </div>
+        </div>
       ) : (
         <div className="backdrop-blur-sm rounded-xl shadow-lg border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
           style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
           <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
             {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
           </div>
-          <div className="text-[8px] sm:text-[10px] text-center mt-1 font-mono opacity-60">
+          <div className="text-[9px] sm:text-[11px] text-center mt-1 font-mono font-bold" style={{ color: style.sub }}>
             {time.toLocaleTimeString('en-US', { second: '2-digit' }).slice(-2)}s
           </div>
-          <div className="text-[10px] sm:text-xs text-center mt-1 opacity-50">
+          <div className="text-[11px] sm:text-sm text-center mt-1 font-semibold" style={{ color: style.sub }}>
             {time.toLocaleDateString(language, { weekday: 'short', day: 'numeric', month: 'short' })}
           </div>
         </div>
