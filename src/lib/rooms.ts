@@ -1,11 +1,11 @@
 // Generated room catalog (147+ approved lofi rooms). Images in public/rooms.
-export type RoomCategory = 'chilling'|'sports'|'mechanics'|'transport'|'outside'|'cities'|'worlds';
+export type RoomCategory = 'chilling'|'sports'|'mechanics'|'transport'|'outside'|'cities'|'worlds'|'fantasy';
 export type EffectTag = 'rain'|'snow'|'wind'|'fog'|'aurora'|'fireplace'|'steam'|'twinkle'|'lightning'|'waves';
 export interface RoomDef { id:string; name:string; category:RoomCategory; region:string|null; image:string; thumb:string; effects:EffectTag[]; sounds:string[]; }
 export const ROOM_CATEGORIES: {id:RoomCategory; label:string}[] = [
  {id:'chilling',label:'Chilling'},{id:'sports',label:'Sports'},{id:'mechanics',label:'Mechanics'},
  {id:'transport',label:'Transport'},
- {id:'outside',label:'Outside'},{id:'cities',label:'Cities'},{id:'worlds',label:'Worlds'}];
+ {id:'outside',label:'Outside'},{id:'cities',label:'Cities'},{id:'worlds',label:'Worlds'},{id:'fantasy',label:'Fantasy'}];
 export const ROOMS: RoomDef[] = [
  {
   "id": "autumn-leaves-room",

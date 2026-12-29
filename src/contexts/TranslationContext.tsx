@@ -150,7 +150,8 @@ const translations = {
     'filter.mechanics': 'Mechanics', 'filter.transport': 'Transport',
     'filter.outside': 'Outside',
     'filter.cities': 'Cities',
-    'filter.worlds': 'Worlds',
+    'filter.worlds': 'Worlds', 'filter.fantasy': 'Fantasy',
+    'filter.fantasy.empty': 'Fantasy rooms coming soon — inspired by movies, cartoons, shows and anime.',
     'filter.search.rooms': 'Search rooms...',
     'sound.quran': "Qur'an recitation",
     'sound.rain': 'Rain', 'sound.thunder': 'Thunder', 'sound.wind': 'Wind', 'sound.wind-rain': 'Wind & rain',
@@ -457,7 +458,7 @@ const translations = {
   },
   ru: {
     'filter.chilling': 'Отдых', 'filter.mechanics': 'Механика', 'filter.transport': 'Транспорт', 'filter.outside': 'На улице',
-    'filter.cities': 'Города', 'filter.worlds': 'Миры', 'filter.search.rooms': 'Поиск комнат...',
+    'filter.cities': 'Города', 'filter.worlds': 'Миры', 'filter.fantasy': 'Фэнтези', 'filter.fantasy.empty': 'Комнаты фэнтези скоро появятся — по мотивам фильмов, мультфильмов, сериалов и аниме.', 'filter.search.rooms': 'Поиск комнат...',
     'region.all': 'Все регионы', 'region.europe': 'Европа', 'region.asia': 'Азия',
     'region.africa': 'Африка', 'region.americas.oceania': 'Америка и Океания',
     // Navigation & General
@@ -667,7 +668,7 @@ const translations = {
     'sound.bus-cozy': 'Gezellige bus', 'sound.bus-noisy': 'Luidruchtige bus', 'sound.plane-cabin': 'Vliegtuigcabine', 'sound.plane-flying': 'Vliegend vliegtuig', 'sound.plane-quiet': 'Rustig vliegtuig', 'sound.tram-cozy': 'Gezellige tram', 'sound.tram-full': 'Volle tram', 'sound.tram-silent': 'Stille tram', 'sound.train-empty': 'Lege trein', 'sound.train-cozy': 'Gezellige trein',
     'sound.boat-cozy': 'Gezellige boot', 'sound.boat-sailing': 'Zeilboot', 'sound.boat-pirate': 'Piratenschip', 'sound.boat-cruise': 'Cruiselounge', 'sound.car-driving': 'Rijdende auto', 'sound.car-redlight': 'Rood licht', 'sound.car-riding': 'Autorit',
     'filter.mechanics': 'Mechanica', 'filter.transport': 'Vervoer', 'filter.outside': 'Buiten', 'filter.cities': 'Steden',
-    'filter.worlds': 'Werelden', 'filter.search.rooms': 'Zoek kamers...',
+    'filter.worlds': 'Werelden', 'filter.fantasy': 'Fantasie', 'filter.fantasy.empty': 'Fantasiekamers komen binnenkort — geïnspireerd door films, tekenfilms, series en anime.', 'filter.search.rooms': 'Zoek kamers...',
     'region.all': 'Alle regio\'s', 'region.europe': 'Europa', 'region.asia': 'Azië',
     'region.africa': 'Afrika', 'region.americas.oceania': 'Amerika & Oceanië',
     // Navigation & General
@@ -792,7 +793,7 @@ const translations = {
     'sound.bus-cozy': 'Bus cosy', 'sound.bus-noisy': 'Bus bruyant', 'sound.plane-cabin': "Cabine d'avion", 'sound.plane-flying': 'Avion en vol', 'sound.plane-quiet': 'Avion calme', 'sound.tram-cozy': 'Tram cosy', 'sound.tram-full': 'Tram plein', 'sound.tram-silent': 'Tram silencieux', 'sound.train-empty': 'Train vide', 'sound.train-cozy': 'Train cosy',
     'sound.boat-cozy': 'Bateau cosy', 'sound.boat-sailing': 'Voilier', 'sound.boat-pirate': 'Navire pirate', 'sound.boat-cruise': 'Salon de croisière', 'sound.car-driving': 'Voiture en route', 'sound.car-redlight': 'Feu rouge', 'sound.car-riding': 'Trajet en voiture',
     'filter.mechanics': 'Mécanique', 'filter.transport': 'Transport', 'filter.outside': 'Extérieur', 'filter.cities': 'Villes',
-    'filter.worlds': 'Mondes', 'filter.search.rooms': 'Rechercher des salles...',
+    'filter.worlds': 'Mondes', 'filter.fantasy': 'Fantaisie', 'filter.fantasy.empty': 'Les salles fantastiques arrivent bientôt — inspirées de films, dessins animés, séries et anime.', 'filter.search.rooms': 'Rechercher des salles...',
     'region.all': 'Toutes les régions', 'region.europe': 'Europe', 'region.asia': 'Asie',
     'region.africa': 'Afrique', 'region.americas.oceania': 'Amériques & Océanie',
     // Navigation & General
@@ -881,7 +882,7 @@ const translations = {
     'sound.bus-cozy': 'Gemütlicher Bus', 'sound.bus-noisy': 'Lauter Bus', 'sound.plane-cabin': 'Flugzeugkabine', 'sound.plane-flying': 'Fliegendes Flugzeug', 'sound.plane-quiet': 'Ruhiges Flugzeug', 'sound.tram-cozy': 'Gemütliche Tram', 'sound.tram-full': 'Volle Tram', 'sound.tram-silent': 'Stille Tram', 'sound.train-empty': 'Leerer Zug', 'sound.train-cozy': 'Gemütlicher Zug',
     'sound.boat-cozy': 'Gemütliches Boot', 'sound.boat-sailing': 'Segelboot', 'sound.boat-pirate': 'Piratenschiff', 'sound.boat-cruise': 'Kreuzfahrt-Lounge', 'sound.car-driving': 'Fahrendes Auto', 'sound.car-redlight': 'Rote Ampel', 'sound.car-riding': 'Autofahrt',
     'filter.mechanics': 'Mechanik', 'filter.transport': 'Transport', 'filter.outside': 'Draußen', 'filter.cities': 'Städte',
-    'filter.worlds': 'Welten', 'filter.search.rooms': 'Räume suchen...',
+    'filter.worlds': 'Welten', 'filter.fantasy': 'Fantasy', 'filter.fantasy.empty': 'Fantasy-Räume kommen bald — inspiriert von Filmen, Cartoons, Serien und Anime.', 'filter.search.rooms': 'Räume suchen...',
     'region.all': 'Alle Regionen', 'region.europe': 'Europa', 'region.asia': 'Asien',
     'region.africa': 'Afrika', 'region.americas.oceania': 'Amerika & Ozeanien',
     // All German translations including theme selector

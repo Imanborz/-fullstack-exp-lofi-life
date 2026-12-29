@@ -194,7 +194,7 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
         </div>
         {current.length === 0 && (
           <p className="text-center text-muted-foreground mt-8">
-            {filter === 'favourites' && !query ? t('filter.favourites.empty') : t('filter.search.rooms')}
+            {filter === 'fantasy' && !query ? t('filter.fantasy.empty') : filter === 'favourites' && !query ? t('filter.favourites.empty') : t('filter.search.rooms')}
           </p>
         )}
 
