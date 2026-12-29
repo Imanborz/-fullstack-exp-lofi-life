@@ -334,6 +334,7 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
 type MatDesign = 'ornate' | 'quilted' | 'rolled';
 const MAT_CYCLE: MatDesign[] = ['ornate', 'quilted', 'rolled'];
 const MAT_DEFAULTS: Record<MatDesign, string> = { ornate: '#5e1224', quilted: '#1450c8', rolled: '#e8dcc8' };
+const MAT_PATTERN_DEFAULTS: Record<MatDesign, string> = { ornate: '#f0dfc0', quilted: '#d8b45a', rolled: '#d96f9e' };
 
 const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart, onRotateMouseDown, onRotateTouchStart, onRotateReset }: {
   state: ComponentState; isDragging: boolean; tooltip: string;
@@ -349,19 +350,28 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   const [design, setDesign] = useState<MatDesign>(() => { const v = load(); return MAT_CYCLE.includes(v.design) ? v.design : 'ornate'; });
   const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : MAT_DEFAULTS[MAT_CYCLE.includes(v.design) ? v.design as MatDesign : 'ornate']; });
   const [custom, setCustom] = useState<boolean>(() => load().custom === true);
+  const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.patternColour || '') ? v.patternColour : MAT_PATTERN_DEFAULTS[MAT_CYCLE.includes(v.design) ? v.design as MatDesign : 'ornate']; });
+  const [patternCustom, setPatternCustom] = useState<boolean>(() => load().patternCustom === true);
   const [showColours, setShowColours] = useState(false);
-  const save = (d: MatDesign, c: string, cu: boolean) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu })); } catch { /* ignore */ } };
+  const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu })); } catch { /* ignore */ } };
   const cycleDesign = () => {
     const next = MAT_CYCLE[(MAT_CYCLE.indexOf(design) + 1) % MAT_CYCLE.length];
     const c = custom ? colour : MAT_DEFAULTS[next];
-    setDesign(next); setColour(c); setShowColours(false); save(next, c, custom);
+    const pc = patternCustom ? patternColour : MAT_PATTERN_DEFAULTS[next];
+    setDesign(next); setColour(c); setPatternColour(pc); setShowColours(false); save(next, c, custom, pc, patternCustom);
   };
-  const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true); };
+  const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true, patternColour, patternCustom); };
+  const pickPatternColour = (c: string) => { setPatternColour(c); setPatternCustom(true); save(design, colour, custom, c, true); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
-  const dark = luminance(colour) < 0.55;
-  const pat = dark ? mix(colour, 255, 0.78) : mix(colour, 0, 0.42);       // main pattern
-  const patSoft = dark ? mix(colour, 255, 0.45) : mix(colour, 0, 0.22);   // soft pattern
+  // Pattern colour is user-chosen; keep it visible against the mat base by
+  // nudging it toward white/black only when it would clash with the base.
+  const patBase = Math.abs(luminance(patternColour) - luminance(colour)) < 0.18
+    ? mix(patternColour, luminance(colour) < 0.5 ? 255 : 0, 0.45) : patternColour;
+  const pat = patBase;
+  const patSoft = mix(patternColour, luminance(colour) < 0.5 ? 255 : 0, 0.35);
+  const lace = mix(patternColour, 255, 0.82);
+  const petalShades = [mix(patternColour, 0, 0.12), patternColour, mix(patternColour, 255, 0.3)];
   const deep = mix(colour, 0, 0.38);
   const light = mix(colour, 255, 0.22);
   const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
@@ -385,19 +395,27 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-48 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
-          <div className="flex flex-wrap gap-1.5 justify-center">
-            {BOOK_PRESETS.map(c => (
-              <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
-                className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
-            ))}
-            <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
-              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }} title={t('book.colour.custom')}>
-              <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
-                className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('book.colour.custom')} />
-            </label>
-          </div>
+          {([
+            { label: t('mat.colour.mat'), value: colour, pick: pickColour },
+            { label: t('mat.colour.pattern'), value: patternColour, pick: pickPatternColour },
+          ]).map(section => (
+            <div key={section.label} className="mb-2 last:mb-0">
+              <div className="text-white text-[11px] font-semibold text-center mb-1">{section.label}</div>
+              <div className="flex flex-wrap gap-1.5 justify-center">
+                {BOOK_PRESETS.map(c => (
+                  <button key={c} type="button" aria-label={`${section.label} ${c}`} onClick={() => section.pick(c)}
+                    className={`w-6 h-6 rounded-full border ${section.value.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
+                ))}
+                <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
+                  style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }} title={t('book.colour.custom')}>
+                  <input type="color" value={section.value} onChange={e => section.pick(e.target.value)}
+                    className="absolute inset-0 opacity-0 cursor-pointer" aria-label={`${section.label} ${t('book.colour.custom')}`} />
+                </label>
+              </div>
+            </div>
+          ))}
         </div>
       )}
       {design === 'ornate' && (
@@ -424,7 +442,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         <svg viewBox="0 0 64 128" className="w-11 h-[88px] sm:w-16 sm:h-32 drop-shadow-lg" role="img" aria-label={tooltip}>
           <defs>
             <pattern id="matQuilt" width="15" height="12" patternUnits="userSpaceOnUse">
-              <path d="M0 8 Q3.75 1.5 7.5 5.5 Q11.25 1.5 15 8 Q11.25 12 7.5 9.5 Q3.75 12 0 8 Z" fill={light} fillOpacity="0.35" stroke={deep} strokeWidth="1" />
+              <path d="M0 8 Q3.75 1.5 7.5 5.5 Q11.25 1.5 15 8 Q11.25 12 7.5 9.5 Q3.75 12 0 8 Z" fill={patSoft} fillOpacity="0.35" stroke={pat} strokeWidth="1" />
             </pattern>
             <clipPath id="matArch"><path d="M6 120 L6 34 Q6 18 20 12 Q27 4 32 2 Q37 4 44 12 Q58 18 58 34 L58 120 Z" /></clipPath>
           </defs>
@@ -456,11 +474,11 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
           <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill="url(#matRoll)" stroke={deep} strokeWidth="1.6" />
           <g clipPath="url(#matRollBody)">
             {/* Dusty-pink floral bands at both ends, as in the reference */}
-            <rect x="22" y="8" width="18" height="48" fill="#cf9db8" fillOpacity="0.55" />
-            <rect x="102" y="8" width="20" height="48" fill="#cf9db8" fillOpacity="0.55" />
+            <rect x="22" y="8" width="18" height="48" fill={patSoft} fillOpacity="0.55" />
+            <rect x="102" y="8" width="20" height="48" fill={patSoft} fillOpacity="0.55" />
             {/* White lace arabesque medallions spanning the whole roll */}
             {[40, 66, 92].map(cx => (
-              <g key={cx} fill="#ffffff" fillOpacity="0.16" stroke="#ffffff" strokeOpacity="0.95" style={{ filter: 'drop-shadow(0 0 1.2px rgba(90,40,60,0.55))' }}>
+              <g key={cx} fill={lace} fillOpacity="0.16" stroke={lace} strokeOpacity="0.95" style={{ filter: 'drop-shadow(0 0 1.2px rgba(90,40,60,0.55))' }}>
                 <path d={`M${cx} 9 Q${cx + 13} 16 ${cx + 12} 32 Q${cx + 13} 48 ${cx} 55 Q${cx - 13} 48 ${cx - 12} 32 Q${cx - 13} 16 ${cx} 9 Z`} strokeWidth="1.7" />
                 <path d={`M${cx} 14 Q${cx + 9} 20 ${cx + 8.5} 32 Q${cx + 9} 44 ${cx} 50 Q${cx - 9} 44 ${cx - 8.5} 32 Q${cx - 9} 20 ${cx} 14 Z`} fill="none" strokeWidth="1" strokeOpacity="0.8" />
                 <circle cx={cx} cy="32" r="2.4" fillOpacity="0.35" strokeWidth="0.9" />
@@ -469,13 +487,13 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
             ))}
             {/* Scalloped lace seams between the medallions */}
             {[53, 79].map(x => (
-              <path key={x} d={`M${x} 8 q4 6 0 12 q-4 6 0 12 q4 6 0 12 q-4 6 0 12`} fill="none" stroke="#ffffff" strokeOpacity="0.75" strokeWidth="1.3" />
+              <path key={x} d={`M${x} 8 q4 6 0 12 q-4 6 0 12 q4 6 0 12 q-4 6 0 12`} fill="none" stroke={lace} strokeOpacity="0.85" strokeWidth="1.3" />
             ))}
             {/* Dense pink flowers + sage leaves over every part of the roll */}
             {[16, 32, 48].map((cy, row) =>
               [28, 44, 60, 76, 92, 108].map((baseX, col) => {
                 const cx = baseX + (row % 2 ? 8 : 0);
-                const petal = (row + col) % 3 === 0 ? '#d96f9e' : (row + col) % 3 === 1 ? '#e58bb1' : '#efabc6';
+                const petal = petalShades[(row + col) % 3];
                 return (
                   <g key={`${row}-${col}`}>
                     <ellipse cx={cx - 6} cy={cy + 4} rx="4.4" ry="2" fill="#8fae94" fillOpacity="0.9" transform={`rotate(-32 ${cx - 6} ${cy + 4})`} />
@@ -484,7 +502,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
                       <circle key={a} cx={cx + 3.4 * Math.cos(a * Math.PI / 180)} cy={cy + 3.4 * Math.sin(a * Math.PI / 180)}
                         r="3.1" fill={petal} stroke="#ffffff" strokeOpacity="0.65" strokeWidth="0.7" />
                     ))}
-                    <circle cx={cx} cy={cy} r="1.9" fill="#f7d774" stroke="#ffffff" strokeOpacity="0.8" strokeWidth="0.6" />
+                    <circle cx={cx} cy={cy} r="1.9" fill={lace} stroke="#ffffff" strokeOpacity="0.8" strokeWidth="0.6" />
                   </g>
                 );
               })
@@ -492,13 +510,13 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
             {/* Tiny buds + cute gold sparkle stars in the gaps */}
             {[[36, 24], [52, 40], [68, 24], [84, 40], [100, 24], [116, 40], [36, 40], [100, 40]].map(([cx, cy]) => (
               <g key={`${cx}-${cy}`}>
-                <circle cx={cx} cy={cy} r="2" fill="#e58bb1" stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.6" />
+                <circle cx={cx} cy={cy} r="2" fill={patternColour} stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.6" />
                 <circle cx={cx} cy={cy} r="0.8" fill="#fff3f8" />
               </g>
             ))}
             {[[47, 15], [73, 49], [99, 15], [60, 32], [86, 32]].map(([cx, cy]) => (
               <path key={`${cx}-${cy}`} d={`M${cx} ${cy - 3.4} Q${cx + 0.9} ${cy - 0.9} ${cx + 3.4} ${cy} Q${cx + 0.9} ${cy + 0.9} ${cx} ${cy + 3.4} Q${cx - 0.9} ${cy + 0.9} ${cx - 3.4} ${cy} Q${cx - 0.9} ${cy - 0.9} ${cx} ${cy - 3.4} Z`}
-                fill="#f6c453" stroke="#ffffff" strokeOpacity="0.75" strokeWidth="0.5" />
+                fill={pat} stroke="#ffffff" strokeOpacity="0.75" strokeWidth="0.5" />
             ))}
             {/* Cylindrical shading over the pattern */}
             <rect x="16" y="8" width="108" height="48" fill="url(#matRollShade)" />
@@ -506,11 +524,11 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
           <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill="none" stroke={deep} strokeWidth="1.6" />
           {/* Oval rolled end with spiral + floral dots */}
           <ellipse cx="16" cy="32" rx="9" ry="24" fill={light} stroke={deep} strokeWidth="1.6" />
-          <ellipse cx="16" cy="32" rx="6" ry="17" fill="none" stroke="#d96f9e" strokeOpacity="0.75" strokeWidth="1.6" />
+          <ellipse cx="16" cy="32" rx="6" ry="17" fill="none" stroke={patternColour} strokeOpacity="0.85" strokeWidth="1.6" />
           <ellipse cx="16" cy="32" rx="3" ry="9.5" fill="none" stroke={deep} strokeWidth="1.4" />
-          <ellipse cx="16" cy="32" rx="1.2" ry="4" fill="#e58bb1" />
+          <ellipse cx="16" cy="32" rx="1.2" ry="4" fill={patternColour} />
           {[[13, 16], [19, 24], [13, 40], [19, 48]].map(([cx, cy]) => (
-            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" fill="#e58bb1" stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.5" />
+            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" fill={patternColour} stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.5" />
           ))}
         </svg>
       )}
