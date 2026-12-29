@@ -1,0 +1,8 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), geolocation=(self)
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: https://cdn.islamic.network https://server8.mp3quran.net; font-src 'self' data:; connect-src 'self' https://api.quran.com https://api.alquran.cloud https://api.aladhan.com https://cdn.jsdelivr.net https://translate.googleapis.com https://api.mymemory.translated.net https://ipapi.co https://nominatim.openstreetmap.org https://xzmvdexqkepwtxuhrogk.supabase.co wss://xzmvdexqkepwtxuhrogk.supabase.co; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests

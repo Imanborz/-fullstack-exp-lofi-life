@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 public/quran-audio/
 quran-audio.zip
+
+# Secrets
+.env
+.env.*
+!.env.example
