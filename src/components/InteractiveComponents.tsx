@@ -401,40 +401,43 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         </div>
       )}
       {design === 'ornate' && (
-        <svg viewBox="0 0 112 84" className="w-20 h-[60px] sm:w-28 sm:h-[84px] drop-shadow-lg" role="img" aria-label={tooltip}>
+        <svg viewBox="0 0 64 128" className="w-11 h-[88px] sm:w-16 sm:h-32 drop-shadow-lg" role="img" aria-label={tooltip}>
           <defs>
-            <pattern id="matOrnate" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M5 1 L9 5 L5 9 L1 5 Z" fill="none" stroke={pat} strokeWidth="1" />
-              <circle cx="5" cy="5" r="1.1" fill={pat} />
+            <pattern id="matOrnate" width="8" height="8" patternUnits="userSpaceOnUse">
+              <path d="M4 0.8 L7.2 4 L4 7.2 L0.8 4 Z" fill="none" stroke={pat} strokeWidth="0.9" />
+              <circle cx="4" cy="4" r="0.9" fill={pat} />
             </pattern>
           </defs>
-          <rect x="3" y="2" width="106" height="72" rx="3" fill={colour} stroke={deep} strokeWidth="2" />
-          <rect x="7" y="6" width="98" height="64" fill="url(#matOrnate)" opacity="0.95" />
-          <rect x="7" y="6" width="98" height="64" fill="none" stroke={pat} strokeWidth="1.4" />
-          <path d="M34 66 L34 30 Q34 16 56 10 Q78 16 78 30 L78 66 Z" fill={deep} stroke={pat} strokeWidth="1.6" />
-          <path d="M40 66 L40 32 Q40 21 56 16 Q72 21 72 32 L72 66 Z" fill="none" stroke={patSoft} strokeWidth="1.2" />
-          <path d="M56 26 l4 6 -4 6 -4 -6 Z M56 44 l3 4.5 -3 4.5 -3 -4.5 Z" fill={patSoft} />
-          {fringe(6, 106, 74, 7, deep)}
+          {/* Long narrow mat: length (feet to head) is twice the width */}
+          <rect x="3" y="2" width="58" height="118" rx="3" fill={colour} stroke={deep} strokeWidth="2" />
+          <rect x="7" y="6" width="50" height="110" fill="url(#matOrnate)" opacity="0.95" />
+          <rect x="7" y="6" width="50" height="110" fill="none" stroke={pat} strokeWidth="1.4" />
+          <rect x="13" y="12" width="38" height="98" fill={deep} fillOpacity="0.55" stroke={patSoft} strokeWidth="1" />
+          {/* Mihrab arch at the head end */}
+          <path d="M18 104 L18 38 Q18 20 32 13 Q46 20 46 38 L46 104 Z" fill={deep} stroke={pat} strokeWidth="1.6" />
+          <path d="M22.5 104 L22.5 40 Q22.5 25 32 19 Q41.5 25 41.5 40 L41.5 104 Z" fill="none" stroke={patSoft} strokeWidth="1.1" />
+          <path d="M32 32 l3.4 5 -3.4 5 -3.4 -5 Z M32 52 l2.6 4 -2.6 4 -2.6 -4 Z M32 70 l2.6 4 -2.6 4 -2.6 -4 Z M32 88 l2.6 4 -2.6 4 -2.6 -4 Z" fill={patSoft} />
+          {fringe(6, 58, 120, 6, deep)}
         </svg>
       )}
       {design === 'quilted' && (
-        <svg viewBox="0 0 112 84" className="w-20 h-[60px] sm:w-28 sm:h-[84px] drop-shadow-lg" role="img" aria-label={tooltip}>
+        <svg viewBox="0 0 64 128" className="w-11 h-[88px] sm:w-16 sm:h-32 drop-shadow-lg" role="img" aria-label={tooltip}>
           <defs>
-            <pattern id="matQuilt" width="18" height="13" patternUnits="userSpaceOnUse">
-              <path d="M0 9 Q4.5 2 9 6 Q13.5 2 18 9 Q13.5 13 9 10 Q4.5 13 0 9 Z" fill={light} fillOpacity="0.35" stroke={deep} strokeWidth="1" />
+            <pattern id="matQuilt" width="15" height="12" patternUnits="userSpaceOnUse">
+              <path d="M0 8 Q3.75 1.5 7.5 5.5 Q11.25 1.5 15 8 Q11.25 12 7.5 9.5 Q3.75 12 0 8 Z" fill={light} fillOpacity="0.35" stroke={deep} strokeWidth="1" />
             </pattern>
-            <clipPath id="matArch"><path d="M14 74 L14 34 Q14 20 34 15 Q46 5 56 3 Q66 5 78 15 Q98 20 98 34 L98 74 Z" /></clipPath>
+            <clipPath id="matArch"><path d="M6 120 L6 34 Q6 18 20 12 Q27 4 32 2 Q37 4 44 12 Q58 18 58 34 L58 120 Z" /></clipPath>
           </defs>
-          <path d="M14 74 L14 34 Q14 20 34 15 Q46 5 56 3 Q66 5 78 15 Q98 20 98 34 L98 74 Z" fill={colour} stroke={deep} strokeWidth="2" />
-          <g clipPath="url(#matArch)"><rect x="12" y="2" width="88" height="74" fill="url(#matQuilt)" /></g>
-          <path d="M19 71 L19 35 Q19 23 36 19 Q47 10 56 8 Q65 10 76 19 Q93 23 93 35 L93 71" fill="none" stroke={pat} strokeWidth="1.4" />
-          <line x1="56" y1="3" x2="56" y2="-2" stroke={deep} strokeWidth="2" />
-          <circle cx="56" cy="3" r="2.4" fill={deep} />
-          {fringe(16, 96, 74, 7, patSoft)}
+          {/* Long narrow mat with arch-shaped head end */}
+          <path d="M6 120 L6 34 Q6 18 20 12 Q27 4 32 2 Q37 4 44 12 Q58 18 58 34 L58 120 Z" fill={colour} stroke={deep} strokeWidth="2" />
+          <g clipPath="url(#matArch)"><rect x="4" y="0" width="56" height="122" fill="url(#matQuilt)" /></g>
+          <path d="M11 116 L11 35 Q11 22 22 17 Q28 10 32 8 Q36 10 42 17 Q53 22 53 35 L53 116" fill="none" stroke={pat} strokeWidth="1.4" />
+          <circle cx="32" cy="4" r="2.2" fill={deep} />
+          {fringe(8, 56, 120, 6, patSoft)}
         </svg>
       )}
       {design === 'rolled' && (
-        <svg viewBox="0 0 112 84" className="w-20 h-[60px] sm:w-28 sm:h-[84px] drop-shadow-lg" role="img" aria-label={tooltip}>
+        <svg viewBox="0 0 128 64" className="w-[88px] h-11 sm:w-32 sm:h-16 drop-shadow-lg" role="img" aria-label={tooltip}>
           <defs>
             <pattern id="matFloral" width="14" height="14" patternUnits="userSpaceOnUse">
               <g fill={patSoft}>
@@ -445,20 +448,22 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
             <linearGradient id="matRoll" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={light} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={deep} />
             </linearGradient>
+            <clipPath id="matRollBody"><path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" /></clipPath>
           </defs>
-          <g transform="rotate(-14 56 42)">
-            <rect x="18" y="24" width="82" height="36" rx="4" fill="url(#matRoll)" stroke={deep} strokeWidth="1.6" />
-            <rect x="24" y="24" width="20" height="36" fill="url(#matFloral)" opacity="0.9" />
-            <rect x="74" y="24" width="20" height="36" fill="url(#matFloral)" opacity="0.9" />
-            <rect x="44" y="24" width="30" height="36" fill={pat} fillOpacity="0.35" />
-            <path d="M48 30 q5 -4 10 0 q5 4 10 0 M48 54 q5 4 10 0 q5 -4 10 0" fill="none" stroke={pat} strokeWidth="1.3" />
-            <ellipse cx="18" cy="42" rx="7" ry="18" fill={light} stroke={deep} strokeWidth="1.6" />
-            <ellipse cx="18" cy="42" rx="4.4" ry="12" fill="none" stroke={patSoft} strokeWidth="1.6" />
-            <ellipse cx="18" cy="42" rx="2" ry="6" fill="none" stroke={deep} strokeWidth="1.4" />
-            {Array.from({ length: 8 }, (_, i) => (
-              <line key={i} x1="100" y1={27 + i * 4.4} x2="107" y2={27 + i * 4.4} stroke={patSoft} strokeWidth="1.8" strokeLinecap="round" />
-            ))}
+          {/* Rolled mat: plain oval cylinder like a kitchen paper roll, no strings/fringe/bow */}
+          <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill="url(#matRoll)" stroke={deep} strokeWidth="1.6" />
+          <g clipPath="url(#matRollBody)">
+            <rect x="26" y="8" width="22" height="48" fill="url(#matFloral)" opacity="0.9" />
+            <rect x="88" y="8" width="22" height="48" fill="url(#matFloral)" opacity="0.9" />
+            <rect x="48" y="8" width="40" height="48" fill={pat} fillOpacity="0.35" />
+            <path d="M54 18 q5 -4 10 0 q5 4 10 0 M54 46 q5 4 10 0 q5 -4 10 0" fill="none" stroke={pat} strokeWidth="1.3" />
+            <rect x="16" y="8" width="108" height="10" fill="#ffffff" fillOpacity="0.18" />
           </g>
+          {/* Oval rolled end with spiral */}
+          <ellipse cx="16" cy="32" rx="9" ry="24" fill={light} stroke={deep} strokeWidth="1.6" />
+          <ellipse cx="16" cy="32" rx="6" ry="17" fill="none" stroke={patSoft} strokeWidth="1.6" />
+          <ellipse cx="16" cy="32" rx="3" ry="9.5" fill="none" stroke={deep} strokeWidth="1.4" />
+          <ellipse cx="16" cy="32" rx="1.2" ry="4" fill={patSoft} />
         </svg>
       )}
       <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
