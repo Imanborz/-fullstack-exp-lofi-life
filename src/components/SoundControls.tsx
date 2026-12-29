@@ -41,9 +41,9 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
   ) => (
     <div className="space-y-1" key={label}>
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-2 text-sm text-gray-900">{icon}{label}</span>
+        <span className="flex items-center gap-2 text-sm text-gray-900 dark:text-neutral-100">{icon}{label}</span>
         <span className="flex items-center gap-1">
-          <span className="text-xs text-gray-500 w-8 text-right">{value}%</span>
+          <span className="text-xs text-gray-500 dark:text-neutral-400 w-8 text-right">{value}%</span>
           <Button variant="ghost" size="sm" className="p-1 h-6 w-6"
             aria-label={value === 0 ? 'Unmute' : 'Mute'}
             onClick={() => onChange(value === 0 ? 40 : 0)}>
@@ -57,18 +57,18 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[80] p-4" onClick={onClose}>
-      <Card className="w-80 max-w-full max-h-[85vh] overflow-y-auto p-4 bg-white backdrop-blur-sm border border-gray-300 shadow-xl"
+      <Card className="w-80 max-w-full max-h-[85vh] overflow-y-auto p-4 bg-white dark:bg-neutral-900 backdrop-blur-sm border border-gray-300 dark:border-neutral-700 shadow-xl"
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-1">
-          <h3 className="text-lg font-semibold text-gray-900">{t('sound.controls')}</h3>
-          <Button variant="ghost" size="sm" onClick={onClose} className="text-gray-500 hover:text-gray-700">×</Button>
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-neutral-100">{t('sound.controls')}</h3>
+          <Button variant="ghost" size="sm" onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-neutral-200">×</Button>
         </div>
-        {room && <p className="text-xs text-gray-500 mb-3">{t(`room.${room.id}.name`)}</p>}
+        {room && <p className="text-xs text-gray-500 dark:text-neutral-400 mb-3">{t(`room.${room.id}.name`)}</p>}
 
         <div className="flex items-center justify-between mb-3">
-          <span className="text-sm font-medium text-gray-900">{t('sound.ambient.sounds')}</span>
+          <span className="text-sm font-medium text-gray-900 dark:text-neutral-100">{t('sound.ambient.sounds')}</span>
           <span className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" className={`p-1 h-7 w-7 ${showAlive ? 'bg-gray-200' : ''}`}
+            <Button variant="ghost" size="sm" className={`p-1 h-7 w-7 ${showAlive ? 'bg-gray-200 dark:bg-neutral-700' : ''}`}
               aria-label={aliveTitle(t)}
               onClick={() => setShowAlive((v) => !v)}>
               <SpiderwebIcon className="w-4.5 h-4.5 w-[18px] h-[18px]" />
@@ -78,8 +78,8 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
         </div>
 
         {showAlive && (
-          <div className="mb-3 rounded-md border border-gray-200 p-2">
-            <p className="text-sm font-medium text-gray-900 mb-2">
+          <div className="mb-3 rounded-md border border-gray-200 dark:border-neutral-700 p-2">
+            <p className="text-sm font-medium text-gray-900 dark:text-neutral-100 mb-2">
               {aliveTitle(t)}
             </p>
             <AliveChecklist />
@@ -110,7 +110,7 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
         <Separator className="my-4" />
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-gray-900">{t('sound.master.volume')}</span>
+            <span className="text-sm font-medium text-gray-900 dark:text-neutral-100">{t('sound.master.volume')}</span>
             <Button variant="ghost" size="sm" className="p-1 h-6 w-6"
               aria-label={isMasterMuted ? 'Unmute all' : 'Mute all'}
               onClick={() => setMasterMuted(!isMasterMuted)}>

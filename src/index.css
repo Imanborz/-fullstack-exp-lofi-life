@@ -464,3 +464,25 @@
 .book-window[data-compact="3"] [data-book-chrome="top"] { display: none !important; }
 .book-window[data-compact="3"] [data-book-scroll] { scrollbar-width: none; }
 .book-window[data-compact="3"] [data-book-scroll]::-webkit-scrollbar { display: none; }
+
+/* Dark mode: toolbar + widget icons go dark too — dark button
+   backgrounds with light glyphs (no bright white circles), and the
+   widget artwork (books/calendar/mat/beads/sound/clock) is dimmed.
+   Corner controls keep their light glyphs; switches keep their track. */
+.dark .room-toolbar button:not([role="switch"]) {
+  background-color: rgba(24, 19, 14, 0.88);
+  color: #f3e9d7;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.dark .room-toolbar button:not([role="switch"]):hover {
+  background-color: rgba(42, 33, 24, 0.95);
+  color: #ffffff;
+}
+.dark .room-widget svg { filter: brightness(0.68) saturate(0.85); }
+.dark .room-widget .widget-ctl svg,
+.dark .room-widget .widget-popover svg { filter: none; }
+.dark .room-widget .widget-ctl {
+  background-color: rgba(10, 8, 6, 0.78);
+  color: #f3e9d7;
+  border-color: rgba(255, 255, 255, 0.22);
+}

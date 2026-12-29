@@ -24,7 +24,7 @@ export const AliveChecklist = () => {
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-1">
       {ALIVE_OPTIONS.map((id) => (
-        <label key={id} className="flex items-center gap-2 text-sm text-gray-900 cursor-pointer py-0.5">
+        <label key={id} className="flex items-center gap-2 text-sm text-gray-900 dark:text-neutral-100 cursor-pointer py-0.5">
           <input type="checkbox" checked={alive[id]}
             onChange={(e) => setAlive(id, e.target.checked)}
             className="h-4 w-4 accent-emerald-700" />
@@ -41,13 +41,13 @@ export const AlivePanel = ({ isVisible, onClose }: { isVisible: boolean; onClose
   if (!isVisible) return null;
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[80] p-4" onClick={onClose}>
-      <Card className="w-80 max-w-full max-h-[85vh] overflow-y-auto p-4 bg-white backdrop-blur-sm border border-gray-300 shadow-xl"
+      <Card className="w-80 max-w-full max-h-[85vh] overflow-y-auto p-4 bg-white dark:bg-neutral-900 backdrop-blur-sm border border-gray-300 dark:border-neutral-700 shadow-xl"
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-neutral-100 flex items-center gap-2">
             <SpiderwebIcon className="w-5 h-5" />{aliveTitle(t)}
           </h3>
-          <Button variant="ghost" size="sm" onClick={onClose} className="text-gray-500 hover:text-gray-700">×</Button>
+          <Button variant="ghost" size="sm" onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-neutral-200">×</Button>
         </div>
         <AliveChecklist />
       </Card>

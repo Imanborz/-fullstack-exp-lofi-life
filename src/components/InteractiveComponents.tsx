@@ -100,7 +100,7 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
   };
   return (
     <div
-      className="group absolute cursor-move z-30 select-none"
+      className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: position.x, top: position.y, transform: `scale(${scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
@@ -278,7 +278,7 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
   const colourPos = form === 'original' ? '-top-2 -right-2' : form === 'flat' ? 'top-1/2 -translate-y-1/2 -right-3' : '-bottom-3 left-1/2 -translate-x-1/2';
   const formLabel = t(form === 'original' ? 'book.form.flat' : form === 'flat' ? 'book.form.standing' : 'book.form.original');
   return (
-    <div className="group absolute cursor-move z-30 select-none"
+    <div className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
@@ -448,7 +448,7 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
     transition: 'transform 0.35s ease',
   } as React.CSSProperties);
   return (
-    <div className="group absolute cursor-move z-30 select-none"
+    <div className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
@@ -595,7 +595,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
       <line key={i} x1={x0 + i * 4} y1={y} x2={x0 + i * 4} y2={y + len} stroke={c} strokeWidth="1.6" strokeLinecap="round" />
     ));
   return (
-    <div className="group absolute cursor-move z-30 select-none"
+    <div className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
@@ -937,7 +937,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
 
   return (
     <>
-    <div className="group absolute cursor-move z-30 select-none"
+    <div className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
@@ -1260,7 +1260,7 @@ const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onR
   );
 
   return (
-    <div className="group absolute cursor-move z-30 select-none"
+    <div className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
