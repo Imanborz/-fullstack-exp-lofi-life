@@ -252,6 +252,14 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
     return () => { alive = false; };
   }, [isVisible, view, collection, num, language]);
 
+  // Escape closes (also the way out when compact height hides the header)
+  useEffect(() => {
+    if (!isVisible) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isVisible, onClose]);
+
   if (!isVisible) return null;
 
   const toggleFavourite = () => {
@@ -307,7 +315,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
         {view === 'topics' ? (
           <>
             {/* Topics header: star (favourites) left of search-by-number */}
-            <div data-window-drag className="p-4 border-b border-border shrink-0 space-y-3 cursor-grab active:cursor-grabbing select-none">
+            <div data-window-drag data-book-chrome="top" className="p-4 border-b border-border shrink-0 space-y-3 cursor-grab active:cursor-grabbing select-none">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-xl font-bold text-foreground">
@@ -346,7 +354,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
               </div>
             </div>
 
-            <div className="overflow-y-auto flex-1 min-h-0 p-2">
+            <div data-book-scroll className="overflow-y-auto flex-1 min-h-0 p-2">
               {book.note === 'unavailable' ? (
                 <p className="p-4 text-sm text-muted-foreground">{t('hadith.unavailable.note')}</p>
               ) : filteredChapter ? (
@@ -388,7 +396,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
         ) : (
           <>
             {/* Reader header: go back | title + chapter + Hadith X of Y | star */}
-            <div data-window-drag className="flex items-center gap-2 p-4 border-b border-border shrink-0 cursor-grab active:cursor-grabbing select-none">
+            <div data-window-drag data-book-chrome="top" className="flex items-center gap-2 p-4 border-b border-border shrink-0 cursor-grab active:cursor-grabbing select-none">
               <Button variant="ghost" size="sm" onClick={() => setView('topics')}
                 className="text-muted-foreground hover:text-foreground shrink-0">
                 <ArrowLeft className="w-4 h-4 mr-1" />
@@ -415,7 +423,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
               </div>
             ) : hadith && (hadith.arabic || hadith.translation) ? (
-              <div className="p-6 overflow-y-auto flex-1 min-h-0">
+              <div data-book-scroll className="p-6 overflow-y-auto flex-1 min-h-0">
                 <div className="mb-4"><GradeBadges bookId={collection} grades={hadith.grades} /></div>
                 {hadith.note && (
                   <p className="mb-4 text-xs text-muted-foreground italic">
@@ -453,7 +461,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
               <div className="p-6 text-center text-muted-foreground flex-1">{t('hadith.none')}</div>
             )}
 
-            <div className="border-t border-border p-4 space-y-4 shrink-0">
+            <div data-window-drag data-book-chrome="bottom" className="border-t border-border p-4 space-y-4 shrink-0 cursor-grab active:cursor-grabbing select-none">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground">A</span>

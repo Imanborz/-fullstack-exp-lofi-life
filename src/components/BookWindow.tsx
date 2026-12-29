@@ -7,8 +7,15 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
  *   (left/right edges change width only, top/bottom height only).
  * - Drag any corner: both adjoining sides move, the opposite
  *   corner stays put.
- * - Drag empty header space (elements marked `data-window-drag`,
- *   excluding buttons/inputs/selects inside them) to move the window.
+ * - Drag any empty space (gaps/padding/margins between buttons and
+ *   texts, header/footer areas marked `data-window-drag`) to move
+ *   the window. Buttons/inputs/selects and actual text (selection)
+ *   never start a move; a small movement threshold keeps plain
+ *   clicks (e.g. verse seek) working.
+ * - Compact heights vs screen height: <=5/7 hides bottom chrome,
+ *   <=4/7 also hides top chrome, <=3/7 also hides scrollbars
+ *   (wheel/touch still scroll) — book text fills the space.
+ *   Chrome is marked data-book-chrome="top"|"bottom" (CSS).
  * - The room stays visible behind it; position + size persist per book.
  * Mouse and touch via pointer events.
  */
@@ -16,7 +23,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 interface WindowGeom { left: number; top: number; width: number; height: number }
 
 const MIN_W = 320;
-const MIN_H = 320;
+const MIN_H = 160;
 const MARGIN = 8;
 
 function defaultGeom(): WindowGeom {
@@ -70,16 +77,20 @@ export function BookWindow({
   children: React.ReactNode;
 }) {
   const [geom, setGeom] = useState<WindowGeom>(() => loadGeom(storageKey));
+  const [viewportH, setViewportH] = useState(() => window.innerHeight);
+  const ratio = geom.height / Math.max(1, viewportH);
+  const compact = ratio <= 3 / 7 ? 3 : ratio <= 4 / 7 ? 2 : ratio <= 5 / 7 ? 1 : 0;
   const geomRef = useRef(geom);
   geomRef.current = geom;
-  const dragRef = useRef<{ mode: DragMode; startX: number; startY: number; start: WindowGeom } | null>(null);
+  const dragRef = useRef<{ mode: DragMode; startX: number; startY: number; start: WindowGeom; active: boolean; pointerId: number } | null>(null);
+  const suppressClickRef = useRef(false);
 
   // Reload saved geometry when switching books
   useEffect(() => { setGeom(loadGeom(storageKey)); }, [storageKey]);
 
   // Keep the window inside the viewport when the screen size changes
   useEffect(() => {
-    const onResize = () => setGeom(g => clampGeom(g));
+    const onResize = () => { setViewportH(window.innerHeight); setGeom(g => clampGeom(g)); };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -93,7 +104,7 @@ export function BookWindow({
     e.preventDefault();
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    dragRef.current = { mode, startX: e.clientX, startY: e.clientY, start: geomRef.current };
+    dragRef.current = { mode, startX: e.clientX, startY: e.clientY, start: geomRef.current, active: true, pointerId: e.pointerId };
   }, []);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
@@ -101,6 +112,13 @@ export function BookWindow({
     if (!drag) return;
     const dx = e.clientX - drag.startX;
     const dy = e.clientY - drag.startY;
+    if (!drag.active) {
+      if (Math.hypot(dx, dy) < 4) return;
+      drag.active = true;
+      suppressClickRef.current = true;
+      window.getSelection()?.removeAllRanges();
+      (e.currentTarget as HTMLElement).setPointerCapture?.(drag.pointerId);
+    }
     const s = drag.start;
     if (drag.mode === 'move') {
       setGeom(clampGeom({ ...s, left: s.left + dx, top: s.top + dy }));
@@ -133,26 +151,63 @@ export function BookWindow({
 
   const endDrag = useCallback(() => {
     if (!dragRef.current) return;
+    const wasActive = dragRef.current.active;
     dragRef.current = null;
-    persist(geomRef.current);
+    if (wasActive) persist(geomRef.current);
+    if (suppressClickRef.current) {
+      // Click fires right after pointerup; clear after it has passed.
+      window.setTimeout(() => { suppressClickRef.current = false; }, 80);
+    }
   }, [persist]);
 
-  // Move by dragging empty header space: header areas are marked
-  // data-window-drag; clicks on controls inside them don't move.
-  const onHeaderPointerDown = useCallback((e: React.PointerEvent) => {
+  const onClickCapture = useCallback((e: React.MouseEvent) => {
+    if (!suppressClickRef.current) return;
+    suppressClickRef.current = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, []);
+
+  // Move by dragging any empty space: gaps/padding/margins between
+  // buttons and texts anywhere in the window, plus header/footer
+  // areas marked data-window-drag (their labels drag too). Controls
+  // and actual text (so selection still works) never start a move.
+  const onBlankPointerDown = useCallback((e: React.PointerEvent) => {
+    if (e.button !== undefined && e.button !== 0) return;
     const target = e.target as HTMLElement;
-    if (!target.closest('[data-window-drag]')) return;
-    if (target.closest('button, input, select, textarea, a, [role="combobox"], [role="switch"], [data-no-window-drag]')) return;
-    beginDrag('move')(e);
-  }, [beginDrag]);
+    if (target.closest('button, input, select, textarea, a, [role="combobox"], [role="switch"], [role="slider"], [data-no-window-drag]')) return;
+    // Don't steal the scrollbar: pointer on a scrollable ancestor's
+    // scrollbar gutter belongs to scrolling, not moving.
+    for (let el: HTMLElement | null = target; el && el !== e.currentTarget; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) {
+        const r = el.getBoundingClientRect();
+        if (e.clientX >= r.left + el.clientWidth || e.clientY >= r.top + el.clientHeight) return;
+        break;
+      }
+    }
+    if (!target.closest('[data-window-drag]')) {
+      // Direct text under the pointer: leave it for selection.
+      for (const node of Array.from(target.childNodes)) {
+        if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) return;
+      }
+      // Touch-dragging inside the scrolling text area scrolls it;
+      // touch move-drag works from header/footer/blank margins.
+      if (e.pointerType === 'touch' && target.closest('[data-book-scroll]')) return;
+    }
+    dragRef.current = {
+      mode: 'move', startX: e.clientX, startY: e.clientY,
+      start: geomRef.current, active: false, pointerId: e.pointerId,
+    };
+  }, []);
 
   const handleBase = 'absolute z-20 touch-none select-none';
 
   return (
     <div
-      className={`fixed z-[80] ${className}`}
+      className={`book-window fixed z-[80] ${className}`}
+      data-compact={compact}
       style={{ left: geom.left, top: geom.top, width: geom.width, height: geom.height }}
-      onPointerDown={onHeaderPointerDown}
+      onPointerDown={onBlankPointerDown}
+      onClickCapture={onClickCapture}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}

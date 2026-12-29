@@ -16,7 +16,7 @@ import { fetchVerseWords, RECITERS, VerseWords } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
 import { BookWindow } from "./BookWindow";
 import { getLanguage } from "@/lib/languages";
-import { Loader2, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
+import { ArrowLeft, Loader2, Pause, Play, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 
@@ -224,6 +224,24 @@ function HighlightedTranslation({
   );
 }
 
+interface QuranFavourite { surah: number; verse: number }
+
+function loadQuranPosition(): { surah: number; verse: number; started?: boolean } | null {
+  try {
+    const v = JSON.parse(localStorage.getItem('quran-position-v1') || 'null');
+    return v && Number.isFinite(v.surah) ? v : null;
+  } catch { return null; }
+}
+
+function loadQuranFavourites(): QuranFavourite[] {
+  try {
+    const v = JSON.parse(localStorage.getItem('quran-favourites-v1') || '[]');
+    return Array.isArray(v)
+      ? v.filter((f) => f && Number.isFinite(f.surah) && Number.isFinite(f.verse))
+      : [];
+  } catch { return []; }
+}
+
 export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const { t, language } = useTranslation();
   const quranAudio = useQuranAudio();
@@ -245,6 +263,20 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const [verseWords, setVerseWords] = useState<VerseWords[] | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  // Like the hadith books: chapters/topics list first; if a reading
+  // position was saved, reopen straight where the reader left off
+  // (Go back reaches the topics list).
+  const [view, setView] = useState<'topics' | 'reader'>(() => {
+    const v = loadQuranPosition();
+    return v && (v.started || v.surah > 1 || (v.verse ?? 0) > 0) ? 'reader' : 'topics';
+  });
+  const [search, setSearch] = useState('');
+  const [showFavourites, setShowFavourites] = useState(false);
+  const [favourites, setFavourites] = useState<QuranFavourite[]>(loadQuranFavourites);
+  const [readingVerse, setReadingVerse] = useState<number>(() => loadQuranPosition()?.verse ?? 0);
+  const pendingScrollRef = useRef<{ surah: number; verse: number } | null>(
+    (() => { const v = loadQuranPosition(); return v && (v.verse ?? 0) > 0 ? { surah: v.surah, verse: v.verse } : null; })()
+  );
 
   const activeRef = useRef<HTMLDivElement | null>(null);
 
@@ -262,23 +294,31 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
       localStorage.setItem('quran-position-v1', JSON.stringify({
         surah: Number(selectedSurah),
         verse: prev.surah === Number(selectedSurah) ? (prev.verse ?? 0) : 0,
+        started: prev.started ?? false,
       }));
     } catch { /* ignore */ }
   }, [selectedSurah]);
 
-  // On open, scroll back to the verse left off at (when not playing)
-  const restoredRef = useRef(false);
+  // Scroll to the verse left off at / jumped to, once its surah loads
   useEffect(() => {
-    if (!isVisible) { restoredRef.current = false; return; }
-    if (restoredRef.current || !verses.length || quranAudio.isPlaying) return;
-    try {
-      const v = JSON.parse(localStorage.getItem('quran-position-v1') || 'null');
-      if (v && v.surah === Number(selectedSurah) && v.verse > 0) {
-        restoredRef.current = true;
-        document.getElementById(`quran-verse-${v.verse}`)?.scrollIntoView({ block: 'center' });
-      }
-    } catch { /* ignore */ }
-  }, [isVisible, verses, selectedSurah, quranAudio.isPlaying]);
+    const pending = pendingScrollRef.current;
+    if (!isVisible || view !== 'reader' || !pending || !verses.length) return;
+    if (pending.surah !== Number(selectedSurah) || pending.verse >= verses.length) return;
+    pendingScrollRef.current = null;
+    document.getElementById(`quran-verse-${pending.verse}`)?.scrollIntoView({ block: 'center' });
+  }, [isVisible, view, verses, selectedSurah]);
+
+  // Follow the recitation verse for the header/star/resume position
+  useEffect(() => {
+    if (quranAudio.isLoaded && quranAudio.currentSurah === Number(selectedSurah)) {
+      setReadingVerse(quranAudio.currentVerse);
+      try {
+        localStorage.setItem('quran-position-v1', JSON.stringify({
+          surah: Number(selectedSurah), verse: quranAudio.currentVerse, started: true,
+        }));
+      } catch { /* ignore */ }
+    }
+  }, [quranAudio.isLoaded, quranAudio.currentSurah, quranAudio.currentVerse, selectedSurah]);
 
   // Load verses when surah changes
   useEffect(() => {
@@ -371,7 +411,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   };
 
   const handleVerseClick = (index: number) => {
-    try { localStorage.setItem('quran-position-v1', JSON.stringify({ surah: Number(selectedSurah), verse: index })); } catch { /* ignore */ }
+    setReadingVerse(index);
+    try { localStorage.setItem('quran-position-v1', JSON.stringify({ surah: Number(selectedSurah), verse: index, started: true })); } catch { /* ignore */ }
     if (quranAudio.currentSurah === Number(selectedSurah) && quranAudio.isLoaded) {
       // Seek within the loaded surah and play from that verse
       quranAudio.seekToVerse(index, true);
@@ -383,17 +424,158 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   // Determine current state for UI
   const isCurrentSurahLoaded = quranAudio.currentSurah === Number(selectedSurah) && quranAudio.isLoaded;
   const isCurrentSurahPlaying = isCurrentSurahLoaded && quranAudio.isPlaying;
-  const currentDisplayVerse = isCurrentSurahLoaded ? quranAudio.currentVerse : 0;
+  const currentDisplayVerse = isCurrentSurahLoaded ? quranAudio.currentVerse : readingVerse;
+  const currentSurahInfo = surahs[Number(selectedSurah) - 1];
+  const isFavourite = favourites.some(
+    (f) => f.surah === Number(selectedSurah) && f.verse === currentDisplayVerse
+  );
+
+  const openAt = (surah: number, verse = 0) => {
+    const info = surahs[Math.min(114, Math.max(1, surah)) - 1];
+    const v = Math.min(Math.max(0, verse), info.verses - 1);
+    try {
+      localStorage.setItem('quran-position-v1', JSON.stringify({ surah: info.number, verse: v, started: true }));
+    } catch { /* ignore */ }
+    pendingScrollRef.current = v > 0 ? { surah: info.number, verse: v } : null;
+    setSelectedSurah(String(info.number));
+    setReadingVerse(v);
+    setShowFavourites(false);
+    setView('reader');
+  };
+
+  const toggleFavourite = () => {
+    const entry = { surah: Number(selectedSurah), verse: currentDisplayVerse };
+    const next = isFavourite
+      ? favourites.filter((f) => !(f.surah === entry.surah && f.verse === entry.verse))
+      : [...favourites, entry];
+    setFavourites(next);
+    try { localStorage.setItem('quran-favourites-v1', JSON.stringify(next)); } catch { /* ignore */ }
+  };
+
+  const query = search.trim().toLowerCase();
+  const filteredSurahs = query
+    ? surahs.filter((surah) =>
+        String(surah.number).startsWith(query) ||
+        surah.englishName.toLowerCase().includes(query) ||
+        surah.name.includes(search.trim()))
+    : surahs;
+
+  const jumpToSearch = () => {
+    const q = search.trim();
+    const verseMatch = q.match(/^(\d+)\s*[:.]\s*(\d+)$/);
+    if (verseMatch) { openAt(Number(verseMatch[1]), Number(verseMatch[2]) - 1); return; }
+    if (/^\d+$/.test(q)) { openAt(Number(q)); return; }
+    if (filteredSurahs.length) openAt(filteredSurahs[0].number);
+  };
+
+  const starButton = (active: boolean, onClick: () => void, label: string) => (
+    <Button variant="ghost" size="sm" onClick={onClick} aria-label={label}
+      className={active ? 'text-amber-400 hover:text-amber-300' : 'text-muted-foreground hover:text-foreground'}>
+      <Star className="w-5 h-5" fill={active ? 'currentColor' : 'none'} />
+    </Button>
+  );
 
 
+
+  useEffect(() => {
+    if (!isVisible) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isVisible, onClose]);
 
   if (!isVisible) return null;
 
   return (
     <BookWindow storageKey="book-window-quran-v1">
     <Card className="h-full w-full p-3 sm:p-4 space-y-3 sm:space-y-4 bg-card/95 backdrop-blur border border-border overflow-hidden flex flex-col shadow-2xl">
-      <div data-window-drag className="flex items-center justify-between gap-2 flex-wrap cursor-grab active:cursor-grabbing select-none shrink-0">
-        <Select value={selectedSurah} onValueChange={setSelectedSurah}>
+      {view === 'topics' ? (
+        <>
+          {/* Chapters/topics first, like the hadith books: star
+              (favourites) left of search by number/name/verse */}
+          <div data-window-drag data-book-chrome="top" className="shrink-0 space-y-3 cursor-grab active:cursor-grabbing select-none">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-bold text-foreground">
+                  {t('quran.title')} <span className="font-arabic font-normal" dir="rtl">القرآن</span>
+                </h2>
+                <p className="text-sm text-muted-foreground">114 {t('quran.topics.count')}</p>
+              </div>
+              <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              {starButton(showFavourites, () => setShowFavourites((v) => !v), t('quran.favourites'))}
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text" value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') jumpToSearch(); }}
+                  placeholder={t('quran.search.placeholder')}
+                  className="w-full h-10 text-sm border border-border rounded-md bg-background pl-9 pr-3"
+                />
+              </div>
+              <Button variant="outline" size="sm" className="h-10" onClick={jumpToSearch}>{t('hadith.go')}</Button>
+            </div>
+          </div>
+
+          <div data-book-scroll className="overflow-y-auto flex-1 min-h-0">
+            {showFavourites ? (
+              favourites.length ? favourites.map((f) => (
+                <button key={`${f.surah}-${f.verse}`} onClick={() => openAt(f.surah, f.verse)}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
+                  <Star className="w-4 h-4 text-amber-400 shrink-0" fill="currentColor" />
+                  <span className="flex-1 text-sm">
+                    {surahs[f.surah - 1]?.englishName} {f.surah}:{f.verse + 1}
+                  </span>
+                  <span className="text-sm text-muted-foreground font-arabic" dir="rtl">{surahs[f.surah - 1]?.name}</span>
+                </button>
+              )) : (
+                <p className="p-4 text-sm text-muted-foreground">{t('quran.favourites.empty')}</p>
+              )
+            ) : filteredSurahs.map((surah, i) => (
+              <button key={surah.number} onClick={() => openAt(surah.number)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 ${i % 2 ? 'bg-muted/30' : ''}`}>
+                <span className="w-8 text-sm text-muted-foreground shrink-0">{surah.number}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-medium truncate">{surah.englishName}</span>
+                  <span className="block text-sm text-muted-foreground font-arabic truncate" dir="rtl">{surah.name}</span>
+                </span>
+                <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
+                  {surah.verses} {t('quran.verses.count')}
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+      <div data-window-drag data-book-chrome="top" className="flex flex-col gap-2 cursor-grab active:cursor-grabbing select-none shrink-0">
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setView('topics')}
+            className="text-muted-foreground hover:text-foreground shrink-0">
+            <ArrowLeft className="w-4 h-4 mr-1" />
+            <span className="hidden sm:inline">{t('hadith.go.back')}</span>
+          </Button>
+          <div className="flex-1 text-center min-w-0">
+            <h2 className="text-lg font-bold text-foreground truncate">{t('quran.title')}</h2>
+            <p className="text-sm text-muted-foreground truncate">
+              {currentSurahInfo?.number}. {currentSurahInfo?.englishName}
+              {currentSurahInfo && <> · <span className="font-arabic" dir="rtl">{currentSurahInfo.name}</span></>}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t('player.verse')} {currentDisplayVerse + 1} / {verses.length || currentSurahInfo?.verses}
+            </p>
+          </div>
+          {starButton(isFavourite, toggleFavourite, t('quran.favourite.toggle'))}
+          <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground shrink-0">
+            <X className="w-4 h-4" />
+          </Button>
+        </div>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+        <Select value={selectedSurah} onValueChange={(v) => { setSelectedSurah(v); setReadingVerse(0); pendingScrollRef.current = null; }}>
           <SelectTrigger className="w-[240px] max-w-full min-w-[140px] flex-1">
             <SelectValue placeholder={t('quran.select.surah.placeholder')} />
           </SelectTrigger>
@@ -459,9 +641,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
             <SkipForward className="h-5 w-5 sm:h-4 sm:w-4" />
           </Button>
 
-          <Button variant="ghost" size="icon" onClick={onClose} title={t('quran.close')} className="h-10 w-10 sm:h-9 sm:w-9">
-            <X className="h-5 w-5 sm:h-4 sm:w-4" />
-          </Button>
+        </div>
         </div>
       </div>
 
@@ -471,7 +651,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
         <div className="text-sm text-red-500">{t('quran.error')}: {quranAudio.error}</div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-y-auto space-y-3">
+      <div data-book-scroll className="flex-1 min-h-0 overflow-y-auto space-y-3">
         {verses.map((v, idx) => {
           const active = idx === currentDisplayVerse && isCurrentSurahLoaded;
           const words = verseWords?.[idx]?.words;
@@ -556,7 +736,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
         )}
       </div>
 
-      <div className="flex flex-col gap-2 shrink-0">
+      <div data-window-drag data-book-chrome="bottom" className="flex flex-col gap-2 shrink-0 cursor-grab active:cursor-grabbing select-none">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
             <Switch checked={showTransliteration} onCheckedChange={setShowTransliteration} />
@@ -573,6 +753,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           <span className="text-sm">{t('quran.show.translation.label')}</span>
         </div>
       </div>
+        </>
+      )}
     </Card>
     </BookWindow>
   );
