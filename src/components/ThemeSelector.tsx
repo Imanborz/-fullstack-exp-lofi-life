@@ -31,7 +31,7 @@ export const ThemeSelector = () => {
   const { t } = useTranslation();
   const [selectedTheme, setSelectedTheme] = useState<ThemeType>(() => {
     const savedTheme = localStorage.getItem('selectedTheme');
-    return (savedTheme as ThemeType) || 'default';
+    return savedTheme && savedTheme in themes ? (savedTheme as ThemeType) : 'default';
   });
 
   // Apply saved theme on component mount

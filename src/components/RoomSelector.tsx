@@ -29,12 +29,22 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
   // Restore where the user left the selector (filter/region/search/page/
   // scroll) when coming back from a room or refreshing.
   const [saved] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem('room-selector-state-v1') || 'null'); }
-    catch { return null; }
+    try {
+      const v = JSON.parse(sessionStorage.getItem('room-selector-state-v1') || 'null');
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+      const filters = ['all', 'favourites', ...ROOM_CATEGORIES.map((c) => c.id)];
+      return {
+        filter: filters.includes(v.filter) ? v.filter : undefined,
+        region: REGIONS.some((r) => r.value === v.region) ? v.region : undefined,
+        query: typeof v.query === 'string' ? v.query : '',
+        page: Number.isInteger(v.page) && v.page >= 0 ? v.page : 0,
+        scrollY: typeof v.scrollY === 'number' && Number.isFinite(v.scrollY) ? v.scrollY : 0,
+      };
+    } catch { return null; }
   });
   const { favourites, isFavourite, toggle } = useFavourites();
   const [filter, setFilter] = useState<Filter>(
-    saved?.filter || (searchParams.get('filter') as Filter) || 'all');
+    saved?.filter || (['all', 'favourites', ...ROOM_CATEGORIES.map((c) => c.id)].includes(searchParams.get('filter') || '') ? (searchParams.get('filter') as Filter) : 'all'));
   const [region, setRegion] = useState<string>(saved?.region || 'All regions');
   const [query, setQuery] = useState<string>(saved?.query || '');
   const [page, setPage] = useState<number>(saved?.page || 0);

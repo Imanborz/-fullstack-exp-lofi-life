@@ -27,16 +27,17 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
   useEffect(() => {
     const saved = localStorage.getItem(`controls-${roomId}`);
     if (saved) {
-      const parsed = JSON.parse(saved);
+      let parsed: Record<string, unknown> = {};
+      try { const v = JSON.parse(saved); if (v && typeof v === 'object' && !Array.isArray(v)) parsed = v; } catch { /* ignore corrupt saved controls */ }
       // Ensure backward compatibility by adding new controls
       setControls({
-        clock: parsed.clock ?? true,
-        calendar: parsed.calendar ?? true,
-        prayerMat: parsed.prayerMat ?? true,
-        quran: parsed.quran ?? true,
-        bukhariBook: parsed.bukhariBook ?? true,
-        muslimBook: parsed.muslimBook ?? true,
-        soundControls: parsed.soundControls ?? true
+        clock: typeof parsed.clock === 'boolean' ? parsed.clock : true,
+        calendar: typeof parsed.calendar === 'boolean' ? parsed.calendar : true,
+        prayerMat: typeof parsed.prayerMat === 'boolean' ? parsed.prayerMat : true,
+        quran: typeof parsed.quran === 'boolean' ? parsed.quran : true,
+        bukhariBook: typeof parsed.bukhariBook === 'boolean' ? parsed.bukhariBook : true,
+        muslimBook: typeof parsed.muslimBook === 'boolean' ? parsed.muslimBook : true,
+        soundControls: typeof parsed.soundControls === 'boolean' ? parsed.soundControls : true
       });
     }
   }, [roomId]);

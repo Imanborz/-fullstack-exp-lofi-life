@@ -41,7 +41,8 @@ function loadCache(): CacheShape {
     for (const legacy of LEGACY_CACHE_KEYS) localStorage.removeItem(legacy);
   } catch { /* noop */ }
   try {
-    cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') as CacheShape;
+    const v = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
+    cache = (v && typeof v === 'object' && !Array.isArray(v)) ? v as CacheShape : {};
   } catch {
     cache = {};
   }

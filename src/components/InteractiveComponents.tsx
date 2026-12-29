@@ -58,6 +58,17 @@ interface InteractiveComponentsProps {
   roomId: string;
 }
 
+const loadComponentState = (key: string, fallback: ComponentState): ComponentState => {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const v = JSON.parse(raw);
+    const x = v?.position?.x, y = v?.position?.y;
+    if (typeof x !== 'number' || !Number.isFinite(x) || typeof y !== 'number' || !Number.isFinite(y)) return fallback;
+    return { position: { x, y }, visible: typeof v.visible === 'boolean' ? v.visible : fallback.visible };
+  } catch { return fallback; }
+};
+
 export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) => {
   const { t, language } = useTranslation();
   const quranAudio = useQuranAudio();
@@ -80,66 +91,59 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
   // Row 3 (y=420): Clock, Calendar
 
   const [clock, setClock] = useState<ComponentState>(() => {
-    const saved = localStorage.getItem(`clock-${roomId}`);
     const isMobile = window.innerWidth < 640;
-    return saved ? JSON.parse(saved) : {
+    return loadComponentState(`clock-${roomId}`, {
       position: isMobile ? { x: 10, y: 80 } : { x: 30, y: 30 },
       visible: true
-    };
+    });
   });
 
   const [calendar, setCalendar] = useState<ComponentState>(() => {
-    const saved = localStorage.getItem(`calendar-${roomId}`);
     const isMobile = window.innerWidth < 640;
-    return saved ? JSON.parse(saved) : {
+    return loadComponentState(`calendar-${roomId}`, {
       position: isMobile ? { x: 80, y: 80 } : { x: 170, y: 30 },
       visible: true
-    };
+    });
   });
 
   const [prayerMat, setPrayerMat] = useState<ComponentState>(() => {
-    const saved = localStorage.getItem(`prayerMat-${roomId}`);
     const isMobile = window.innerWidth < 640;
-    return saved ? JSON.parse(saved) : {
+    return loadComponentState(`prayerMat-${roomId}`, {
       position: isMobile ? { x: 165, y: 80 } : { x: 300, y: 30 },
       visible: true
-    };
+    });
   });
 
   const [quran, setQuran] = useState<ComponentState>(() => {
-    const saved = localStorage.getItem(`quran-${roomId}`);
     const isMobile = window.innerWidth < 640;
-    return saved ? JSON.parse(saved) : {
+    return loadComponentState(`quran-${roomId}`, {
       position: isMobile ? { x: 10, y: 170 } : { x: 30, y: 160 },
       visible: true
-    };
+    });
   });
 
   const [bukhariBook, setBukhariBook] = useState<ComponentState>(() => {
-    const saved = localStorage.getItem(`bukhariBook-${roomId}`);
     const isMobile = window.innerWidth < 640;
-    return saved ? JSON.parse(saved) : {
+    return loadComponentState(`bukhariBook-${roomId}`, {
       position: isMobile ? { x: 80, y: 170 } : { x: 170, y: 160 },
       visible: true
-    };
+    });
   });
 
   const [muslimBook, setMuslimBook] = useState<ComponentState>(() => {
-    const saved = localStorage.getItem(`muslimBook-${roomId}`);
     const isMobile = window.innerWidth < 640;
-    return saved ? JSON.parse(saved) : {
+    return loadComponentState(`muslimBook-${roomId}`, {
       position: isMobile ? { x: 150, y: 170 } : { x: 300, y: 160 },
       visible: true
-    };
+    });
   });
 
   const [soundControls, setSoundControls] = useState<ComponentState>(() => {
-    const saved = localStorage.getItem(`soundControls-${roomId}`);
     const isMobile = window.innerWidth < 640;
-    return saved ? JSON.parse(saved) : {
+    return loadComponentState(`soundControls-${roomId}`, {
       position: isMobile ? { x: 250, y: 80 } : { x: 430, y: 30 },
       visible: true
-    };
+    });
   });
 
   const [calendarTime] = useState(new Date()); // static for calendar date display

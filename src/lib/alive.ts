@@ -33,8 +33,11 @@ export type AliveState = Record<AliveId, boolean>;
 const KEY = 'alive-options-v3';
 export const loadAlive = (): AliveState => {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || '{}') as Partial<AliveState>;
-    return { ...DEFAULT_ALIVE, ...v };
+    const v = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return { ...DEFAULT_ALIVE };
+    const out = { ...DEFAULT_ALIVE };
+    for (const id of ALIVE_OPTIONS) if (typeof v[id] === 'boolean') out[id] = v[id];
+    return out;
   } catch { return { ...DEFAULT_ALIVE }; }
 };
 export const saveAlive = (state: AliveState) => {
@@ -85,8 +88,16 @@ export const IMPLEMENTED_ALIVE: ReadonlySet<AliveId> = new Set([
 const VOL_KEY = 'alive-volumes-v1';
 export type AliveVolumes = Partial<Record<AliveId, number>>;
 export const loadAliveVolumes = (): AliveVolumes => {
-  try { return JSON.parse(localStorage.getItem(VOL_KEY) || '{}') as AliveVolumes; }
-  catch { return {}; }
+  try {
+    const v = JSON.parse(localStorage.getItem(VOL_KEY) || '{}');
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+    const out: AliveVolumes = {};
+    for (const id of ALIVE_OPTIONS) {
+      const n = v[id];
+      if (typeof n === 'number' && Number.isFinite(n)) out[id] = Math.min(100, Math.max(0, n));
+    }
+    return out;
+  } catch { return {}; }
 };
 export const saveAliveVolumes = (v: AliveVolumes) => {
   try { localStorage.setItem(VOL_KEY, JSON.stringify(v)); } catch { /* noop */ }

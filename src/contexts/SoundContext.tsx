@@ -55,13 +55,37 @@ const load = <T,>(key: string, fallback: T): T => {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; }
   catch { return fallback; }
 };
+const loadBool = (key: string, fallback: boolean): boolean => {
+  const v = load<unknown>(key, fallback);
+  return typeof v === 'boolean' ? v : fallback;
+};
+const loadVolume = (key: string, fallback: number): number => {
+  const v = load<unknown>(key, fallback);
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : fallback;
+};
+// Old/corrupt saved volumes must never white-screen the app: keep only
+// plain {roomId: {soundId: finiteNumber}} entries.
+const loadRoomVolumes = (): RoomVolumes => {
+  const raw = load<unknown>('room-sound-volumes-v2', {});
+  const out: RoomVolumes = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [roomId, room] of Object.entries(raw as Record<string, unknown>)) {
+    if (!room || typeof room !== 'object' || Array.isArray(room)) continue;
+    const clean: Record<string, number> = {};
+    for (const [soundId, v] of Object.entries(room as Record<string, unknown>)) {
+      if (typeof v === 'number' && Number.isFinite(v)) clean[soundId] = Math.min(100, Math.max(0, v));
+    }
+    out[roomId] = clean;
+  }
+  return out;
+};
 
 export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [enabled, setEnabledState] = useState(() => load('ambient-enabled', true));
-  const [masterVolume, setMasterVolumeState] = useState(() => load('masterVolume-v2', 75));
-  const [isMasterMuted, setMasterMutedState] = useState(() => load('isMasterMuted', false));
+  const [enabled, setEnabledState] = useState(() => loadBool('ambient-enabled', true));
+  const [masterVolume, setMasterVolumeState] = useState(() => loadVolume('masterVolume-v2', 75));
+  const [isMasterMuted, setMasterMutedState] = useState(() => loadBool('isMasterMuted', false));
   const [roomVolumes, setRoomVolumes] = useState<RoomVolumes>(() => {
-    const v = load<RoomVolumes>('room-sound-volumes-v2', {});
+    const v = loadRoomVolumes();
     // One-time repair: mumbling/people/birds/crickets saved at old
     // inaudible defaults (<=30, incl. mumbling's old 0) reset to new
     // audible defaults; deliberate higher settings are kept.
