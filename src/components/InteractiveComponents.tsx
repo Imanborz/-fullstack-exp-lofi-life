@@ -542,6 +542,239 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   );
 };
 
+// --- Dhikr counter widget: green round beads / oval stone beads / digital finger counter ---
+type DhikrDesign = 'beads' | 'stone' | 'digital';
+const DHIKR_CYCLE: DhikrDesign[] = ['beads', 'stone', 'digital'];
+const DHIKR_DEFAULTS: Record<DhikrDesign, string> = { beads: '#15803d', stone: '#4c3a5e', digital: '#1d4ed8' };
+const DHIKR_EXAMPLES = [
+  { ar: 'سبحان الله', tr: 'Subhan Allah' },
+  { ar: 'الحمد لله', tr: 'Alhamdu-lil-lah' },
+  { ar: 'لا إله إلا الله', tr: 'La ilaha illallah' },
+  { ar: 'الله أكبر', tr: 'Allahu Akbar' },
+  { ar: 'أستغفر الله', tr: 'Astaghfirullah' },
+  { ar: 'لا حول ولا قوة إلا بالله', tr: 'La hawla wala quwwata illa billah' },
+  { ar: 'سبحان الله وبحمده', tr: 'Subhan Allahi wa bi hamdihi' },
+  { ar: 'سبحان الله العظيم', tr: 'Subhan Allahil Azim' },
+];
+
+const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart, onRotateMouseDown, onRotateTouchStart, onRotateReset }: {
+  state: ComponentState; isDragging: boolean; isOpen: boolean;
+  onOpen: () => void; onClose: () => void;
+  onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
+  onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
+  onRotateMouseDown: (e: React.MouseEvent) => void; onRotateTouchStart: (e: React.TouchEvent) => void;
+  onRotateReset: () => void;
+}) => {
+  const { t } = useTranslation();
+  const key = 'dhikr-counter-v1';
+  const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0;
+  const [design, setDesign] = useState<DhikrDesign>(() => { const v = load(); return DHIKR_CYCLE.includes(v.design) ? v.design : 'beads'; });
+  const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : DHIKR_DEFAULTS[DHIKR_CYCLE.includes(v.design) ? v.design as DhikrDesign : 'beads']; });
+  const [custom, setCustom] = useState<boolean>(() => load().custom === true);
+  const [count, setCount] = useState<number>(() => num(load().count));
+  const [record, setRecord] = useState<number>(() => Math.max(num(load().record), num(load().count)));
+  const [showColours, setShowColours] = useState(false);
+  const [showExamples, setShowExamples] = useState(false);
+  const [showRecord, setShowRecord] = useState(false);
+  const save = (d: DhikrDesign, c: string, cu: boolean, n: number, r: number) => {
+    try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, count: n, record: r })); } catch { /* ignore */ }
+  };
+  const cycleDesign = () => {
+    const next = DHIKR_CYCLE[(DHIKR_CYCLE.indexOf(design) + 1) % DHIKR_CYCLE.length];
+    const c = custom ? colour : DHIKR_DEFAULTS[next];
+    setDesign(next); setColour(c); setShowColours(false); save(next, c, custom, count, record);
+  };
+  const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true, count, record); };
+  const increment = () => {
+    const n = count + 1, r = Math.max(record, n);
+    setCount(n); setRecord(r); save(design, colour, custom, n, r);
+  };
+  const reset = () => { setCount(0); save(design, colour, custom, 0, record); };
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
+  const deep = mix(colour, 0, 0.4), light = mix(colour, 255, 0.35);
+  const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
+  const nextDesign = DHIKR_CYCLE[(DHIKR_CYCLE.indexOf(design) + 1) % DHIKR_CYCLE.length];
+
+  // One bead, glossy; stone design = oval with marbled tones derived from colour
+  const bead = (cx: number, cy: number, r: number, i: number) => design === 'stone' ? (
+    <g key={i}>
+      <ellipse cx={cx} cy={cy} rx={r * 0.82} ry={r * 1.08} fill={mix(colour, i % 3 === 0 ? 255 : 0, i % 3 === 0 ? 0.28 : 0.12)} stroke={deep} strokeWidth="0.8" transform={`rotate(${i % 2 ? 18 : -14} ${cx} ${cy})`} />
+      <ellipse cx={cx - r * 0.3} cy={cy - r * 0.45} rx={r * 0.28} ry={r * 0.18} fill="#ffffff" opacity="0.55" transform={`rotate(-24 ${cx - r * 0.3} ${cy - r * 0.45})`} />
+    </g>
+  ) : (
+    <g key={i}>
+      <circle cx={cx} cy={cy} r={r} fill={colour} stroke={deep} strokeWidth="0.8" />
+      <circle cx={cx - r * 0.35} cy={cy - r * 0.4} r={r * 0.3} fill="#ffffff" opacity="0.6" />
+    </g>
+  );
+
+  const icon = design === 'digital' ? (
+    <svg viewBox="0 0 80 96" className="w-14 h-[68px] sm:w-[72px] sm:h-[86px] drop-shadow-lg" role="img" aria-label={t('dhikr.tooltip')}>
+      <path d="M14 6 Q40 -2 66 6 Q78 10 76 44 Q74 78 58 88 Q40 96 22 88 Q6 78 4 44 Q2 10 14 6 Z" fill={colour} stroke={deep} strokeWidth="2" />
+      <path d="M16 12 Q40 6 64 12 Q72 16 70 44 Q68 72 55 81 Q40 88 25 81 Q12 72 10 44 Q8 16 16 12 Z" fill="#111" />
+      <rect x="18" y="18" width="44" height="20" rx="3" fill="#cfe3d2" />
+      <text x="58" y="34" textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize="16" fill="#1a2b1e">{count}</text>
+      <text x="22" y="48" fontSize="6.5" fill="#fff">RESET</text>
+      <text x="52" y="48" fontSize="6.5" fill="#fff">LED</text>
+      <circle cx="26" cy="55" r="4.5" fill={light} stroke={deep} />
+      <circle cx="54" cy="55" r="4.5" fill={light} stroke={deep} />
+      <circle cx="40" cy="66" r="10" fill={colour} stroke={light} strokeWidth="1.5" />
+      <text x="40" y="86" textAnchor="middle" fontSize="7" fill="#fff">COUNT</text>
+    </svg>
+  ) : design === 'stone' ? (
+    <svg viewBox="0 0 96 80" className="w-20 h-[68px] sm:w-24 sm:h-20 drop-shadow-lg" role="img" aria-label={t('dhikr.tooltip')}>
+      <path d="M8 62 Q30 14 62 10 Q92 8 90 34 Q88 58 56 64 Q24 70 12 52" fill="none" stroke={deep} strokeWidth="1.6" />
+      {[[14, 58], [24, 42], [38, 26], [54, 15], [70, 13], [84, 22], [88, 38], [76, 54], [58, 62], [38, 64], [22, 62]].map(([cx, cy], i) => bead(cx, cy, 8.5, i))}
+    </svg>
+  ) : (
+    <svg viewBox="0 0 96 80" className="w-20 h-[68px] sm:w-24 sm:h-20 drop-shadow-lg" role="img" aria-label={t('dhikr.tooltip')}>
+      {Array.from({ length: 18 }, (_, i) => {
+        const a = i / 18 * Math.PI * 2;
+        return bead(48 + 36 * Math.cos(a), 32 + 24 * Math.sin(a), 6.2, i);
+      })}
+      {Array.from({ length: 12 }, (_, i) => {
+        const a = i / 12 * Math.PI * 2 + 0.25;
+        return bead(48 + 22 * Math.cos(a), 32 + 14 * Math.sin(a), 5.4, i + 20);
+      })}
+      <path d="M48 56 L48 64 M40 72 Q48 66 56 72 M42 76 Q48 71 54 76" stroke="#c0c0c0" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <circle cx="48" cy="60" r="3" fill="#d9d9d9" stroke="#8a8a8a" />
+    </svg>
+  );
+
+  const actionBtn = "px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white text-sm font-semibold cursor-pointer";
+  const controls = (
+    <div className="mt-3">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" className={actionBtn} onClick={reset}>{t('dhikr.reset')}</button>
+        <button type="button" className={actionBtn} onClick={() => setShowRecord(v => !v)}>{t('dhikr.record')}</button>
+      </div>
+      {showRecord && <div className="text-center text-amber-200 text-sm font-semibold mt-2">{t('dhikr.record')}: {record}</div>}
+      <button type="button" className={`${actionBtn} w-full mt-2`} onClick={() => setShowExamples(v => !v)}>{t('dhikr.examples')}</button>
+      {showExamples && (
+        <div className="mt-3 max-h-64 overflow-y-auto rounded-xl bg-black/40 border border-white/15 p-3 space-y-3">
+          <div className="text-center text-white font-bold">{t('dhikr.examples.title')}</div>
+          {DHIKR_EXAMPLES.map((ex, i) => (
+            <div key={ex.tr} className="text-center">
+              <div dir="rtl" className="text-teal-100 text-lg leading-snug">{ex.ar}</div>
+              <div className="text-teal-200 text-sm font-semibold uppercase tracking-wide">{ex.tr}</div>
+              <div className="text-white/75 text-xs">{t(`dhikr.example.${i + 1}`)}</div>
+            </div>
+          ))}
+          <div className="text-center text-white/60 text-xs italic pt-1">{t('dhikr.examples.verse')}</div>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+    <div className="group absolute cursor-move z-30 select-none"
+      style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
+      onMouseDown={onMouseDown}
+      onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
+     <div className="relative" style={{ transform: `rotate(${state.rotation}deg)`, transformOrigin: 'center center' }}>
+      <button type="button" aria-label={t(`dhikr.design.${nextDesign}`)} title={t(`dhikr.design.${nextDesign}`)} className={`${btn} -top-2 -left-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleDesign(); }}>
+        <Layers className="w-3 h-3" />
+      </button>
+      <button type="button" aria-label={t('dhikr.colour')} title={t('dhikr.colour')} className={`${btn} -top-2 -right-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        <Palette className="w-3 h-3" />
+      </button>
+      {showColours && (
+        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
+          <div className="flex flex-wrap gap-1.5 justify-center">
+            {BOOK_PRESETS.map(c => (
+              <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
+                className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
+            ))}
+            <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
+              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }} title={t('book.colour.custom')}>
+              <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
+                className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('book.colour.custom')} />
+            </label>
+          </div>
+        </div>
+      )}
+      {icon}
+      <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
+      <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
+      <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
+        {t('dhikr.tooltip')}
+      </div>
+     </div>
+    </div>
+    {isOpen && (
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={t('dhikr.title')}>
+        <div className="w-full max-w-xs rounded-3xl bg-[#0d2422]/95 border border-teal-200/20 shadow-2xl p-4" onClick={stop}>
+          <div className="flex items-center justify-between">
+            <div className="text-white font-bold">{t('dhikr.title')}</div>
+            <button type="button" aria-label={t('dhikr.close')} onClick={onClose}
+              className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer">✕</button>
+          </div>
+          {design === 'digital' ? (
+            <div className="mt-3 mx-auto w-52 rounded-[2.2rem] p-3 shadow-xl" style={{ background: `linear-gradient(160deg, ${light}, ${colour} 45%, ${deep})` }}>
+              <div className="rounded-[1.7rem] bg-[#111] px-3 pt-3 pb-4">
+                <div className="rounded-md bg-[#cfe3d2] px-2 py-1 text-right font-mono font-bold text-4xl text-[#1a2b1e] leading-none">{count}</div>
+                <div className="flex justify-between text-white text-[10px] font-semibold mt-2 px-1">
+                  <span>{t('dhikr.reset').toUpperCase()}</span><span>LED</span>
+                </div>
+                <div className="flex items-center justify-between mt-1 px-1">
+                  <button type="button" aria-label={t('dhikr.reset')} onClick={reset}
+                    className="w-9 h-9 rounded-full cursor-pointer border border-white/30" style={{ background: light }} />
+                  <button type="button" aria-label={t('dhikr.record')} onClick={() => setShowRecord(v => !v)}
+                    className="w-9 h-9 rounded-full cursor-pointer border border-white/30" style={{ background: light }} />
+                </div>
+                <button type="button" aria-label={t('dhikr.count')} onClick={increment}
+                  className="mx-auto mt-2 block w-20 h-20 rounded-full cursor-pointer border-2 active:scale-95 transition-transform"
+                  style={{ background: `radial-gradient(circle at 35% 30%, ${light}, ${colour} 60%, ${deep})`, borderColor: light }} />
+                <div className="text-center text-white text-xs font-semibold mt-1">{t('dhikr.count').toUpperCase()}</div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="text-center text-white font-mono font-bold text-5xl mt-3 leading-none">{count}</div>
+              {/* Bead string: click the centre bead, it slides left, next comes from the right */}
+              <div className="relative h-28 mt-2 overflow-hidden" aria-label={t('dhikr.count')}>
+                <div className="absolute left-0 right-0 top-1/2 h-0.5 -translate-y-1/2 bg-white/25" />
+                {Array.from({ length: 6 }, (_, k) => count - 2 + k).map(i => {
+                  const rel = i - count;
+                  const centre = rel === 0;
+                  const size = centre ? 76 : 52;
+                  return (
+                    <button key={i} type="button" disabled={!centre} aria-label={centre ? t('dhikr.count') : undefined}
+                      onClick={centre ? increment : undefined}
+                      className={`absolute top-1/2 rounded-full ${centre ? 'cursor-pointer active:scale-95' : 'pointer-events-none'}`}
+                      style={{
+                        width: size, height: design === 'stone' ? size * 1.18 : size,
+                        left: '50%', top: '50%',
+                        transform: `translate(calc(-50% + ${rel * 64}px), -50%)`,
+                        transition: 'transform 0.35s ease, width 0.35s ease, height 0.35s ease',
+                        opacity: Math.abs(rel) > 2 ? 0 : 1 - Math.abs(rel) * 0.22,
+                        background: design === 'stone'
+                          ? `radial-gradient(circle at 32% 26%, ${mix(colour, 255, 0.55)}, ${mix(colour, i % 3 === 0 ? 255 : 0, i % 3 === 0 ? 0.25 : 0.08)} 55%, ${deep})`
+                          : `radial-gradient(circle at 32% 28%, ${light}, ${colour} 55%, ${deep})`,
+                        border: `1px solid ${deep}`,
+                        boxShadow: 'inset -6px -8px 14px rgba(0,0,0,0.35), 0 6px 14px rgba(0,0,0,0.4)',
+                        transformOrigin: 'center',
+                        rotate: design === 'stone' ? `${i % 2 ? 14 : -12}deg` : undefined,
+                      }} />
+                  );
+                })}
+              </div>
+            </>
+          )}
+          {controls}
+        </div>
+      </div>
+    )}
+    </>
+  );
+};
+
 interface InteractiveComponentsProps {
   roomId: string;
   /** Scene pan offset: widget positions are stored scene-relative
@@ -576,6 +809,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
   const [showBukhariHadith, setShowBukhariHadith] = useState(false);
   const [showMuslimHadith, setShowMuslimHadith] = useState(false);
   const [showSoundControls, setShowSoundControls] = useState(false);
+  const [showDhikr, setShowDhikr] = useState(false);
 
   // Component states with room-specific storage keys
 
@@ -640,11 +874,19 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     });
   });
 
+  const [dhikr, setDhikr] = useState<ComponentState>(() => {
+    const isMobile = window.innerWidth < 640;
+    return loadComponentState(`dhikr-${roomId}`, {
+      position: isMobile ? { x: 240, y: 170 } : { x: 560, y: 30 },
+      visible: true, scale: 1, rotation: 0
+    });
+  });
+
   const [calendarTime] = useState(new Date()); // static for calendar date display
 
   // Keep a ref to all positions for stable saveAllPositions
-  const positionsRef = useRef({ clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls });
-  positionsRef.current = { clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls };
+  const positionsRef = useRef({ clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls, dhikr });
+  positionsRef.current = { clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls, dhikr };
 
   // Save to localStorage only on mouseUp (end of drag) — stable callback
   const saveAllPositions = useCallback(() => {
@@ -656,12 +898,13 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     localStorage.setItem(`bukhariBook-${roomId}`, JSON.stringify(p.bukhariBook));
     localStorage.setItem(`muslimBook-${roomId}`, JSON.stringify(p.muslimBook));
     localStorage.setItem(`soundControls-${roomId}`, JSON.stringify(p.soundControls));
+    localStorage.setItem(`dhikr-${roomId}`, JSON.stringify(p.dhikr));
   }, [roomId]);
 
   // Persist every adjustment (drag or visibility) for THIS room only,
   // so it survives leaving, choosing another room, and refreshing.
   useEffect(() => { saveAllPositions(); },
-    [clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls, saveAllPositions]);
+    [clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls, dhikr, saveAllPositions]);
 
   const handleMouseDown = (e: React.MouseEvent, componentId: string, currentPosition: Position) => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -694,7 +937,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
   const setterFor = (id: string) => ({
     clock: setClock, calendar: setCalendar, prayerMat: setPrayerMat,
     quran: setQuran, bukhariBook: setBukhariBook, muslimBook: setMuslimBook,
-    soundControls: setSoundControls
+    soundControls: setSoundControls, dhikr: setDhikr
   } as Record<string, React.Dispatch<React.SetStateAction<ComponentState>>>)[id];
 
   const startResize = (id: string, clientX: number, clientY: number, currentScale: number) => {
@@ -808,7 +1051,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     const setterMap: Record<string, React.Dispatch<React.SetStateAction<ComponentState>>> = {
       clock: setClock, calendar: setCalendar, prayerMat: setPrayerMat,
       quran: setQuran, bukhariBook: setBukhariBook, muslimBook: setMuslimBook,
-      soundControls: setSoundControls
+      soundControls: setSoundControls, dhikr: setDhikr
     };
     // dragState is captured in closure via the useEffect that attaches this
     // We store it in a ref to keep handleMouseMove stable
@@ -839,7 +1082,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     const setterMap: Record<string, React.Dispatch<React.SetStateAction<ComponentState>>> = {
       clock: setClock, calendar: setCalendar, prayerMat: setPrayerMat,
       quran: setQuran, bukhariBook: setBukhariBook, muslimBook: setMuslimBook,
-      soundControls: setSoundControls
+      soundControls: setSoundControls, dhikr: setDhikr
     };
     const setter = setterMap[dragStateRef.current || ''];
     if (setter) {
@@ -1017,6 +1260,17 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
         </div>
       )}
 
+      {/* Dhikr Counter Component */}
+      {dhikr.visible && (
+        <DhikrWidget
+          state={{ ...dhikr, position: { x: dhikr.position.x + pan.x, y: dhikr.position.y + pan.y } }} isDragging={dragState === 'dhikr'}
+          isOpen={showDhikr} onOpen={() => { if (!hasDragged) setShowDhikr(true); }} onClose={() => setShowDhikr(false)}
+          onMouseDown={(e) => handleMouseDown(e, 'dhikr', dhikr.position)}
+          onTouchStart={(e) => handleTouchStart(e, 'dhikr', dhikr.position)}
+          onResizeMouseDown={resizeMouseDown('dhikr', dhikr.scale)} onResizeTouchStart={resizeTouchStart('dhikr', dhikr.scale)}
+          onRotateMouseDown={rotateMouseDown('dhikr', dhikr.rotation)} onRotateTouchStart={rotateTouchStart('dhikr', dhikr.rotation)} onRotateReset={rotateReset('dhikr')} />
+      )}
+
       {/* Modals */}
       <PrayerTimes isOpen={showPrayerTimes} onClose={closePrayerTimes} />
       <IslamicCalendar isOpen={showCalendar} onClose={closeCalendar} />
@@ -1051,6 +1305,10 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
         <button
           id={`toggle-soundControls-${roomId}`}
           onClick={() => setSoundControls(prev => ({ ...prev, visible: !prev.visible }))}
+        />
+        <button
+          id={`toggle-dhikr-${roomId}`}
+          onClick={() => setDhikr(prev => ({ ...prev, visible: !prev.visible }))}
         />
       </div>
     </>

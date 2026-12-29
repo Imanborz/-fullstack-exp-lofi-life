@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Book, BookOpen, Calendar, Clock, MapPin, Settings, Volume2 } from 'lucide-react';
+import { Book, BookOpen, Calendar, CircleDot, Clock, MapPin, Settings, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 interface InteractiveControlsMenuProps {
@@ -20,7 +20,8 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
     quran: true,
     bukhariBook: true,
     muslimBook: true,
-    soundControls: true
+    soundControls: true,
+    dhikr: true
   });
 
   // Load saved settings for this room
@@ -37,7 +38,8 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
         quran: typeof parsed.quran === 'boolean' ? parsed.quran : true,
         bukhariBook: typeof parsed.bukhariBook === 'boolean' ? parsed.bukhariBook : true,
         muslimBook: typeof parsed.muslimBook === 'boolean' ? parsed.muslimBook : true,
-        soundControls: typeof parsed.soundControls === 'boolean' ? parsed.soundControls : true
+        soundControls: typeof parsed.soundControls === 'boolean' ? parsed.soundControls : true,
+        dhikr: typeof parsed.dhikr === 'boolean' ? parsed.dhikr : true
       });
     }
   }, [roomId]);
@@ -140,6 +142,17 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
               <Switch
                 checked={controls.muslimBook}
                 onCheckedChange={() => toggleComponent('muslimBook')}
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CircleDot className="w-4 h-4" />
+                <span className="text-sm">{t('controls.dhikr')}</span>
+              </div>
+              <Switch
+                checked={controls.dhikr}
+                onCheckedChange={() => toggleComponent('dhikr')}
               />
             </div>
 
