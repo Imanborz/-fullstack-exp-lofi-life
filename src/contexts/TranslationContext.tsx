@@ -162,7 +162,7 @@ const translations = {
     'sound.pages': 'Page turns',
     'sound.kitchen': 'Kitchen sounds', 'sound.forest': 'Forest', 'sound.pool': 'Pool water',
     'sound.cooking': 'Cooking', 'sound.dishes': 'Dishes', 'sound.match': 'Match',
-    'sound.people': 'People mumbling', 'sound.traffic': 'Traffic',
+    'sound.people': 'People mumbling', 'sound.mumbling': 'Family Voices', 'sound.traffic': 'Traffic',
     'sound.basketball': 'Basketball game', 'sound.tennis': 'Tennis match',
     'sound.badminton': 'Badminton hall', 'sound.lake': 'Lake water',
     'sound.bus-cozy': 'Cozy bus', 'sound.bus-noisy': 'Noisy bus',
@@ -617,7 +617,7 @@ const translations = {
 
     // Room filters
     'filter.all': 'Все', 'filter.favourites': 'Избранное', 'filter.cantchoose': 'Не могу выбрать', 'filter.favourites.empty': 'Пока нет избранных комнат — нажмите полумесяц на комнате.',
-    'sound.cooking': 'Готовка', 'sound.dishes': 'Посуда', 'sound.match': 'Матч', 'sound.people': 'Голоса людей', 'sound.traffic': 'Движение', 'sound.basketball': 'Баскетбольный матч', 'sound.tennis': 'Теннисный матч', 'sound.badminton': 'Зал бадминтона', 'sound.lake': 'Вода озера',
+    'sound.cooking': 'Готовка', 'sound.dishes': 'Посуда', 'sound.match': 'Матч', 'sound.people': 'Голоса людей', 'sound.mumbling': 'Голоса семьи', 'sound.traffic': 'Движение', 'sound.basketball': 'Баскетбольный матч', 'sound.tennis': 'Теннисный матч', 'sound.badminton': 'Зал бадминтона', 'sound.lake': 'Вода озера',
     'sound.bus-cozy': 'Уютный автобус', 'sound.bus-noisy': 'Шумный автобус', 'sound.plane-cabin': 'Салон самолёта', 'sound.plane-flying': 'Летящий самолёт', 'sound.plane-quiet': 'Тихий самолёт', 'sound.tram-cozy': 'Уютный трамвай', 'sound.tram-full': 'Полный трамвай', 'sound.tram-silent': 'Тихий трамвай', 'sound.train-empty': 'Пустой поезд', 'sound.train-cozy': 'Уютный поезд',
     'sound.boat-cozy': 'Уютная лодка', 'sound.boat-sailing': 'Парусная лодка', 'sound.boat-pirate': 'Пиратский корабль', 'sound.boat-cruise': 'Круизный салон', 'sound.car-driving': 'Едущая машина', 'sound.car-redlight': 'Светофор', 'sound.car-riding': 'Поездка на машине',
     'filter.places': 'Места',
@@ -664,7 +664,7 @@ const translations = {
   },
   nl: {
     'filter.all': 'Alle', 'filter.favourites': 'Favorieten', 'filter.cantchoose': 'Kan niet kiezen', 'filter.favourites.empty': 'Nog geen favoriete kamers — tik op de halve maan bij een kamer.', 'filter.chilling': 'Ontspannen', 'filter.sports': 'Sport',
-    'sound.cooking': 'Koken', 'sound.dishes': 'Afwassen', 'sound.match': 'Wedstrijd', 'sound.people': 'Mensenstemmen', 'sound.traffic': 'Verkeer', 'sound.basketball': 'Basketbalwedstrijd', 'sound.tennis': 'Tenniswedstrijd', 'sound.badminton': 'Badmintonhal', 'sound.lake': 'Meerwater',
+    'sound.cooking': 'Koken', 'sound.dishes': 'Afwassen', 'sound.match': 'Wedstrijd', 'sound.people': 'Mensenstemmen', 'sound.mumbling': 'Familiestemmen', 'sound.traffic': 'Verkeer', 'sound.basketball': 'Basketbalwedstrijd', 'sound.tennis': 'Tenniswedstrijd', 'sound.badminton': 'Badmintonhal', 'sound.lake': 'Meerwater',
     'sound.bus-cozy': 'Gezellige bus', 'sound.bus-noisy': 'Luidruchtige bus', 'sound.plane-cabin': 'Vliegtuigcabine', 'sound.plane-flying': 'Vliegend vliegtuig', 'sound.plane-quiet': 'Rustig vliegtuig', 'sound.tram-cozy': 'Gezellige tram', 'sound.tram-full': 'Volle tram', 'sound.tram-silent': 'Stille tram', 'sound.train-empty': 'Lege trein', 'sound.train-cozy': 'Gezellige trein',
     'sound.boat-cozy': 'Gezellige boot', 'sound.boat-sailing': 'Zeilboot', 'sound.boat-pirate': 'Piratenschip', 'sound.boat-cruise': 'Cruiselounge', 'sound.car-driving': 'Rijdende auto', 'sound.car-redlight': 'Rood licht', 'sound.car-riding': 'Autorit',
     'filter.mechanics': 'Mechanica', 'filter.transport': 'Vervoer', 'filter.outside': 'Buiten', 'filter.cities': 'Steden',
@@ -789,7 +789,7 @@ const translations = {
   },
   fr: {
     'filter.all': 'Tous', 'filter.favourites': 'Favoris', 'filter.cantchoose': 'Je ne sais pas choisir', 'filter.favourites.empty': 'Aucune salle favorite — touchez le croissant de lune sur une salle.', 'filter.chilling': 'Détente', 'filter.sports': 'Sports',
-    'sound.cooking': 'Cuisine', 'sound.dishes': 'Vaisselle', 'sound.match': 'Match', 'sound.people': 'Voix de gens', 'sound.traffic': 'Circulation', 'sound.basketball': 'Match de basket', 'sound.tennis': 'Match de tennis', 'sound.badminton': 'Salle de badminton', 'sound.lake': "Eau du lac",
+    'sound.cooking': 'Cuisine', 'sound.dishes': 'Vaisselle', 'sound.match': 'Match', 'sound.people': 'Voix de gens', 'sound.mumbling': 'Voix de famille', 'sound.traffic': 'Circulation', 'sound.basketball': 'Match de basket', 'sound.tennis': 'Match de tennis', 'sound.badminton': 'Salle de badminton', 'sound.lake': "Eau du lac",
     'sound.bus-cozy': 'Bus cosy', 'sound.bus-noisy': 'Bus bruyant', 'sound.plane-cabin': "Cabine d'avion", 'sound.plane-flying': 'Avion en vol', 'sound.plane-quiet': 'Avion calme', 'sound.tram-cozy': 'Tram cosy', 'sound.tram-full': 'Tram plein', 'sound.tram-silent': 'Tram silencieux', 'sound.train-empty': 'Train vide', 'sound.train-cozy': 'Train cosy',
     'sound.boat-cozy': 'Bateau cosy', 'sound.boat-sailing': 'Voilier', 'sound.boat-pirate': 'Navire pirate', 'sound.boat-cruise': 'Salon de croisière', 'sound.car-driving': 'Voiture en route', 'sound.car-redlight': 'Feu rouge', 'sound.car-riding': 'Trajet en voiture',
     'filter.mechanics': 'Mécanique', 'filter.transport': 'Transport', 'filter.outside': 'Extérieur', 'filter.cities': 'Villes',
@@ -878,7 +878,7 @@ const translations = {
   },
   de: {
     'filter.all': 'Alle', 'filter.favourites': 'Favoriten', 'filter.cantchoose': 'Kann nicht wählen', 'filter.favourites.empty': 'Noch keine Lieblingsräume — tippe auf den Halbmond bei einem Raum.', 'filter.chilling': 'Entspannen', 'filter.sports': 'Sport',
-    'sound.cooking': 'Kochen', 'sound.dishes': 'Geschirr', 'sound.match': 'Spiel', 'sound.people': 'Menschenstimmen', 'sound.traffic': 'Verkehr', 'sound.basketball': 'Basketballspiel', 'sound.tennis': 'Tennismatch', 'sound.badminton': 'Badmintonhalle', 'sound.lake': 'Seewasser',
+    'sound.cooking': 'Kochen', 'sound.dishes': 'Geschirr', 'sound.match': 'Spiel', 'sound.people': 'Menschenstimmen', 'sound.mumbling': 'Familienstimmen', 'sound.traffic': 'Verkehr', 'sound.basketball': 'Basketballspiel', 'sound.tennis': 'Tennismatch', 'sound.badminton': 'Badmintonhalle', 'sound.lake': 'Seewasser',
     'sound.bus-cozy': 'Gemütlicher Bus', 'sound.bus-noisy': 'Lauter Bus', 'sound.plane-cabin': 'Flugzeugkabine', 'sound.plane-flying': 'Fliegendes Flugzeug', 'sound.plane-quiet': 'Ruhiges Flugzeug', 'sound.tram-cozy': 'Gemütliche Tram', 'sound.tram-full': 'Volle Tram', 'sound.tram-silent': 'Stille Tram', 'sound.train-empty': 'Leerer Zug', 'sound.train-cozy': 'Gemütlicher Zug',
     'sound.boat-cozy': 'Gemütliches Boot', 'sound.boat-sailing': 'Segelboot', 'sound.boat-pirate': 'Piratenschiff', 'sound.boat-cruise': 'Kreuzfahrt-Lounge', 'sound.car-driving': 'Fahrendes Auto', 'sound.car-redlight': 'Rote Ampel', 'sound.car-riding': 'Autofahrt',
     'filter.mechanics': 'Mechanik', 'filter.transport': 'Transport', 'filter.outside': 'Draußen', 'filter.cities': 'Städte',

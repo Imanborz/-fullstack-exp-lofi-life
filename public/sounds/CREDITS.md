@@ -66,6 +66,9 @@ true peak -3 dB) for use as quiet room ambience. No synthesized sounds are used.
 | `car-driving.mp3` (300s) | Interior car drive at night | https://freesound.org/people/tickle_feet_frida/sounds/847650/ | CC0 1.0 | long segment from 40s (Iman pick), no ping-pong, fade seam |
 | `car-riding.mp3` (300s) | Driving my car | https://freesound.org/people/tiramisuper/sounds/474461/ | CC0 1.0 | long segment from 45s (Iman pick), wrap-crossfade extended to 300s (source ends at 292s from offset), no ping-pong, fade seam |
 | `car-redlight.mp3` (329s) | Interior Car Drive Night S 2nd St — Mazda CX-5 + Car Internal – Idle to Fast (Nissan Qashqai) | https://freesound.org/people/tickle_feet_frida/sounds/847759/ + https://freesound.org/s/848361/ | CC0 1.0 | extended: 847759 from 18s to end, then full 848361 appended with 2s crossfade (Iman pick), no ping-pong, fade seam |
+| `mumbling-food.mp3` (300s) | Hallway_2 (people chatting in another room, voices) | https://freesound.org/people/o_ciz/sounds/475650/ | CC0 1.0 | Iman pick for Cities rooms with food, no furnace; 262s source crossfade-looped to 300s, no ping-pong, fade seam |
+| `mumbling-nofood.mp3` (300s) | Hallway_1 (people chatting in another room, voices) | https://freesound.org/people/o_ciz/sounds/475647/ | CC0 1.0 | Iman pick for Cities rooms without food; 153s source crossfade-looped to 300s, no ping-pong, fade seam |
+| `mumbling-dinner.mp3` (300s) | Dinner Atmo | https://freesound.org/people/burkay/sounds/325558/ | CC0 1.0 | Iman pick for Cities furnace/fireplace+food rooms; 73s source crossfade-looped to 300s, no ping-pong, fade seam |
 
 Preview MP3s were downloaded from the Freesound CDN URLs listed in the
 candidate research file; originals remain at the source pages above.

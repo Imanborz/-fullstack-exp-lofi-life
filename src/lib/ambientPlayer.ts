@@ -12,7 +12,7 @@ export const SOUND_LABELS: Record<string, string> = {
   city: 'City murmur', pages: 'Page turns', kitchen: 'Kitchen sounds',
   forest: 'Forest', pool: 'Pool water',
   cooking: 'Cooking', dishes: 'Dishes', match: 'Match',
-  people: 'People mumbling', traffic: 'Traffic',
+  people: 'People mumbling', mumbling: 'Family Voices', traffic: 'Traffic',
   basketball: 'Basketball game', tennis: 'Tennis match',
   badminton: 'Badminton hall', lake: 'Lake water',
   'bus-cozy': 'Cozy bus', 'bus-noisy': 'Noisy bus',
@@ -36,7 +36,7 @@ const SOUND_TRIM: Record<string, number> = {
   rain: 0.9, thunder: 0.9, wind: 0.8, 'wind-rain': 0.85, fireplace: 0.9, birds: 0.8,
   crickets: 0.8, waves: 0.9, crowd: 0.75, ball: 0.85, train: 0.8,
   city: 0.75, pages: 0.9, kitchen: 0.8, forest: 0.8, pool: 0.75,
-  cooking: 0.8, dishes: 0.8, match: 0.75, people: 0.75, traffic: 0.7,
+  cooking: 0.8, dishes: 0.8, match: 0.75, people: 0.75, mumbling: 0.75, traffic: 0.7,
   basketball: 0.75, tennis: 0.75, badminton: 0.75, lake: 0.8,
   'bus-cozy': 0.75, 'bus-noisy': 0.7, 'plane-cabin': 0.75, 'plane-flying': 0.7,
   'plane-quiet': 0.75, 'tram-cozy': 0.75, 'tram-full': 0.7, 'tram-silent': 0.75,
@@ -70,6 +70,21 @@ const OUTSIDE_WIND_ROOMS = new Set(['city-balcony', 'golf', 'tennis', 'archery-r
 const LEAVES_WIND_ROOMS = new Set(['treehouse']);
 // Rooms where a real match ambience fits the crowd slider.
 const MATCH_CROWD_ROOMS = new Set(['soccer', 'american-football', 'basketball', 'volleyball', 'ice-hockey']);
+
+
+// Family Voices variants (Iman picks, 2026-12-29), audited all 101 city
+// images: food visible in 98, no food in 3 (dagestan, egypt, georgia —
+// drinks only), fireplace/stove + food in 19.
+//  mumbling-food   Hallway_2 (475650) — food, no furnace (79 rooms)
+//  mumbling-nofood Hallway_1 (475647) — no food (3 rooms)
+//  mumbling-dinner Dinner Atmo (325558) — furnace + food (19 rooms)
+const MUMBLING_NOFOOD_ROOMS = new Set(['dagestan', 'egypt', 'georgia']);
+const MUMBLING_DINNER_ROOMS = new Set([
+  'amsterdam', 'andorra-la-vella', 'belgrade', 'bern', 'bratislava',
+  'dublin', 'kabul', 'ljubljana', 'london-rain', 'moscow-snow', 'oslo',
+  'ottawa', 'paris', 'sarajevo', 'skopje', 'tallinn', 'thimphu',
+  'ulaanbaatar', 'vilnius',
+]);
 
 const hash = (s: string): number => {
   let h = 0;
@@ -127,6 +142,12 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
       kind: 'loop',
     }];
     case 'people': return [{ file: pick(['cafe-1', 'cafe-2', 'cafe-3'], seed), kind: 'loop' }];
+    case 'mumbling': return [{
+      file: MUMBLING_DINNER_ROOMS.has(ctx.roomId) ? 'mumbling-dinner'
+        : MUMBLING_NOFOOD_ROOMS.has(ctx.roomId) ? 'mumbling-nofood'
+        : 'mumbling-food',
+      kind: 'loop',
+    }];
     case 'traffic': return [{ file: pick(['traffic-1', 'traffic-2'], seed), kind: 'loop' }];
     case 'cooking': return [{ file: 'cooking', kind: 'loop' }];
     case 'dishes': return [{ file: 'dishes', kind: 'loop' }];
