@@ -3,7 +3,7 @@ import { useTranslation } from '@/contexts/TranslationContext';
 import { Book, BookOpen, Circle, Layers, Palette, PanelLeft, PanelRight, Play, RotateCw, Square } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
-import type { HadithBookId } from '@/lib/hadithBooks';
+import { HADITH_BOOKS, type HadithBookId } from '@/lib/hadithBooks';
 import { IslamicCalendar } from './IslamicCalendar';
 import { PrayerTimes } from './PrayerTimes';
 import QuranReader from './QuranReader';
@@ -1432,16 +1432,10 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
   });
 
 
-  // Other Seven Books: hidden until selected in settings (default off)
-  const EXTRA_BOOKS: { id: HadithBookId; widgetId: string; name: string; colour: string; pos: Position }[] = [
-    { id: 'nasai', widgetId: 'nasaiBook', name: 'النسائي', colour: '#0f766e', pos: { x: 430, y: 160 } },
-    { id: 'abudawud', widgetId: 'abudawudBook', name: 'أبو داود', colour: '#7c2d12', pos: { x: 560, y: 160 } },
-    { id: 'tirmidhi', widgetId: 'tirmidhiBook', name: 'الترمذي', colour: '#581c87', pos: { x: 690, y: 160 } },
-    { id: 'ibnmajah', widgetId: 'ibnmajahBook', name: 'ابن ماجه', colour: '#831843', pos: { x: 30, y: 290 } },
-    { id: 'malik', widgetId: 'malikBook', name: 'الموطأ', colour: '#713f12', pos: { x: 170, y: 290 } },
-    { id: 'ahmed', widgetId: 'ahmedBook', name: 'المسند', colour: '#164e63', pos: { x: 300, y: 290 } },
-    { id: 'darimi', widgetId: 'darimiBook', name: 'الدارمي', colour: '#3f3f46', pos: { x: 430, y: 290 } },
-  ];
+  // All other books: hidden until selected in the books menu (default off)
+  const EXTRA_BOOKS = HADITH_BOOKS.filter(b => b.id !== 'bukhari' && b.id !== 'muslim')
+    .map((b, i) => ({ id: b.id, widgetId: b.widgetId, name: b.coverName, colour: b.colour,
+      pos: { x: 30 + (i % 6) * 130, y: 160 + Math.floor(i / 6) * 130 } }));
   const [extraBooks, setExtraBooks] = useState<Record<string, ComponentState>>(() =>
     Object.fromEntries(EXTRA_BOOKS.map(b => [b.widgetId, loadComponentState(`${b.widgetId}-${roomId}`, {
       position: window.innerWidth < 640 ? { x: 10 + (b.pos.x % 220), y: 260 + Math.floor(b.pos.y / 290) * 90 } : b.pos,
@@ -1783,7 +1777,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Other Seven Books (visible only when selected in settings) */}
       {EXTRA_BOOKS.map(b => extraBooks[b.widgetId]?.visible && (
-        <BookWidget key={b.widgetId} bookId={b.id} name={b.name} tooltip={t(`controls.${b.widgetId.replace('Book', '')}`)} defaultColour={b.colour}
+        <BookWidget key={b.widgetId} bookId={b.id} name={b.name} tooltip={b.name} defaultColour={b.colour}
           state={disp(extraBooks[b.widgetId])} isDragging={dragState === b.widgetId}
           onOpen={() => { if (!hasDragged) setOpenHadithBook(b.id); }}
           onMouseDown={(e) => handleMouseDown(e, b.widgetId, extraBooks[b.widgetId].position)}

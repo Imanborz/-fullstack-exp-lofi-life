@@ -3,8 +3,9 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useTranslation } from '@/contexts/TranslationContext';
 import {
-  chapterFor, hadithBook, loadHadithFavourites, loadHadithPosition,
-  saveHadithFavourites, saveHadithPosition, type HadithBookId,
+  AUTHENTICITY_LABEL, HADITH_DISCLAIMER, chapterFor, classifyGrade, hadithBook,
+  loadHadithFavourites, loadHadithPosition, saveHadithFavourites,
+  saveHadithPosition, type GradeKind, type HadithBookId,
 } from '@/lib/hadithBooks';
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, Star, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -44,7 +45,17 @@ async function fetchHadith(bookId: HadithBookId, num: number, language: string):
   if (cache.has(key)) return { hadith: cache.get(key)!, englishFallback };
 
   let hadith: Hadith | null = null;
-  if (book.slug) {
+  if (book.slug === 'forties') {
+    // Collections of Forty = Nawawi 1-42, Qudsi 43-82, Dehlawi 83-122
+    const part = num <= 42 ? ['nawawi', num] : num <= 82 ? ['qudsi', num - 42] : ['dehlawi', num - 82];
+    const ed = language === 'fr' ? 'fra' : 'eng';
+    const [tr, ar] = await Promise.all([
+      fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${ed}-${part[0]}/${part[1]}.json`),
+      fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-${part[0]}/${part[1]}.json`),
+    ]);
+    const h = tr?.hadiths?.[0]; const a = ar?.hadiths?.[0];
+    if (h || a) hadith = { num, arabic: a?.text || '', translation: h?.text || '', narrator: '', grades: Array.isArray(h?.grades) ? h.grades : [] };
+  } else if (book.slug) {
     const [tr, ar] = await Promise.all([
       fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${edition ?? 'eng'}-${book.slug}/${num}.json`),
       fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-${book.slug}/${num}.json`),
@@ -61,14 +72,14 @@ async function fetchHadith(bookId: HadithBookId, num: number, language: string):
       };
     }
   } else {
-    // Musnad Ahmad / Sunan ad-Darimi: AhmedBaset/hadith-json by chapter.
+    // AhmedBaset/hadith-json by chapter (no grading data in this source).
     const chapter = chapterFor(book, num);
     const ck = `${bookId}_${chapter.n}`;
     if (!chapterCache.has(ck)) {
       // Darimi's last chapter (id 0) has no by_chapter file: use by_book.
-      const data = chapter.n === 0
-        ? await fetchJson(`https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@v1.2.0/db/by_book/the_9_books/${bookId}.json`)
-        : await fetchJson(`https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@v1.2.0/db/by_chapter/the_9_books/${bookId}/${chapter.n}.json`);
+      const data = !book.ahmedPath ? null : chapter.n === 0
+        ? await fetchJson(`https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@v1.2.0/db/by_book/${book.ahmedPath}.json`)
+        : await fetchJson(`https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@v1.2.0/db/by_chapter/${book.ahmedPath}/${chapter.n}.json`);
       const rows = (data?.hadiths ?? []).filter((h: any) => chapter.n !== 0 || h.chapterId === 0);
       // by_chapter files renumber idInBook from 1 within the chapter
       chapterCache.set(ck, rows.map((h: any, i: number) => ({
@@ -85,6 +96,40 @@ async function fetchHadith(bookId: HadithBookId, num: number, language: string):
   return { hadith, englishFallback };
 }
 
+
+const GRADE_STYLE: Record<GradeKind, string> = {
+  sahih: 'bg-green-600 text-white', hasan: 'bg-teal-500 text-white',
+  daif: 'bg-amber-500 text-black', mawdu: 'bg-red-600 text-white',
+  unknown: 'bg-gray-500 text-white',
+};
+const GRADE_LABEL: Record<GradeKind, string> = {
+  sahih: 'Sahih', hasan: 'Hasan', daif: "Da'if", mawdu: "Mawdu'", unknown: 'Grading',
+};
+/** Prominent grading badges. Bukhari/Muslim are sahih-only collections;
+ *  every other book shows its data grades, or an honest grey notice —
+ *  an ungraded hadith is never presented as sahih. */
+export const GradeBadges = ({ bookId, grades }: { bookId: HadithBookId; grades: { name: string; grade: string }[] }) => {
+  const book = hadithBook(bookId);
+  if (book.authenticity === 'sahihOnly') {
+    return <div className="flex flex-wrap gap-1.5"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${GRADE_STYLE.sahih}`}>Sahih</span></div>;
+  }
+  if (!grades.length) {
+    return <div className="flex flex-wrap gap-1.5"><span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200">Grading not available - verify before acting upon it</span></div>;
+  }
+  const mawdu = grades.some(g => classifyGrade(g.grade) === 'mawdu');
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {grades.map((g, i) => {
+          const kind = classifyGrade(g.grade);
+          return <span key={i} className={`px-2 py-0.5 rounded-full text-xs font-semibold ${GRADE_STYLE[kind]}`}>Graded {GRADE_LABEL[kind]}{kind === 'unknown' ? `: ${g.grade}` : ''} by {g.name}</span>;
+        })}
+      </div>
+      {mawdu && <p className="text-sm font-semibold text-white bg-red-600 rounded-md p-2.5">Warning: This hadith is graded fabricated (mawdu'). Do not attribute it to the Prophet ﷺ.</p>}
+    </div>
+  );
+};
+
 export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, collection }) => {
   const { t, language } = useTranslation();
   const book = hadithBook(collection);
@@ -99,6 +144,9 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   });
   const [search, setSearch] = useState('');
   const [showFavourites, setShowFavourites] = useState(false);
+  const [sahihOnly, setSahihOnly] = useState(false);
+  const [includeHasan, setIncludeHasan] = useState(false);
+  const [filteredChapter, setFilteredChapter] = useState<{ chapter: number; rows: { num: number; grades: { name: string; grade: string }[] }[] } | null>(null);
   const [favourites, setFavourites] = useState(loadHadithFavourites);
   const openedForRef = useRef<string | null>(null);
 
@@ -152,6 +200,21 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
     saveHadithFavourites(next);
   };
 
+  const gradeMatches = (grades: { name: string; grade: string }[]) => {
+    if (!sahihOnly && !includeHasan) return true;
+    if (book.authenticity === 'sahihOnly') return true;
+    const kinds = grades.map(g => classifyGrade(g.grade));
+    return kinds.includes('sahih') || (includeHasan && kinds.includes('hasan'));
+  };
+  // Sahih/Hasan filter: scan a chapter's grades (fawazahmed0 section data;
+  // AhmedBaset books carry no grades, so nothing can match there).
+  const loadFilteredChapter = async (chapterN: number) => {
+    if (!book.slug || book.slug === 'forties') { setFilteredChapter({ chapter: chapterN, rows: [] }); return; }
+    const data = await fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/eng-${book.slug}/sections/${chapterN}.json`);
+    const rows = (data?.hadiths ?? []).map((h: any) => ({ num: h.hadithnumber, grades: Array.isArray(h.grades) ? h.grades : [] }))
+      .filter((r: any) => gradeMatches(r.grades));
+    setFilteredChapter({ chapter: chapterN, rows });
+  };
   const jumpToSearch = () => {
     const n = parseInt(search, 10);
     if (!Number.isNaN(n)) openAt(n);
@@ -193,11 +256,13 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                     {book.note === 'partial' && <> · {t('hadith.partial.note')}</>}
                     {book.note === 'arabicOnly' && <> · {t('hadith.arabic.only.note')}</>}
                   </p>
+                  <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-700 dark:text-amber-300">{AUTHENTICITY_LABEL[book.authenticity]}</span>
                 </div>
                 <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
                   <X className="w-4 h-4" />
                 </Button>
               </div>
+              <p className="text-xs leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-md p-2.5">{HADITH_DISCLAIMER}</p>
               <div className="flex items-center gap-2">
                 {starButton(showFavourites, () => setShowFavourites(v => !v), t('hadith.favourites'))}
                 <div className="relative flex-1">
@@ -212,10 +277,27 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 </div>
                 <Button variant="outline" size="sm" className="h-10" onClick={jumpToSearch}>{t('hadith.go')}</Button>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant={sahihOnly ? 'default' : 'outline'} size="sm" onClick={() => { setSahihOnly(v => !v); setFilteredChapter(null); }}>{t('hadith.filter.sahih.only')}</Button>
+                <Button variant={includeHasan ? 'default' : 'outline'} size="sm" onClick={() => { setIncludeHasan(v => !v); setFilteredChapter(null); }}>{t('hadith.filter.include.hasan')}</Button>
+                {(sahihOnly || includeHasan) && !book.slug && <span className="text-xs text-muted-foreground">{t('hadith.filter.no.grading.data')}</span>}
+              </div>
             </div>
 
             <div className="overflow-y-auto flex-1 min-h-0 p-2">
-              {showFavourites ? (
+              {book.note === 'unavailable' ? (
+                <p className="p-4 text-sm text-muted-foreground">{t('hadith.unavailable.note')}</p>
+              ) : filteredChapter ? (
+                <>
+                  <button onClick={() => setFilteredChapter(null)} className="px-3 py-2 text-sm text-muted-foreground hover:text-foreground">← {t('hadith.go.back')}</button>
+                  {filteredChapter.rows.length ? filteredChapter.rows.map(r => (
+                    <button key={r.num} onClick={() => openAt(r.num)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
+                      <span className="flex-1 text-sm">{book.name} {r.num}</span>
+                      <GradeBadges bookId={collection} grades={r.grades} />
+                    </button>
+                  )) : <p className="p-4 text-sm text-muted-foreground">{t('hadith.filter.none')}</p>}
+                </>
+              ) : showFavourites ? (
                 bookFavourites.length ? bookFavourites.map(f => (
                   <button key={f.num} onClick={() => openAt(f.num)}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
@@ -227,7 +309,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                   <p className="p-4 text-sm text-muted-foreground">{t('hadith.favourites.empty')}</p>
                 )
               ) : book.chapters.map((c, i) => (
-                <button key={`${c.n}-${i}`} onClick={() => openAt(c.first)}
+                <button key={`${c.n}-${i}`} onClick={() => (sahihOnly || includeHasan) ? loadFilteredChapter(c.n) : openAt(c.first)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 ${i % 2 ? 'bg-muted/30' : ''}`}>
                   <span className="w-8 text-sm text-muted-foreground shrink-0">{c.n}</span>
                   <span className="flex-1 min-w-0">
@@ -272,6 +354,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
               </div>
             ) : hadith && (hadith.arabic || hadith.translation) ? (
               <div className="p-6 overflow-y-auto flex-1 min-h-0">
+                <div className="mb-4"><GradeBadges bookId={collection} grades={hadith.grades} /></div>
                 {hadith.arabic && (
                   <div className="text-right mb-6 leading-relaxed font-arabic" dir="rtl"
                     style={{ fontSize: `${fontSize + 4}px`, lineHeight: 2.2 }}>

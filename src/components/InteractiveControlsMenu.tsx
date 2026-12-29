@@ -126,38 +126,8 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
               />
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4" />
-                <span className="text-sm">{t('controls.quran')}</span>
-              </div>
-              <Switch
-                checked={controls.quran}
-                onCheckedChange={() => toggleComponent('quran')}
-              />
-            </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Book className="w-4 h-4" />
-                <span className="text-sm">{t('controls.bukhari')}</span>
-              </div>
-              <Switch
-                checked={controls.bukhariBook}
-                onCheckedChange={() => toggleComponent('bukhariBook')}
-              />
-            </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Book className="w-4 h-4" />
-                <span className="text-sm">{t('controls.muslim')}</span>
-              </div>
-              <Switch
-                checked={controls.muslimBook}
-                onCheckedChange={() => toggleComponent('muslimBook')}
-              />
-            </div>
 
             {(['nasaiBook', 'abudawudBook', 'tirmidhiBook', 'ibnmajahBook', 'malikBook', 'ahmedBook', 'darimiBook'] as const).map(id => (
               <div key={id} className="flex items-center justify-between">

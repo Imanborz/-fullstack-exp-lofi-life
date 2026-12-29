@@ -8,6 +8,7 @@ import { roomById } from "@/lib/rooms";
 import { ArrowLeft, Maximize, Minimize, Moon, SlidersHorizontal, Star, Sun, Volume2, VolumeX } from "lucide-react";
 import { InteractiveComponents } from "./InteractiveComponents";
 import { InteractiveControlsMenu } from "./InteractiveControlsMenu";
+import { BooksMenu } from "./BooksMenu";
 import { RoomEffects } from "./RoomEffects";
 import { SoundControls } from "./SoundControls";
 import { AlivePanel, SpiderwebIcon, aliveTitle } from "./AlivePanel";
@@ -186,6 +187,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
           </Button>
         </div>
         <div className="flex gap-3">
+          <BooksMenu roomId={roomId} />
           <Button variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground"
             onClick={() => { const v = !enabled; setEnabled(v); if (v) setTimeout(() => startRoomSounds(roomId), 0); }}>

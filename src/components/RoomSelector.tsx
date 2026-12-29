@@ -6,6 +6,7 @@ import { useTranslation } from '@/contexts/TranslationContext';
 import { ROOMS, ROOM_CATEGORIES, type RoomCategory } from '@/lib/rooms';
 import { ChevronLeft, ChevronRight, Search, Star, Shuffle, X } from "lucide-react";
 import { useFavourites } from '@/lib/favourites';
+import { HADITH_DISCLAIMER } from '@/lib/hadithBooks';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -118,6 +119,7 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
             {t('main.subtitle')}
           </p>
           <div className="flex justify-center mt-6"><ThemeSelector /></div>
+          <p className="mt-6 mx-auto max-w-2xl text-sm leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-lg p-3 text-foreground">{HADITH_DISCLAIMER}</p>
         </div>
 
         <div className="flex flex-wrap justify-center items-center gap-1 sm:gap-2 mb-3 sm:mb-4">
