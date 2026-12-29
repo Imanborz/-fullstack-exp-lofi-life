@@ -64,6 +64,7 @@ true peak -3 dB) for use as quiet room ambience. No synthesized sounds are used.
 | `boat-cruise.mp3` (300s) | Kadıköy ferry, back of boat | https://freesound.org/people/fielastro/sounds/250508/ | CC0 1.0 | long segment from 600s (interim until Iman picks), no ping-pong, fade seam |
 | `boat-pirate.mp3` (300s) | Large Wooden Ship | https://freesound.org/people/PimFeijen/sounds/195193/ | CC0 1.0 | long segment from 40s (Iman pick), no ping-pong, fade seam |
 | `car-driving.mp3` (300s) | Interior car drive at night | https://freesound.org/people/tickle_feet_frida/sounds/847650/ | CC0 1.0 | long segment from 40s (Iman pick), no ping-pong, fade seam |
+| `car-riding.mp3` (300s) | Driving my car | https://freesound.org/people/tiramisuper/sounds/474461/ | CC0 1.0 | long segment from 45s (Iman pick), wrap-crossfade extended to 300s (source ends at 292s from offset), no ping-pong, fade seam |
 | `car-redlight.mp3` (329s) | Interior Car Drive Night S 2nd St — Mazda CX-5 + Car Internal – Idle to Fast (Nissan Qashqai) | https://freesound.org/people/tickle_feet_frida/sounds/847759/ + https://freesound.org/s/848361/ | CC0 1.0 | extended: 847759 from 18s to end, then full 848361 appended with 2s crossfade (Iman pick), no ping-pong, fade seam |
 
 Preview MP3s were downloaded from the Freesound CDN URLs listed in the

@@ -2679,7 +2679,7 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "traffic",
+   "car-riding",
    "wind"
   ]
  },
