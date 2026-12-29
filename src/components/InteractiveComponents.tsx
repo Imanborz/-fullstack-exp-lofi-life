@@ -283,42 +283,111 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
         </div>
       )}
       {form === 'original' && (
-        <div className="relative">
-          <div className="w-14 h-16 sm:w-20 sm:h-24 rounded-lg shadow-lg relative overflow-hidden hover:shadow-xl transition-shadow"
-            style={{ background: cover, border: `1px solid ${mix(colour, 0, 0.45)}` }}>
-            <div className="absolute left-0 top-0 bottom-0 w-0.5 sm:w-1" style={{ background: mix(colour, 0, 0.45) }} />
-            <div className="absolute inset-2 rounded" style={{ border: `1px solid ${frame}`, opacity: 0.75 }}>
-              <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-[10px] sm:text-sm font-bold text-center" style={{ color: text }}>{name}</div>
-            </div>
-            <div className="absolute top-2 left-1/2 transform -translate-x-1/2 w-8 h-0.5 opacity-80" style={{ background: frame }} />
-            <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 w-8 h-0.5 opacity-80" style={{ background: frame }} />
-            {playing && (
-              <div className="absolute top-1 right-1 bg-green-500 rounded-full p-1 animate-pulse">
-                <Play className="w-2 h-2 sm:w-3 sm:h-3 text-white fill-white" />
-              </div>
-            )}
-          </div>
-        </div>
+        <svg viewBox="0 0 80 96" className="w-14 h-[68px] sm:w-20 sm:h-24 drop-shadow-xl hover:drop-shadow-2xl transition" role="img" aria-label={name}>
+          <defs>
+            <linearGradient id={`bk-${bookId}-cover`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={mix(colour, 255, 0.32)} /><stop offset="35%" stopColor={colour} />
+              <stop offset="78%" stopColor={mix(colour, 0, 0.18)} /><stop offset="100%" stopColor={mix(colour, 0, 0.42)} />
+            </linearGradient>
+            <linearGradient id={`bk-${bookId}-pages`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#e9dfc6" /><stop offset="60%" stopColor="#f8f2df" /><stop offset="100%" stopColor="#d9cba6" />
+            </linearGradient>
+            <pattern id={`bk-${bookId}-leather`} width="5" height="5" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="0.7" fill="#ffffff" opacity="0.10" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000000" opacity="0.14" />
+            </pattern>
+          </defs>
+          <ellipse cx="42" cy="92" rx="34" ry="3.5" fill="#000" opacity="0.35" />
+          {/* page block peeking right + bottom */}
+          <path d="M12 8 L74 5 L74 86 L12 90 Z" fill={`url(#bk-${bookId}-pages)`} stroke="#c9b98f" strokeWidth="0.7" />
+          {Array.from({ length: 16 }, (_, i) => <line key={i} x1="70" y1={10 + i * 4.8} x2="73.6" y2={9.6 + i * 4.8} stroke="#cbbd97" strokeWidth="0.55" />)}
+          {/* cover */}
+          <path d="M8 4 L70 4 Q73 4 73 8 L73 84 Q73 88 69 88 L8 88 Q5 88 5 84 L5 8 Q5 4 8 4 Z" fill={`url(#bk-${bookId}-cover)`} stroke={mix(colour, 0, 0.5)} strokeWidth="1" />
+          <path d="M8 4 L70 4 Q73 4 73 8 L73 84 Q73 88 69 88 L8 88 Q5 88 5 84 L5 8 Q5 4 8 4 Z" fill={`url(#bk-${bookId}-leather)`} />
+          {/* spine hinge */}
+          <rect x="5" y="4" width="7" height="84" fill={mix(colour, 0, 0.38)} opacity="0.85" />
+          <rect x="12" y="4" width="1.4" height="84" fill="#ffffff" opacity="0.22" />
+          <rect x="13.6" y="4" width="0.8" height="84" fill="#000" opacity="0.3" />
+          {/* sheen */}
+          <path d="M18 4 L44 4 L26 88 L10 88 Z" fill="#ffffff" opacity="0.10" />
+          {/* embossed double frame + corners */}
+          <rect x="18" y="10" width="49" height="72" rx="2" fill="none" stroke={frame} strokeWidth="1.4" opacity="0.95" />
+          <rect x="20.5" y="12.5" width="44" height="67" rx="1.5" fill="none" stroke={frame} strokeWidth="0.6" opacity="0.7" />
+          {[[18,10],[67,10],[18,82],[67,82]].map(([cx,cy],i)=>(<path key={i} d={`M${cx} ${cy} l${cx<40?6:-6} 0 M${cx} ${cy} l0 ${cy<40?6:-6}`} stroke={frame} strokeWidth="1.6" fill="none" />))}
+          {/* centre medallion */}
+          <g transform="translate(42.5 40)">
+            <path d="M0 -15 L5 -6 L14 -6 L7 1 L10 11 L0 6 L-10 11 L-7 1 L-14 -6 L-5 -6 Z" fill="none" stroke={frame} strokeWidth="1.1" opacity="0.9" />
+            <circle r="6.5" fill="none" stroke={frame} strokeWidth="0.8" opacity="0.85" />
+            <circle r="2" fill={frame} opacity="0.9" />
+          </g>
+          <text x="42.5" y="68" textAnchor="middle" fontSize="12.5" fontWeight="bold" fill={text} style={{ textShadow: '0 1px 2px rgba(0,0,0,.5)' }}>{name}</text>
+          <line x1="28" y1="73" x2="57" y2="73" stroke={frame} strokeWidth="0.8" opacity="0.8" />
+          {/* ribbon marker */}
+          <path d="M60 88 L60 95 L63 92.4 L66 95 L66 88 Z" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="0.5" />
+          {playing && <g><circle cx="66" cy="12" r="6" fill="#22c55e" className="animate-pulse" /><path d="M64 9 L69 12 L64 15 Z" fill="#fff" /></g>}
+        </svg>
       )}
       {form === 'flat' && (
-        <div className="relative w-24 h-9 sm:w-32 sm:h-11 rounded-md shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
-          style={{ background: cover, border: `1px solid ${mix(colour, 0, 0.45)}` }}>
-          <div className="absolute left-0 right-0 top-0 h-1.5 sm:h-2" style={{ background: mix(colour, 0, 0.3) }} />
-          <div className="absolute left-1.5 right-1.5 top-2.5 sm:top-3 bottom-1 rounded-sm bg-[#f7f0dc]"
-            style={{ backgroundImage: 'repeating-linear-gradient(to bottom, #f7f0dc 0 2px, #d8cdb2 2px 3px)' }} />
-          <div className="absolute left-0 right-0 bottom-0 h-1" style={{ background: mix(colour, 0, 0.35) }} />
-          {playing && <div className="absolute top-0.5 right-1 bg-green-500 rounded-full p-0.5 animate-pulse"><Play className="w-2 h-2 text-white fill-white" /></div>}
-        </div>
+        <svg viewBox="0 0 128 48" className="w-24 h-9 sm:w-32 sm:h-12 drop-shadow-xl" role="img" aria-label={name}>
+          <defs>
+            <linearGradient id={`bk-${bookId}-flat`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={mix(colour, 255, 0.3)} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.35)} />
+            </linearGradient>
+            <pattern id={`bk-${bookId}-flatleather`} width="5" height="5" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="0.7" fill="#fff" opacity="0.1" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000" opacity="0.14" />
+            </pattern>
+          </defs>
+          <ellipse cx="64" cy="45" rx="58" ry="3" fill="#000" opacity="0.35" />
+          {/* bottom cover + page block */}
+          <path d="M6 30 L122 30 L118 42 Q117 45 112 45 L14 45 Q8 45 7 40 Z" fill={mix(colour, 0, 0.3)} />
+          <path d="M9 24 L120 24 L118 38 L11 38 Z" fill="#f4ecd6" stroke="#c9b98f" strokeWidth="0.7" />
+          {Array.from({ length: 7 }, (_, i) => <line key={i} x1="11" y1={26 + i * 1.8} x2="119" y2={26 + i * 1.8} stroke="#d3c39c" strokeWidth="0.6" />)}
+          {/* top cover, slight perspective */}
+          <path d="M4 22 L14 6 Q15 3 20 3 L116 3 Q122 3 123 9 L124 22 Q124 26 119 26 L9 26 Q4 26 4 22 Z" fill={`url(#bk-${bookId}-flat)`} stroke={mix(colour, 0, 0.5)} />
+          <path d="M4 22 L14 6 Q15 3 20 3 L116 3 Q122 3 123 9 L124 22 Q124 26 119 26 L9 26 Q4 26 4 22 Z" fill={`url(#bk-${bookId}-flatleather)`} />
+          <path d="M14 6 L22 6 L16 26 L8 26 Z" fill="#000" opacity="0.28" />
+          <path d="M30 3 L58 3 L44 26 L22 26 Z" fill="#fff" opacity="0.10" />
+          <rect x="26" y="7" width="88" height="15" rx="2" fill="none" stroke={frame} strokeWidth="1.1" opacity="0.85" />
+          <circle cx="70" cy="14.5" r="4.5" fill="none" stroke={frame} strokeWidth="0.9" opacity="0.9" /><circle cx="70" cy="14.5" r="1.4" fill={frame} />
+          {/* ribbon hanging front */}
+          <path d="M100 26 L100 42 L103.5 39 L107 42 L107 26 Z" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="0.5" />
+          {playing && <g><circle cx="116" cy="10" r="5.5" fill="#22c55e" className="animate-pulse" /><path d="M114.2 7.4 L118.8 10 L114.2 12.6 Z" fill="#fff" /></g>}
+        </svg>
       )}
       {form === 'standing' && (
-        <div className="relative w-8 h-16 sm:w-11 sm:h-24 rounded-sm shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
-          style={{ background: `linear-gradient(to right, ${mix(colour, 0, 0.35)}, ${colour} 30%, ${mix(colour, 255, 0.2)} 55%, ${colour} 80%, ${mix(colour, 0, 0.4)})`, border: `1px solid ${mix(colour, 0, 0.45)}` }}>
-          {[18, 30, 68, 80].map(p => (
-            <div key={p} className="absolute left-1 right-1 h-0.5 opacity-80" style={{ top: `${p}%`, background: frame }} />
+        <svg viewBox="0 0 44 96" className="w-8 h-[68px] sm:w-11 sm:h-24 drop-shadow-xl" role="img" aria-label={name}>
+          <defs>
+            <linearGradient id={`bk-${bookId}-spine`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={mix(colour, 0, 0.48)} /><stop offset="22%" stopColor={mix(colour, 0, 0.12)} />
+              <stop offset="48%" stopColor={mix(colour, 255, 0.34)} /><stop offset="72%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.45)} />
+            </linearGradient>
+            <pattern id={`bk-${bookId}-spineleather`} width="5" height="5" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="0.7" fill="#fff" opacity="0.1" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000" opacity="0.15" />
+            </pattern>
+          </defs>
+          <ellipse cx="22" cy="93" rx="18" ry="3" fill="#000" opacity="0.35" />
+          {/* page edge sliver right */}
+          <path d="M34 6 L40 9 L40 86 L34 90 Z" fill="#f4ecd6" stroke="#c9b98f" strokeWidth="0.6" />
+          {Array.from({ length: 14 }, (_, i) => <line key={i} x1="35" y1={12 + i * 5.4} x2="39.6" y2={14.4 + i * 5.4} stroke="#d3c39c" strokeWidth="0.55" />)}
+          {/* spine body */}
+          <path d="M8 3 L32 3 Q36 3 36 8 L36 85 Q36 90 31 90 L8 90 Q4 90 4 85 L4 8 Q4 3 8 3 Z" fill={`url(#bk-${bookId}-spine)`} stroke={mix(colour, 0, 0.5)} />
+          <path d="M8 3 L32 3 Q36 3 36 8 L36 85 Q36 90 31 90 L8 90 Q4 90 4 85 L4 8 Q4 3 8 3 Z" fill={`url(#bk-${bookId}-spineleather)`} />
+          {/* raised bands */}
+          {[14, 24, 66, 76].map(y => (
+            <g key={y}>
+              <rect x="4" y={y} width="32" height="4.6" fill={mix(colour, 0, 0.3)} opacity="0.75" />
+              <rect x="4" y={y} width="32" height="1.2" fill="#fff" opacity="0.28" />
+              <line x1="6" y1={y + 6.4} x2="34" y2={y + 6.4} stroke={frame} strokeWidth="0.9" opacity="0.9" />
+            </g>
           ))}
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 sm:w-5 sm:h-5 rounded-full opacity-70" style={{ border: `1px solid ${frame}` }} />
-          {playing && <div className="absolute top-1 left-1/2 -translate-x-1/2 bg-green-500 rounded-full p-0.5 animate-pulse"><Play className="w-2 h-2 text-white fill-white" /></div>}
-        </div>
+          {/* medallion + vertical ornament */}
+          <g transform="translate(20 46)">
+            <path d="M0 -13 L4.5 -5 L12 -5 L6 1 L8.5 10 L0 5 L-8.5 10 L-6 1 L-12 -5 L-4.5 -5 Z" fill="none" stroke={frame} strokeWidth="1" opacity="0.95" />
+            <circle r="5.5" fill="none" stroke={frame} strokeWidth="0.8" /><circle r="1.7" fill={frame} />
+          </g>
+          <line x1="20" y1="34" x2="20" y2="37" stroke={frame} strokeWidth="1" />
+          <line x1="20" y1="56" x2="20" y2="62" stroke={frame} strokeWidth="1" />
+          {playing && <g><circle cx="20" cy="9" r="5.5" fill="#22c55e" className="animate-pulse" /><path d="M18.2 6.4 L22.8 9 L18.2 11.6 Z" fill="#fff" /></g>}
+        </svg>
       )}
       <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
@@ -591,21 +660,54 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
   const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
   const nextDesign = DHIKR_CYCLE[(DHIKR_CYCLE.indexOf(design) + 1) % DHIKR_CYCLE.length];
 
-  // One bead, glossy; stone design = oval with marbled tones derived from colour
+  // One bead: glossy glass/stone sphere — radial gradient body, specular
+  // highlight, rim light, bottom bounce, drilled hole shadow; stone beads
+  // get marbled veins. Gradient ids are per-design so icons never clash.
+  const beadDefs = (
+    <defs>
+      <radialGradient id={`dh-${design}-bead`} cx="0.32" cy="0.26" r="0.95">
+        <stop offset="0%" stopColor={mix(colour, 255, 0.85)} />
+        <stop offset="22%" stopColor={mix(colour, 255, 0.42)} />
+        <stop offset="52%" stopColor={colour} />
+        <stop offset="82%" stopColor={mix(colour, 0, 0.32)} />
+        <stop offset="100%" stopColor={mix(colour, 0, 0.58)} />
+      </radialGradient>
+      <radialGradient id={`dh-${design}-stone`} cx="0.3" cy="0.24" r="1">
+        <stop offset="0%" stopColor={mix(colour, 255, 0.75)} />
+        <stop offset="30%" stopColor={mix(colour, 255, 0.28)} />
+        <stop offset="62%" stopColor={colour} />
+        <stop offset="100%" stopColor={mix(colour, 0, 0.5)} />
+      </radialGradient>
+      <linearGradient id={`dh-${design}-metal`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stopColor="#6b7280" /><stop offset="40%" stopColor="#f3f4f6" />
+        <stop offset="65%" stopColor="#c7ccd4" /><stop offset="100%" stopColor="#565d68" />
+      </linearGradient>
+    </defs>
+  );
   const bead = (cx: number, cy: number, r: number, i: number) => design === 'stone' ? (
-    <g key={i}>
-      <ellipse cx={cx} cy={cy} rx={r * 0.82} ry={r * 1.08} fill={mix(colour, i % 3 === 0 ? 255 : 0, i % 3 === 0 ? 0.28 : 0.12)} stroke={deep} strokeWidth="0.8" transform={`rotate(${i % 2 ? 18 : -14} ${cx} ${cy})`} />
-      <ellipse cx={cx - r * 0.3} cy={cy - r * 0.45} rx={r * 0.28} ry={r * 0.18} fill="#ffffff" opacity="0.55" transform={`rotate(-24 ${cx - r * 0.3} ${cy - r * 0.45})`} />
+    <g key={i} transform={`rotate(${i % 2 ? 18 : -14} ${cx} ${cy})`}>
+      <ellipse cx={cx + r * 0.14} cy={cy + r * 0.95} rx={r * 0.72} ry={r * 0.22} fill="#000" opacity="0.3" />
+      <ellipse cx={cx} cy={cy} rx={r * 0.84} ry={r * 1.1} fill={`url(#dh-${design}-stone)`} stroke={deep} strokeWidth="0.7" />
+      {/* marbled veins */}
+      <path d={`M${cx - r * 0.7} ${cy - r * 0.35} Q${cx - r * 0.1} ${cy - r * 0.75} ${cx + r * 0.55} ${cy - r * 0.3} Q${cx} ${cy} ${cx + r * 0.7} ${cy + r * 0.35}`} fill="none" stroke="#ffffff" strokeWidth={r * 0.13} opacity="0.28" strokeLinecap="round" />
+      <path d={`M${cx - r * 0.6} ${cy + r * 0.45} Q${cx} ${cy + r * 0.1} ${cx + r * 0.5} ${cy + r * 0.6}`} fill="none" stroke={mix(colour, 0, 0.45)} strokeWidth={r * 0.11} opacity="0.45" strokeLinecap="round" />
+      <ellipse cx={cx - r * 0.32} cy={cy - r * 0.52} rx={r * 0.3} ry={r * 0.17} fill="#fff" opacity="0.85" transform={`rotate(-26 ${cx - r * 0.32} ${cy - r * 0.52})`} />
+      <ellipse cx={cx + r * 0.38} cy={cy + r * 0.62} rx={r * 0.34} ry={r * 0.15} fill="#fff" opacity="0.22" transform={`rotate(-20 ${cx + r * 0.38} ${cy + r * 0.62})`} />
     </g>
   ) : (
     <g key={i}>
-      <circle cx={cx} cy={cy} r={r} fill={colour} stroke={deep} strokeWidth="0.8" />
-      <circle cx={cx - r * 0.35} cy={cy - r * 0.4} r={r * 0.3} fill="#ffffff" opacity="0.6" />
+      <ellipse cx={cx + r * 0.16} cy={cy + r * 0.92} rx={r * 0.78} ry={r * 0.24} fill="#000" opacity="0.32" />
+      <circle cx={cx} cy={cy} r={r} fill={`url(#dh-${design}-bead)`} stroke={deep} strokeWidth="0.6" />
+      <path d={`M${cx - r * 0.72} ${cy + r * 0.55} A${r} ${r} 0 0 0 ${cx + r * 0.72} ${cy + r * 0.55}`} fill="none" stroke="#fff" strokeWidth={r * 0.14} opacity="0.3" strokeLinecap="round" />
+      <ellipse cx={cx - r * 0.36} cy={cy - r * 0.44} rx={r * 0.34} ry={r * 0.2} fill="#fff" opacity="0.92" transform={`rotate(-28 ${cx - r * 0.36} ${cy - r * 0.44})`} />
+      <circle cx={cx - r * 0.52} cy={cy - r * 0.62} r={r * 0.1} fill="#fff" />
+      <circle cx={cx} cy={cy - r * 0.92} r={r * 0.13} fill="#000" opacity="0.45" />
     </g>
   );
 
   const icon = design === 'digital' ? (
     <svg viewBox="0 0 80 96" className="w-14 h-[68px] sm:w-[72px] sm:h-[86px] drop-shadow-lg" role="img" aria-label={t('dhikr.tooltip')}>
+      {beadDefs}
       <path d="M14 6 Q40 -2 66 6 Q78 10 76 44 Q74 78 58 88 Q40 96 22 88 Q6 78 4 44 Q2 10 14 6 Z" fill={colour} stroke={deep} strokeWidth="2" />
       <path d="M16 12 Q40 6 64 12 Q72 16 70 44 Q68 72 55 81 Q40 88 25 81 Q12 72 10 44 Q8 16 16 12 Z" fill="#111" />
       <rect x="18" y="18" width="44" height="20" rx="3" fill="#cfe3d2" />
@@ -619,21 +721,35 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
     </svg>
   ) : design === 'stone' ? (
     <svg viewBox="0 0 96 80" className="w-20 h-[68px] sm:w-24 sm:h-20 drop-shadow-lg" role="img" aria-label={t('dhikr.tooltip')}>
+      {beadDefs}
       <path d="M8 62 Q30 14 62 10 Q92 8 90 34 Q88 58 56 64 Q24 70 12 52" fill="none" stroke={deep} strokeWidth="1.6" />
       {[[14, 58], [24, 42], [38, 26], [54, 15], [70, 13], [84, 22], [88, 38], [76, 54], [58, 62], [38, 64], [22, 62]].map(([cx, cy], i) => bead(cx, cy, 8.5, i))}
     </svg>
   ) : (
-    <svg viewBox="0 0 96 80" className="w-20 h-[68px] sm:w-24 sm:h-20 drop-shadow-lg" role="img" aria-label={t('dhikr.tooltip')}>
+    <svg viewBox="0 0 96 84" className="w-20 h-[70px] sm:w-24 sm:h-[84px] drop-shadow-lg" role="img" aria-label={t('dhikr.tooltip')}>
+      {beadDefs}
+      {/* string under beads */}
+      <ellipse cx="48" cy="30" rx="37" ry="25" fill="none" stroke={deep} strokeWidth="1.3" opacity="0.8" />
+      <ellipse cx="48" cy="30" rx="23" ry="14.5" fill="none" stroke={deep} strokeWidth="1.1" opacity="0.8" />
       {Array.from({ length: 18 }, (_, i) => {
         const a = i / 18 * Math.PI * 2;
-        return bead(48 + 36 * Math.cos(a), 32 + 24 * Math.sin(a), 6.2, i);
+        return bead(48 + 36 * Math.cos(a), 30 + 24 * Math.sin(a), 6.4, i);
       })}
       {Array.from({ length: 12 }, (_, i) => {
         const a = i / 12 * Math.PI * 2 + 0.25;
-        return bead(48 + 22 * Math.cos(a), 32 + 14 * Math.sin(a), 5.4, i + 20);
+        return bead(48 + 22 * Math.cos(a), 30 + 14 * Math.sin(a), 5.6, i + 20);
       })}
-      <path d="M48 56 L48 64 M40 72 Q48 66 56 72 M42 76 Q48 71 54 76" stroke="#c0c0c0" strokeWidth="2" fill="none" strokeLinecap="round" />
-      <circle cx="48" cy="60" r="3" fill="#d9d9d9" stroke="#8a8a8a" />
+      {/* imam bead + ornate metal cap + chain tassel with end beads */}
+      <path d="M48 52 L48 58" stroke={`url(#dh-${design}-metal)`} strokeWidth="2.4" />
+      {bead(48, 57, 4.6, 40)}
+      <path d="M43 61 L53 61 L50.5 67 L45.5 67 Z" fill={`url(#dh-${design}-metal)`} stroke="#565d68" strokeWidth="0.6" />
+      <circle cx="48" cy="64" r="1.3" fill="#565d68" />
+      {[-9, -4.5, 0, 4.5, 9].map((dx, i) => (
+        <g key={i}>
+          <path d={`M48 67 Q${48 + dx * 0.7} 73 ${48 + dx} 78`} fill="none" stroke={`url(#dh-${design}-metal)`} strokeWidth="1.5" strokeDasharray="2.2 1.4" strokeLinecap="round" />
+          {bead(48 + dx, 80, 2.7, 50 + i)}
+        </g>
+      ))}
     </svg>
   );
 
@@ -756,10 +872,10 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
                         transition: 'transform 0.35s ease, width 0.35s ease, height 0.35s ease',
                         opacity: Math.abs(rel) > 2 ? 0 : 1 - Math.abs(rel) * 0.22,
                         background: design === 'stone'
-                          ? `radial-gradient(circle at 32% 26%, ${mix(colour, 255, 0.55)}, ${mix(colour, i % 3 === 0 ? 255 : 0, i % 3 === 0 ? 0.25 : 0.08)} 55%, ${deep})`
-                          : `radial-gradient(circle at 32% 28%, ${light}, ${colour} 55%, ${deep})`,
+                          ? `radial-gradient(ellipse 34% 20% at 30% 22%, rgba(255,255,255,0.95), rgba(255,255,255,0) 70%), repeating-linear-gradient(115deg, rgba(255,255,255,0.20) 0 3px, rgba(255,255,255,0) 3px 11px, rgba(0,0,0,0.18) 11px 13px, rgba(0,0,0,0) 13px 24px), radial-gradient(circle at 32% 26%, ${mix(colour, 255, 0.65)}, ${mix(colour, i % 3 === 0 ? 255 : 0, i % 3 === 0 ? 0.28 : 0.08)} 55%, ${deep})`
+                          : `radial-gradient(ellipse 36% 22% at 30% 24%, rgba(255,255,255,0.95), rgba(255,255,255,0) 70%), radial-gradient(circle at 32% 28%, ${mix(colour, 255, 0.5)}, ${colour} 55%, ${deep})`,
                         border: `1px solid ${deep}`,
-                        boxShadow: 'inset -6px -8px 14px rgba(0,0,0,0.35), 0 6px 14px rgba(0,0,0,0.4)',
+                         boxShadow: 'inset -8px -10px 16px rgba(0,0,0,0.45), inset 4px 6px 10px rgba(255,255,255,0.35), inset 0 -3px 6px rgba(255,255,255,0.25), 0 8px 16px rgba(0,0,0,0.45)',
                         transformOrigin: 'center',
                         rotate: design === 'stone' ? `${i % 2 ? 14 : -12}deg` : undefined,
                       }} />
@@ -1426,16 +1542,53 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); handleTouchStart(e, 'calendar', calendar.position); }}
           onClick={() => { if (!hasDragged) setShowCalendar(true); }}
         >
-          <div className="relative w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-red-600 to-red-800 rounded-lg shadow-lg border border-red-900 hover:shadow-xl transition-shadow"
-            style={{ transform: `rotate(${calendar.rotation}deg)`, transformOrigin: 'center center' }}>
-            <div className="h-4 sm:h-5 bg-red-900 rounded-t-lg flex items-center justify-center">
-              <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-red-300 rounded-full"></div>
-            </div>
-            <div className="p-1 sm:p-2 text-white text-center">
-              <div className="text-[10px] sm:text-xs font-bold">{calendarTime.toLocaleDateString(language, { month: 'short' }).toUpperCase()}</div>
-              <div className="text-base sm:text-xl font-bold leading-none">{calendarTime.getDate()}</div>
-              <div className="text-[10px] sm:text-xs">{calendarTime.getFullYear()}</div>
-            </div>
+          <div className="relative" style={{ transform: `rotate(${calendar.rotation}deg)`, transformOrigin: 'center center' }}>
+            <svg viewBox="0 0 80 96" className="w-14 h-[68px] sm:w-20 sm:h-24 drop-shadow-xl" role="img" aria-label={calendarTime.toLocaleDateString(language)}>
+              <defs>
+                <linearGradient id="cal-header" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#dc2626" /><stop offset="55%" stopColor="#b91c1c" /><stop offset="100%" stopColor="#7f1d1d" />
+                </linearGradient>
+                <linearGradient id="cal-paper" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#fffdf6" /><stop offset="70%" stopColor="#f7f1e2" /><stop offset="100%" stopColor="#e9dfc9" />
+                </linearGradient>
+                <linearGradient id="cal-ring" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#6b7280" /><stop offset="45%" stopColor="#e5e7eb" /><stop offset="100%" stopColor="#4b5563" />
+                </linearGradient>
+              </defs>
+              <ellipse cx="42" cy="93" rx="34" ry="3.2" fill="#000" opacity="0.35" />
+              {/* stacked pages behind */}
+              <rect x="9" y="12" width="64" height="78" rx="4" fill="#e7dcc2" stroke="#c9b98f" transform="rotate(2 41 51)" />
+              <rect x="7" y="11" width="64" height="78" rx="4" fill="#f1e8d2" stroke="#c9b98f" transform="rotate(-1.6 39 50)" />
+              {/* main page */}
+              <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-paper)" stroke="#c9b98f" strokeWidth="0.9" />
+              {/* red header */}
+              <path d="M8 15 Q8 10 14 10 L66 10 Q72 10 72 15 L72 34 L8 34 Z" fill="url(#cal-header)" />
+              <path d="M14 10 L40 10 L26 34 L10 34 Z" fill="#fff" opacity="0.13" />
+              <line x1="8" y1="34" x2="72" y2="34" stroke="#7f1d1d" strokeWidth="1.4" />
+              <line x1="8" y1="35.6" x2="72" y2="35.6" stroke="#d8c9a3" strokeWidth="0.8" />
+              {/* spiral rings + holes */}
+              {[16, 28, 40, 52, 64].map(cx => (
+                <g key={cx}>
+                  <circle cx={cx} cy="15" r="2.4" fill="#5b0f0f" />
+                  <path d={`M${cx - 3.4} 15 Q${cx - 3.4} 3 ${cx} 3 Q${cx + 3.4} 3 ${cx + 3.4} 15`} fill="none" stroke="url(#cal-ring)" strokeWidth="2.6" strokeLinecap="round" />
+                  <path d={`M${cx - 3.4} 15 Q${cx - 3.4} 3 ${cx} 3`} fill="none" stroke="#fff" strokeWidth="0.8" opacity="0.65" strokeLinecap="round" />
+                </g>
+              ))}
+              <text x="40" y="29" textAnchor="middle" fontSize="11" fontWeight="bold" letterSpacing="2" fill="#fff" style={{ textShadow: '0 1px 2px rgba(0,0,0,.6)' }}>
+                {calendarTime.toLocaleDateString(language, { month: 'short' }).toUpperCase()}
+              </text>
+              {/* faint week grid */}
+              {[76, 81].map(y => <line key={y} x1="14" y1={y} x2="66" y2={y} stroke="#d9cdb0" strokeWidth="0.7" />)}
+              {[24, 34, 44, 54].map(x => <line key={x} x1={x} y1="72" x2={x} y2="84" stroke="#e2d6ba" strokeWidth="0.6" />)}
+              <text x="40" y="47" textAnchor="middle" fontSize="8.5" fill="#8a7a55" letterSpacing="1.5">
+                {calendarTime.toLocaleDateString(language, { weekday: 'short' }).toUpperCase()}
+              </text>
+              <text x="40" y="70" textAnchor="middle" fontSize="30" fontWeight="bold" fill="#292524">{calendarTime.getDate()}</text>
+              <text x="40" y="84" textAnchor="middle" fontSize="8.5" fill="#8a7a55">{calendarTime.getFullYear()}</text>
+              {/* curled corner */}
+              <path d="M72 76 L60 88 L72 88 Z" fill="#e3d5b4" stroke="#c9b98f" strokeWidth="0.6" />
+              <path d="M72 76 L60 88 L66 82 Q70 79 72 76 Z" fill="#fffdf6" opacity="0.8" />
+            </svg>
             <RotateHandle onMouseDown={rotateMouseDown('calendar', calendar.rotation)} onTouchStart={rotateTouchStart('calendar', calendar.rotation)} onReset={rotateReset('calendar')} />
             <ResizeHandle onMouseDown={resizeMouseDown('calendar', calendar.scale)} onTouchStart={resizeTouchStart('calendar', calendar.scale)} />
           </div>

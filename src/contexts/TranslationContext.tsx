@@ -373,7 +373,14 @@ const translations = {
     'prayers.today': 'Today\'s Prayer Times',
     'prayers.current.badge': 'Current',
     'prayers.completed.badge': 'Completed',
-    'prayers.disclaimer': 'Prayer times are calculated for your current location using the Aladhan API.',
+    'prayers.disclaimer': 'Calculated for your exact location with the method mosques in your region use, so times match your nearest mosque as closely as possible. A mosque may still differ by a few minutes.',
+    'prayers.method': 'Method',
+    'prayers.method.auto': 'Automatic (nearest mosque region)',
+    'prayers.asr.standard': 'Standard',
+    'prayers.city.placeholder': 'Your city (optional)',
+    'prayers.city.search': 'Use city',
+    'prayers.source.ip': 'approximate, from internet connection',
+    'prayers.source.manual': 'chosen city',
 
     // Controls Menu
     'controls.title': 'Interactive Components',
@@ -685,7 +692,14 @@ const translations = {
     'prayers.today': 'Сегодняшние Намазы',
     'prayers.current.badge': 'Текущий',
     'prayers.completed.badge': 'Завершён',
-    'prayers.disclaimer': 'Время намазов рассчитано для вашего текущего местоположения с помощью API Aladhan.',
+    'prayers.disclaimer': 'Рассчитано для вашего точного местоположения методом, который используют мечети вашего региона, чтобы время максимально совпадало с ближайшей мечетью. Мечеть может отличаться на несколько минут.',
+    'prayers.method': 'Метод',
+    'prayers.method.auto': 'Автоматически (регион ближайшей мечети)',
+    'prayers.asr.standard': 'Стандартный',
+    'prayers.city.placeholder': 'Ваш город (необязательно)',
+    'prayers.city.search': 'Использовать город',
+    'prayers.source.ip': 'приблизительно, по интернет-соединению',
+    'prayers.source.manual': 'выбранный город',
 
     // Controls Menu
     'controls.title': 'Интерактивные Компоненты',
@@ -1069,7 +1083,7 @@ export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ childre
     const rank = (key: string) =>
       key.startsWith('filter.') || key.startsWith('region.') ? 0
       : key.startsWith('room.') && key.endsWith('.name') ? 1
-      : key.startsWith('sound.') || key.startsWith('alive.') || key.startsWith('nav.') || key.startsWith('clock.') || key.startsWith('book.') || key.startsWith('mat.') || key.startsWith('dhikr.') || key.startsWith('controls.') || key.startsWith('widget.') || key.startsWith('component.') ? 2 : 3;
+      : key.startsWith('sound.') || key.startsWith('alive.') || key.startsWith('nav.') || key.startsWith('clock.') || key.startsWith('book.') || key.startsWith('mat.') || key.startsWith('dhikr.') || key.startsWith('prayers.') || key.startsWith('controls.') || key.startsWith('widget.') || key.startsWith('component.') ? 2 : 3;
     // Only keys WITHOUT a hand-written dictionary entry are sent to
     // MT — dictionary strings are never machine-translated, so a
     // stale MT cache entry can never override them.
