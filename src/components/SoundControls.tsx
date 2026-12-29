@@ -70,7 +70,6 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
           <span className="flex items-center gap-2">
             <Button variant="ghost" size="sm" className={`p-1 h-7 w-7 ${showAlive ? 'bg-gray-200' : ''}`}
               aria-label={aliveTitle(t)}
-              title={aliveTitle(t)}
               onClick={() => setShowAlive((v) => !v)}>
               <SpiderwebIcon className="w-4.5 h-4.5 w-[18px] h-[18px]" />
             </Button>

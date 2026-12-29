@@ -81,11 +81,11 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
     >
      <div className="relative" style={{ transform: `rotate(${rotation}deg)`, transformOrigin: 'center center' }}>
-      <button type="button" aria-label={t(`clock.format.${nextFormat}`)} title={t(`clock.format.${nextFormat}`)}
+      <button type="button" aria-label={t(`clock.format.${nextFormat}`)}
         className={`${btn} -top-2 -left-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleFormat(); }}>
         {nextFormat.startsWith('round') ? <Circle className="w-3 h-3" /> : <Square className="w-3 h-3" />}
       </button>
-      <button type="button" aria-label={t('clock.colour')} title={t('clock.colour')}
+      <button type="button" aria-label={t('clock.colour')}
         className={`${btn} -top-2 -right-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
@@ -93,7 +93,7 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
         <div className="widget-popover absolute -right-2 top-5 z-40 flex gap-1 bg-black/70 backdrop-blur-sm rounded-full px-1.5 py-1 border border-white/20"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           {(Object.keys(CLOCK_STYLES) as ClockColour[]).map(c => (
-            <button key={c} type="button" aria-label={t(`clock.colour.${c}`)} title={t(`clock.colour.${c}`)}
+            <button key={c} type="button" aria-label={t(`clock.colour.${c}`)}
               onClick={() => pickColour(c)}
               className={`w-5 h-5 rounded-full border ${colour === c ? 'ring-2 ring-white' : 'border-white/40'}`}
               style={{ background: c === 'transparent' ? 'repeating-conic-gradient(#999 0% 25%, #fff 0% 50%) 50% / 8px 8px' : CLOCK_STYLES[c].bg }} />
@@ -160,7 +160,7 @@ const ResizeHandle = ({ onMouseDown, onTouchStart }: {
 }) => {
   const { t } = useTranslation();
   return (
-    <div role="button" aria-label={t('widget.resize')} title={t('widget.resize')}
+    <div role="button" aria-label={t('widget.resize')}
       className="widget-ctl absolute -bottom-2 -right-2 z-40 w-6 h-6 cursor-nwse-resize flex items-end justify-end"
       style={{ touchAction: 'none' }} onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={e => e.stopPropagation()}>
@@ -180,7 +180,7 @@ const RotateHandle = ({ onMouseDown, onTouchStart, onReset }: {
 }) => {
   const { t } = useTranslation();
   return (
-    <div role="button" aria-label={t('widget.rotate')} title={t('widget.rotate')}
+    <div role="button" aria-label={t('widget.rotate')}
       className="widget-ctl absolute -bottom-2 -left-2 z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-grab active:cursor-grabbing"
       style={{ touchAction: 'none' }} onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
@@ -258,11 +258,11 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
      <div className="relative" style={{ transform: `rotate(${state.rotation}deg)`, transformOrigin: 'center center' }}>
-      <button type="button" aria-label={formLabel} title={formLabel} className={`${btn} ${formPos}`}
+      <button type="button" aria-label={formLabel} className={`${btn} ${formPos}`}
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleForm(); }}>
         {form === 'original' ? <Layers className="w-3 h-3" /> : form === 'flat' ? <Book className="w-3 h-3" /> : <BookOpen className="w-3 h-3" />}
       </button>
-      <button type="button" aria-label={t('book.colour')} title={t('book.colour')} className={`${btn} ${colourPos}`}
+      <button type="button" aria-label={t('book.colour')} className={`${btn} ${colourPos}`}
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
@@ -275,7 +275,7 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
                 className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
             ))}
             <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
-              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }} title={t('book.colour.custom')}>
+              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
               <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
                 className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('book.colour.custom')} />
             </label>
@@ -322,9 +322,6 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
       )}
       <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
-      <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
-        {tooltip}
-      </div>
      </div>
     </div>
   );
@@ -386,11 +383,11 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
      <div className="relative" style={{ transform: `rotate(${state.rotation}deg)`, transformOrigin: 'center center' }}>
-      <button type="button" aria-label={t(`mat.design.${nextDesign}`)} title={t(`mat.design.${nextDesign}`)} className={`${btn} -top-2 -left-2`}
+      <button type="button" aria-label={t(`mat.design.${nextDesign}`)} className={`${btn} -top-2 -left-2`}
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleDesign(); }}>
         <Layers className="w-3 h-3" />
       </button>
-      <button type="button" aria-label={t('mat.colour')} title={t('mat.colour')} className={`${btn} -top-2 -right-2`}
+      <button type="button" aria-label={t('mat.colour')} className={`${btn} -top-2 -right-2`}
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
@@ -409,7 +406,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
                     className={`w-6 h-6 rounded-full border ${section.value.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
                 ))}
                 <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
-                  style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }} title={t('book.colour.custom')}>
+                  style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
                   <input type="color" value={section.value} onChange={e => section.pick(e.target.value)}
                     className="absolute inset-0 opacity-0 cursor-pointer" aria-label={`${section.label} ${t('book.colour.custom')}`} />
                 </label>
@@ -534,9 +531,6 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
       )}
       <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
-      <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
-        {tooltip}
-      </div>
      </div>
     </div>
   );
@@ -675,11 +669,11 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
      <div className="relative" style={{ transform: `rotate(${state.rotation}deg)`, transformOrigin: 'center center' }}>
-      <button type="button" aria-label={t(`dhikr.design.${nextDesign}`)} title={t(`dhikr.design.${nextDesign}`)} className={`${btn} -top-2 -left-2`}
+      <button type="button" aria-label={t(`dhikr.design.${nextDesign}`)} className={`${btn} -top-2 -left-2`}
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleDesign(); }}>
         <Layers className="w-3 h-3" />
       </button>
-      <button type="button" aria-label={t('dhikr.colour')} title={t('dhikr.colour')} className={`${btn} -top-2 -right-2`}
+      <button type="button" aria-label={t('dhikr.colour')} className={`${btn} -top-2 -right-2`}
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
@@ -692,7 +686,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
                 className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
             ))}
             <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
-              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }} title={t('book.colour.custom')}>
+              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
               <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
                 className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('book.colour.custom')} />
             </label>
@@ -702,9 +696,6 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
       {icon}
       <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
-      <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
-        {t('dhikr.tooltip')}
-      </div>
      </div>
     </div>
     {isOpen && (
@@ -1180,10 +1171,6 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
             </div>
             <RotateHandle onMouseDown={rotateMouseDown('calendar', calendar.rotation)} onTouchStart={rotateTouchStart('calendar', calendar.rotation)} onReset={rotateReset('calendar')} />
             <ResizeHandle onMouseDown={resizeMouseDown('calendar', calendar.scale)} onTouchStart={resizeTouchStart('calendar', calendar.scale)} />
-            {/* Tooltip */}
-            <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
-              {t('component.calendar.tooltip')}
-            </div>
           </div>
         </div>
       )}
@@ -1252,10 +1239,6 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
             </div>
             <RotateHandle onMouseDown={rotateMouseDown('soundControls', soundControls.rotation)} onTouchStart={rotateTouchStart('soundControls', soundControls.rotation)} onReset={rotateReset('soundControls')} />
             <ResizeHandle onMouseDown={resizeMouseDown('soundControls', soundControls.scale)} onTouchStart={resizeTouchStart('soundControls', soundControls.scale)} />
-            {/* Tooltip */}
-            <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
-              {t('component.sound.tooltip')}
-            </div>
           </div>
         </div>
       )}

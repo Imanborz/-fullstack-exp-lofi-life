@@ -135,24 +135,20 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
         <div className="flex gap-2">
           <Button variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground"
-            title={t('sound.ambient.sounds')}
             onClick={() => { const v = !enabled; setEnabled(v); if (v) setTimeout(() => startRoomSounds(roomId), 0); }}>
             {enabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </Button>
           <Button variant="secondary" size="sm"
-            className="bg-card/80 hover:bg-card text-card-foreground"
-            title={t('sound.controls')} onClick={() => setShowMixer(true)}>
+            className="bg-card/80 hover:bg-card text-card-foreground" onClick={() => setShowMixer(true)}>
             <SlidersHorizontal className="w-4 h-4" />
           </Button>
           <Button variant="secondary" size="sm"
-            className="bg-card/80 hover:bg-card text-card-foreground"
-            title={aliveTitle(t)} aria-label={aliveTitle(t)}
+            className="bg-card/80 hover:bg-card text-card-foreground" aria-label={aliveTitle(t)}
             onClick={() => setShowAlive(true)}>
             <SpiderwebIcon className="w-4 h-4" />
           </Button>
           <Button variant="secondary" size="sm"
-            className="bg-card/80 hover:bg-card text-card-foreground"
-            title={t('filter.favourites')} aria-label={t('filter.favourites')}
+            className="bg-card/80 hover:bg-card text-card-foreground" aria-label={t('filter.favourites')}
             onClick={() => toggle(roomId)}>
             <Star className={`w-4 h-4 ${isFavourite(roomId) ? 'fill-amber-400 text-amber-400' : ''}`} />
           </Button>
