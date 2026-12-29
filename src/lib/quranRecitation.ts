@@ -112,6 +112,9 @@ export const WORD_GLOSS_LANGUAGES: Record<string, string> = {
   fa: "persian",
   ur: "urdu",
   ta: "tamil",
+  // Thai: bundled exact gloss (thai-quran master data, CC BY-SA 4.0),
+  // overlaid in fetchVerseWords — Quran.com has no Thai gloss.
+  th: "thai",
 };
 
 export interface VerseWords {
@@ -189,10 +192,13 @@ export function fetchVerseWords(
   // language's gloss (Malay~Indonesian, Turkic~Turkish, Iranic~Persian,
   // Nepali~Hindi) for highlight weighting/anchors only — never shown
   // as the chosen language; otherwise English.
-  const glossLang = WORD_GLOSS_LANGUAGES[language]
-    ? language
-    : RELATED_GLOSS_LANGUAGES[language] ?? "en";
-  const key = `${chapter}:${glossLang}`;
+  const glossLang =
+    language === "th"
+      ? "en" // Arabic/transliteration from Quran.com, Thai gloss overlaid below
+      : WORD_GLOSS_LANGUAGES[language]
+        ? language
+        : RELATED_GLOSS_LANGUAGES[language] ?? "en";
+  const key = `${chapter}:${language === "th" ? "th" : glossLang}`;
   const cached = wordsCache.get(key);
   if (cached) return cached;
 
@@ -230,6 +236,26 @@ export function fetchVerseWords(
         verses.push({ verseNumber: Number(verse.verse_number), words });
       }
       page = data?.pagination?.next_page ?? null;
+    }
+    if (language === "th") {
+      try {
+        const res = await fetch(`/data/wbw/th/${chapter}.json`);
+        if (res.ok) {
+          const th: Record<string, string[]> = await res.json();
+          for (const verse of verses) {
+            const gloss = th[String(verse.verseNumber)] ?? [];
+            for (const word of verse.words) {
+              const text = gloss[word.position - 1];
+              if (text) {
+                word.translation = text;
+                word.glossLanguage = "thai";
+              }
+            }
+          }
+        }
+      } catch {
+        /* keep English gloss fallback */
+      }
     }
     verses.sort((a, b) => a.verseNumber - b.verseNumber);
     if (!verses.length) throw new Error("No word data for this surah");
