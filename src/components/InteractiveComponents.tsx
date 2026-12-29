@@ -19,6 +19,30 @@ const revealControls = (el: HTMLElement | null) => {
 // Mouse click focus would keep controls visible via :focus-within after mouse leaves
 const blurIfMouse = (e: React.MouseEvent) => { if (e.detail > 0) (e.currentTarget as HTMLElement).blur(); };
 
+// Colour popover: closes on pointer-down anywhere outside popover+its button
+// (empty room, another widget, toolbar...) and on Escape
+const useColourPopover = () => {
+  const [showColours, setShowColours] = useState(false);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!showColours) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (target && (popoverRef.current?.contains(target) || triggerRef.current?.contains(target))) return;
+      setShowColours(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowColours(false); };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [showColours]);
+  return { showColours, setShowColours, popoverRef, triggerRef };
+};
+
 // Isolated Clock widget — its 1s timer only re-renders this component, not the entire tree
 type ClockColour = 'black' | 'transparent' | 'white' | 'gold';
 const CLOCK_STYLES: Record<ClockColour, { bg: string; fg: string; sub: string; border: string }> = {
@@ -49,7 +73,7 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
   const [colour, setColour] = useState<ClockColour>(() => {
     try { const v = localStorage.getItem('clock-colour-v1'); return v === 'transparent' || v === 'white' || v === 'gold' ? v : 'black'; } catch { return 'black'; }
   });
-  const [showColours, setShowColours] = useState(false);
+  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(timer);
@@ -86,11 +110,11 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
         {nextFormat.startsWith('round') ? <Circle className="w-3 h-3" /> : <Square className="w-3 h-3" />}
       </button>
       <button type="button" aria-label={t('clock.colour')}
-        className={`${btn} -top-2 -right-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        className={`${btn} -top-2 -right-2`} ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div className="widget-popover absolute -right-2 top-5 z-40 flex gap-1 bg-black/70 backdrop-blur-sm rounded-full px-1.5 py-1 border border-white/20"
+        <div ref={popoverRef} className="widget-popover absolute -right-2 top-5 z-40 flex gap-1 bg-black/70 backdrop-blur-sm rounded-full px-1.5 py-1 border border-white/20"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           {(Object.keys(CLOCK_STYLES) as ClockColour[]).map(c => (
             <button key={c} type="button" aria-label={t(`clock.colour.${c}`)}
@@ -235,7 +259,7 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
   const [colour, setColour] = useState<string>(() => {
     try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : defaultColour; } catch { return defaultColour; }
   });
-  const [showColours, setShowColours] = useState(false);
+  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
   const save = (f: BookForm, c: string) => { try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c })); } catch { /* ignore */ } };
   const cycleForm = () => {
     const next: BookForm = form === 'original' ? 'flat' : form === 'flat' ? 'standing' : 'original';
@@ -263,11 +287,11 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
         {form === 'original' ? <Layers className="w-3 h-3" /> : form === 'flat' ? <Book className="w-3 h-3" /> : <BookOpen className="w-3 h-3" />}
       </button>
       <button type="button" aria-label={t('book.colour')} className={`${btn} ${colourPos}`}
-        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <div className="flex flex-wrap gap-1.5 justify-center">
             {BOOK_PRESETS.map(c => (
@@ -398,7 +422,7 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
   const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
   const [shape, setShape] = useState<CalendarShape>(() => { const v = load(); return CALENDAR_CYCLE.includes(v.shape) ? v.shape : 'front'; });
   const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : '#b91c1c'; });
-  const [showColours, setShowColours] = useState(false);
+  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
   const save = (sh: CalendarShape, c: string) => { try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c })); } catch { /* ignore */ } };
   const cycleShape = () => {
     const next = CALENDAR_CYCLE[(CALENDAR_CYCLE.indexOf(shape) + 1) % CALENDAR_CYCLE.length];
@@ -433,11 +457,11 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
         {nextShape === 'left-wall' ? <PanelLeft className="w-3 h-3" /> : nextShape === 'right-wall' ? <PanelRight className="w-3 h-3" /> : <Square className="w-3 h-3" />}
       </button>
       <button type="button" aria-label={t('calendar.colour')} className={`${btn} -top-2 -right-2`}
-        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <div className="flex flex-wrap gap-1.5 justify-center">
             {BOOK_PRESETS.map(c => (
@@ -541,7 +565,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   const [custom, setCustom] = useState<boolean>(() => load().custom === true);
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.patternColour || '') ? v.patternColour : MAT_PATTERN_DEFAULTS[MAT_CYCLE.includes(v.design) ? v.design as MatDesign : 'ornate']; });
   const [patternCustom, setPatternCustom] = useState<boolean>(() => load().patternCustom === true);
-  const [showColours, setShowColours] = useState(false);
+  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
   const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu })); } catch { /* ignore */ } };
   const cycleDesign = () => {
     const next = MAT_CYCLE[(MAT_CYCLE.indexOf(design) + 1) % MAT_CYCLE.length];
@@ -580,11 +604,11 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         <Layers className="w-3 h-3" />
       </button>
       <button type="button" aria-label={t('mat.colour')} className={`${btn} -top-2 -right-2`}
-        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-48 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-48 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           {([
             { label: t('mat.colour.mat'), value: colour, pick: pickColour },
@@ -760,7 +784,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
   const [custom, setCustom] = useState<boolean>(() => load().custom === true);
   const [count, setCount] = useState<number>(() => num(load().count));
   const [record, setRecord] = useState<number>(() => Math.max(num(load().record), num(load().count)));
-  const [showColours, setShowColours] = useState(false);
+  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
   const [showExamples, setShowExamples] = useState(false);
   const [showRecord, setShowRecord] = useState(false);
   const save = (d: DhikrDesign, c: string, cu: boolean, n: number, r: number) => {
@@ -922,11 +946,11 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
         <Layers className="w-3 h-3" />
       </button>
       <button type="button" aria-label={t('dhikr.colour')} className={`${btn} -top-2 -right-2`}
-        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <div className="flex flex-wrap gap-1.5 justify-center">
             {BOOK_PRESETS.map(c => (
@@ -1034,7 +1058,7 @@ const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onR
   const [design, setDesign] = useState<SoundDesign>(() => { const v = load(); return SOUND_CYCLE.includes(v.design) ? v.design : 'headphones'; });
   const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : SOUND_DEFAULTS[SOUND_CYCLE.includes(v.design) ? v.design as SoundDesign : 'headphones']; });
   const [custom, setCustom] = useState<boolean>(() => load().custom === true);
-  const [showColours, setShowColours] = useState(false);
+  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
   const save = (d: SoundDesign, c: string, cu: boolean) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu })); } catch { /* ignore */ } };
   const cycleDesign = () => {
     const next = SOUND_CYCLE[(SOUND_CYCLE.indexOf(design) + 1) % SOUND_CYCLE.length];
@@ -1245,11 +1269,11 @@ const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onR
         <Layers className="w-3 h-3" />
       </button>
       <button type="button" aria-label={t('sound.colour')} className={`${btn} -top-2 -right-2`}
-        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <div className="flex flex-wrap gap-1.5 justify-center">
             {BOOK_PRESETS.map(c => (
