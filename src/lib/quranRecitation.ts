@@ -87,9 +87,30 @@ export interface QuranWord {
   position: number;
   arabic: string;
   transliteration: string;
-  /** English word-by-word translation */
+  /** Word-by-word gloss (chosen language where Quran.com has one,
+   *  otherwise English — see WORD_GLOSS_LANGUAGES) */
   translation: string;
+  /** language_name Quran.com returned for the gloss, e.g. "turkish" */
+  glossLanguage: string;
 }
+
+/**
+ * Languages Quran.com actually has word-by-word glosses for, verified
+ * against the API (2026-12-29, verse 2:2 + spot checks): every other
+ * language code silently falls back to the English gloss. Tamil is
+ * partial (~75–90% of words; the rest fall back to English per word).
+ * Maps site language code -> gloss language_name.
+ */
+export const WORD_GLOSS_LANGUAGES: Record<string, string> = {
+  en: "english",
+  tr: "turkish",
+  bn: "bengali",
+  hi: "hindi",
+  id: "indonesian",
+  fa: "persian",
+  ur: "urdu",
+  ta: "tamil",
+};
 
 export interface VerseWords {
   verseNumber: number;
@@ -99,7 +120,7 @@ export interface VerseWords {
 const API_BASE = "https://api.quran.com/api/v4";
 
 const recitationCache = new Map<string, Promise<ChapterRecitation>>();
-const wordsCache = new Map<number, Promise<VerseWords[]>>();
+const wordsCache = new Map<string, Promise<VerseWords[]>>();
 
 /**
  * Full-surah audio URL + verse/word timestamps for a reciter.
@@ -152,11 +173,20 @@ export function fetchChapterRecitation(
 }
 
 /**
- * Word-by-word Arabic / transliteration / English translation for a surah.
+ * Word-by-word Arabic / transliteration / gloss for a surah.
  * GET /verses/by_chapter/{chapter}?words=true (paginated, max 50/page)
+ * The gloss is in `language` where Quran.com has one
+ * (WORD_GLOSS_LANGUAGES); other languages get the English gloss, which
+ * the reader uses to weight its approximate highlight mapping.
  */
-export function fetchVerseWords(chapter: number): Promise<VerseWords[]> {
-  const cached = wordsCache.get(chapter);
+export function fetchVerseWords(
+  chapter: number,
+  language: string = "en"
+): Promise<VerseWords[]> {
+  // Languages without a gloss all return English — share one cache entry.
+  const glossLang = WORD_GLOSS_LANGUAGES[language] ? language : "en";
+  const key = `${chapter}:${glossLang}`;
+  const cached = wordsCache.get(key);
   if (cached) return cached;
 
   const promise = (async (): Promise<VerseWords[]> => {
@@ -164,7 +194,7 @@ export function fetchVerseWords(chapter: number): Promise<VerseWords[]> {
     let page: number | null = 1;
     while (page !== null) {
       const res: Response = await fetch(
-        `${API_BASE}/verses/by_chapter/${chapter}?language=en&words=true` +
+        `${API_BASE}/verses/by_chapter/${chapter}?language=${glossLang}&words=true` +
           `&word_fields=text_uthmani&per_page=50&page=${page}`
       );
       if (!res.ok) throw new Error(`Words request failed (${res.status})`);
@@ -188,6 +218,7 @@ export function fetchVerseWords(chapter: number): Promise<VerseWords[]> {
             translation: String(w.translation?.text ?? "")
               .replace(/\s+/g, " ")
               .trim(),
+            glossLanguage: String(w.translation?.language_name ?? ""),
           }));
         verses.push({ verseNumber: Number(verse.verse_number), words });
       }
@@ -198,8 +229,8 @@ export function fetchVerseWords(chapter: number): Promise<VerseWords[]> {
     return verses;
   })();
 
-  wordsCache.set(chapter, promise);
-  promise.catch(() => wordsCache.delete(chapter));
+  wordsCache.set(key, promise);
+  promise.catch(() => wordsCache.delete(key));
   return promise;
 }
 

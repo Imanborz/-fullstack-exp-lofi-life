@@ -13,7 +13,7 @@ import { useQuranAudio } from "@/contexts/QuranAudioContext";
 import { useTranslation } from "@/contexts/TranslationContext";
 import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } from "@/lib/quranApi";
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
-import { fetchVerseWords, RECITERS, VerseWords } from "@/lib/quranRecitation";
+import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
 import { BookWindow } from "./BookWindow";
 import { getLanguage } from "@/lib/languages";
@@ -153,42 +153,131 @@ const surahs: Surah[] = [
 
 /**
  * Renders an official verse translation with a moving highlight that
- * follows the recitation. There is no official word-alignment data for
- * verse translations (only English has true word-by-word data, shown
- * separately above), so the current Arabic word position is mapped
- * proportionally onto the translation's word tokens: Arabic word k of N
- * highlights exactly ONE token at roughly k/N through the translation.
- * This is approximate — word order differs between languages — but it
- * moves in sync and gives readers a place to follow. The translation
- * text itself is the untouched official translation. When the English
- * word-by-word gloss is shown, the caller disables this highlight so
- * the English section never shows two selections at once.
+ * follows the recitation, for languages Quran.com has no word-by-word
+ * gloss for (Dutch, French, German, Russian, … — those get an exact
+ * gloss line instead and this highlight is disabled).
+ *
+ * There is no official word-alignment data for these translations, so
+ * the translation tokens are partitioned into one contiguous phrase per
+ * Arabic word and exactly that one phrase highlights at a time (a word
+ * like Bismillah is legitimately several words in translation — but
+ * never several scattered selections). Phrase sizes are weighted by
+ * the English gloss length of each Arabic word ("In (the) name" weighs
+ * more than "Believe"), and distinctive shared tokens (Allah, names,
+ * numbers) anchor the mapping where they appear in both. Still
+ * approximate — word order differs between languages — but it tracks
+ * the recitation far closer than a plain k/N token. The translation
+ * text itself is the untouched official translation.
  */
+function normToken(tok: string): string {
+  return tok
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
 function HighlightedTranslation({
   text,
   arabicWordCount,
+  glossTexts,
   currentWord,
   active,
 }: {
   text: string;
   arabicWordCount: number;
+  /** English gloss per Arabic word, when word data is loaded */
+  glossTexts?: string[];
   currentWord: number | null;
   active: boolean;
 }) {
   // Split keeping whitespace so punctuation/spacing render unchanged.
   const parts = text.split(/(\s+)/);
-  const tokenCount = parts.filter((p) => p.trim().length > 0).length;
+  const tokens = parts.filter((p) => p.trim().length > 0);
+  const tokenCount = tokens.length;
+  const n = Math.max(arabicWordCount, glossTexts?.length ?? 0);
 
-  // Exactly one highlighted token at a time — never a multi-word
-  // window (a 1–3 token window wrapping across lines looked like
-  // several separate selections being recited at once).
-  let highlightIndex = -1;
-  if (active && currentWord !== null && arabicWordCount > 0 && tokenCount > 0) {
-    const wordPos = Math.min(Math.max(currentWord, 1), arabicWordCount);
-    highlightIndex = Math.min(
-      Math.floor(((wordPos - 0.5) / arabicWordCount) * tokenCount),
-      tokenCount - 1
-    );
+  // One contiguous [start, end) token range per Arabic word.
+  let highlightStart = -1;
+  let highlightEnd = -1;
+  if (active && currentWord !== null && n > 0 && tokenCount > 0) {
+    // Weight per Arabic word from its English gloss token count
+    // (parenthesised helper words count half).
+    const weights: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const gloss = glossTexts?.[i] ?? "";
+      const gt = gloss.split(/\s+/).filter(Boolean);
+      weights.push(
+        gt.length
+          ? gt.reduce((sum, t) => sum + (/^\(.*\)$/.test(t) ? 0.5 : 1), 0)
+          : 1
+      );
+    }
+    const totalWeight = weights.reduce((a, b) => a + b, 0);
+    // Cumulative weight fraction at each Arabic-word boundary.
+    const cum: number[] = [0];
+    for (const w of weights) cum.push(cum[cum.length - 1] + w / totalWeight);
+
+    // Anchors: distinctive token appearing once in the translation and
+    // in exactly one word's gloss (Allah, proper names, numbers).
+    // Maps a gloss-weight fraction to a translation token position.
+    const normTokens = tokens.map(normToken);
+    const tokenCounts = new Map<string, number>();
+    for (const t of normTokens) if (t) tokenCounts.set(t, (tokenCounts.get(t) ?? 0) + 1);
+    const glossTokenWords = new Map<string, number>();
+    (glossTexts ?? []).forEach((g, wi) => {
+      for (const t of new Set(g.split(/\s+/).map(normToken).filter(Boolean))) {
+        glossTokenWords.set(t, (glossTokenWords.get(t) ?? 0) + 1);
+      }
+    });
+    const anchors: { frac: number; token: number }[] = [
+      { frac: 0, token: 0 },
+      { frac: 1, token: tokenCount },
+    ];
+    (glossTexts ?? []).forEach((g, wi) => {
+      for (const raw of g.split(/\s+/)) {
+        const t = normToken(raw);
+        const distinctive =
+          t.length >= 4 || t === "allah" || /^\d+$/.test(t);
+        if (
+          distinctive &&
+          tokenCounts.get(t) === 1 &&
+          glossTokenWords.get(t) === 1
+        ) {
+          anchors.push({
+            frac: (cum[wi] + cum[wi + 1]) / 2,
+            token: normTokens.indexOf(t) + 0.5,
+          });
+        }
+      }
+    });
+    anchors.sort((a, b) => a.frac - b.frac);
+    // Keep anchors monotonic in token position.
+    const mono: typeof anchors = [];
+    for (const a of anchors) {
+      if (!mono.length || a.token > mono[mono.length - 1].token) mono.push(a);
+    }
+    const fracToToken = (frac: number): number => {
+      for (let i = 1; i < mono.length; i++) {
+        if (frac <= mono[i].frac) {
+          const a = mono[i - 1];
+          const b = mono[i];
+          const span = b.frac - a.frac;
+          return span > 0
+            ? a.token + ((frac - a.frac) / span) * (b.token - a.token)
+            : b.token;
+        }
+      }
+      return tokenCount;
+    };
+
+    const wordPos = Math.min(Math.max(currentWord, 1), n);
+    // Rounded shared boundaries: phrases partition the translation
+    // without overlapping the neighbouring word's phrase.
+    highlightStart = Math.round(fracToToken(cum[wordPos - 1]));
+    highlightEnd = Math.round(fracToToken(cum[wordPos]));
+    highlightStart = Math.min(Math.max(highlightStart, 0), tokenCount - 1);
+    highlightEnd = Math.min(Math.max(highlightEnd, highlightStart + 1), tokenCount);
   }
 
   let tokenIndex = -1;
@@ -197,7 +286,8 @@ function HighlightedTranslation({
       {parts.map((part, i) => {
         if (!part.trim()) return <span key={i}>{part}</span>;
         tokenIndex += 1;
-        const highlighted = tokenIndex === highlightIndex;
+        const highlighted =
+          tokenIndex >= highlightStart && tokenIndex < highlightEnd;
         return (
           <span
             key={i}
@@ -354,7 +444,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   useEffect(() => {
     let mounted = true;
     setVerseWords(null);
-    fetchVerseWords(Number(selectedSurah))
+    fetchVerseWords(Number(selectedSurah), language)
       .then((w) => {
         if (mounted) setVerseWords(w);
       })
@@ -364,7 +454,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
     return () => {
       mounted = false;
     };
-  }, [selectedSurah]);
+  }, [selectedSurah, language]);
 
   // Sync verses with global context
   useEffect(() => {
@@ -778,8 +868,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   <p className="text-xs uppercase tracking-wide text-muted-foreground/60 mb-1">
                     {t('quran.translation.section')}
                   </p>
-                  {words && language === 'en' && (
-                    <p className="text-sm font-medium">
+                  {words && WORD_GLOSS_LANGUAGES[language] && (
+                    <p dir="auto" className="text-sm font-medium">
                       {words.map((w) => (
                         <span key={w.position} className={wordClass(w.position)}>
                           {w.translation}{" "}
@@ -797,14 +887,15 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                         words?.length ??
                         v.arabic.split(/\s+/).filter(Boolean).length
                       }
+                      glossTexts={words?.map((w) => w.translation)}
                       currentWord={quranAudio.currentWord}
-                      // English already highlights the exact word in the
-                      // word-by-word gloss above — highlighting the
-                      // official translation too showed two English
-                      // selections at once. Other languages have no
-                      // gloss, so their single proportional highlight
-                      // stays.
-                      active={active && !(words && language === 'en')}
+                      // Languages with a word-by-word gloss already
+                      // highlight the exact word in the gloss above —
+                      // highlighting the official translation too
+                      // showed two selections at once. Other languages
+                      // have no gloss, so their single weighted-phrase
+                      // highlight stays.
+                      active={active && !(words && WORD_GLOSS_LANGUAGES[language])}
                     />
                   </p>
                   <p className="text-xs text-muted-foreground/70 mt-1">
