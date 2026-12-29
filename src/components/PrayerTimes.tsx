@@ -228,45 +228,45 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
       : { name: 'Fajr', time: prayerTimings?.Fajr.slice(0, 5) || '--:--' };
   };
 
-  const selectCls = "flex-1 min-w-0 rounded-md border bg-background px-2 py-1.5 text-xs";
+  const selectCls = "flex-1 min-w-0 rounded-md border bg-background px-2 py-1 text-xs";
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-sm max-h-[95dvh] overflow-x-hidden overflow-y-auto p-4 gap-2">
         <DialogHeader>
-          <DialogTitle className="text-center text-lg font-bold">
+          <DialogTitle className="text-center text-base font-bold leading-tight">
             🕐 {t('prayers.title')}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
-          <Card className="p-3 bg-primary/5">
-            <div className="flex items-center gap-2 mb-1">
+        <div className="min-w-0 space-y-2">
+          <Card className="p-2.5 bg-primary/5">
+            <div className="flex items-center gap-1.5">
               <MapPin className="w-4 h-4 text-primary shrink-0" />
-              <span className="text-sm text-muted-foreground">
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
                 {place ? `${place.label} · ${place.lat.toFixed(3)}°, ${place.lon.toFixed(3)}°` : status}
                 {place && place.source !== 'gps' && ` (${t(place.source === 'ip' ? 'prayers.source.ip' : 'prayers.source.manual')})`}
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="mt-0.5 flex items-center gap-1.5">
               <Clock className="w-4 h-4 text-primary shrink-0" />
-              <span className="font-mono text-lg">
+              <span className="font-mono text-base leading-tight">
                 {currentTime.toLocaleTimeString(language)}
               </span>
             </div>
             {place && (
-              <div className="text-xs text-muted-foreground mt-1">
+              <div className="truncate text-[11px] leading-tight text-muted-foreground">
                 {t('prayers.method')}: {methodName(method)} · Asr: {school === 1 ? 'Hanafi' : t('prayers.asr.standard')}
               </div>
             )}
           </Card>
 
           {prayerTimings && (
-            <Card className="p-3 border-primary/50">
+            <Card className="px-3 py-2 border-primary/50">
               <div className="text-center">
-                <h3 className="font-semibold text-primary">{t('prayers.current.time')}</h3>
-                <p className="text-2xl font-bold">{getCurrentPrayer()}</p>
-                <p className="text-sm text-muted-foreground">
+                <h3 className="text-xs font-semibold leading-tight text-primary">{t('prayers.current.time')}</h3>
+                <p className="text-xl font-bold leading-tight">{getCurrentPrayer()}</p>
+                <p className="text-xs leading-tight text-muted-foreground">
                   {t('prayers.next')}: {getNextPrayer().name} {t('prayers.at')} {getNextPrayer().time}
                 </p>
               </div>
@@ -274,16 +274,16 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
           )}
 
           {loadingPrayers && (
-            <div className="text-center text-sm text-muted-foreground">{t('prayers.loading')}</div>
+            <div className="text-center text-xs text-muted-foreground">{t('prayers.loading')}</div>
           )}
 
-          <div className="space-y-2">
-            <h3 className="font-semibold">{t('prayers.today')}</h3>
+          <div className="space-y-1">
+            <h3 className="text-sm font-semibold leading-tight">{t('prayers.today')}</h3>
             {prayersWithStatus.map((prayer, index) => (
-              <Card key={index} className={`p-3 ${prayer.current ? 'border-primary bg-primary/5' : ''}`}>
-                <div className="flex justify-between items-center">
+              <Card key={index} className={`px-3 py-1.5 ${prayer.current ? 'border-primary bg-primary/5' : ''}`}>
+                <div className="flex min-w-0 items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium">{prayer.name}</span>
+                    <span className="text-sm font-medium leading-tight">{prayer.name}</span>
                     {prayer.current && (
                       <Badge variant="default" className="text-xs">{t('prayers.current.badge')}</Badge>
                     )}
@@ -291,25 +291,25 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
                       <Badge variant="secondary" className="text-xs">{t('prayers.completed.badge')}</Badge>
                     )}
                   </div>
-                  <span className="font-mono">{prayer.time}</span>
+                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums">{prayer.time}</span>
                 </div>
               </Card>
             ))}
           </div>
 
           {/* Manual override: city + calculation method + Asr school */}
-          <div className="space-y-2">
-            <div className="flex gap-2">
+          <div className="space-y-1.5">
+            <div className="flex gap-1.5">
               <input value={cityInput} onChange={e => setCityInput(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') searchCity(); }}
                 placeholder={t('prayers.city.placeholder')} aria-label={t('prayers.city.placeholder')}
-                className="flex-1 min-w-0 rounded-md border bg-background px-2 py-1.5 text-xs" />
+                className="flex-1 min-w-0 rounded-md border bg-background px-2 py-1 text-xs" />
               <button type="button" onClick={searchCity}
-                className="rounded-md border px-3 py-1.5 text-xs font-semibold hover:bg-primary/10 cursor-pointer">
+                className="shrink-0 rounded-md border px-2.5 py-1 text-xs font-semibold hover:bg-primary/10 cursor-pointer">
                 {t('prayers.city.search')}
               </button>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
               <select aria-label={t('prayers.method')} className={selectCls}
                 value={methodOverride ?? ''} onChange={e => {
                   const v = e.target.value === '' ? null : Number(e.target.value);
@@ -330,7 +330,7 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
             </div>
           </div>
 
-          <div className="text-[11px] text-muted-foreground text-center">
+          <div className="text-center text-[10px] leading-tight text-muted-foreground">
             {t('prayers.disclaimer')}
           </div>
         </div>
