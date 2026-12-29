@@ -790,6 +790,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                       ))}
                     </p>
                   )}
+                  {language !== 'inh' && (
                   <p
                     dir="auto"
                     className="text-base leading-relaxed text-foreground"
@@ -812,6 +813,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                       active={false}
                     />
                   </p>
+                  )}
                   <p className="text-xs text-muted-foreground/70 mt-1">
                     {getLanguage(language).name} · {getLanguage(language).translator}
                   </p>

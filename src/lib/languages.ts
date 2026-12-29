@@ -42,7 +42,7 @@ export const LANGUAGES: SiteLanguage[] = [
   { code: 'tt', name: 'Tatar', nativeName: 'Татарча', continents: ['Europe', 'Asia'], translationId: 53, translator: 'Tatar translation' },
   // Ingush: no verse-translation dataset on Quran.com; exact Ingush
   // word-by-word gloss (Quran Academy) + English verse fallback (id 20).
-  { code: 'inh', name: 'Ingush', nativeName: 'ГӀалгӀай', continents: ['Europe', 'Asia'], translationId: 20, translator: 'Ingush word-by-word (Quran Academy); verse English fallback' },
+  { code: 'inh', name: 'Ingush', nativeName: 'ГӀалгӀай', continents: ['Europe', 'Asia'], translationId: 20, translator: 'Ingush word-by-word (Quran Academy)' },
 
   // ---- Asia ----
   { code: 'az', name: 'Azerbaijani', nativeName: 'Azərbaycan', continents: ['Asia', 'Europe'], translationId: 75, translator: 'Alikhan Musayev' },
