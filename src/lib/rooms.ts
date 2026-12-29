@@ -1243,6 +1243,24 @@ export const ROOMS: RoomDef[] = [
   ]
  },
  {
+  "id": "chechnya",
+  "name": "Chechnya",
+  "category": "cities",
+  "region": "Europe",
+  "image": "/rooms/cities/chechnya.webp",
+  "thumb": "/rooms/cities/thumbs/chechnya.webp",
+  "effects": [
+   "steam",
+   "twinkle"
+  ],
+  "sounds": [
+   "people",
+   "traffic",
+   "birds",
+   "wind"
+  ]
+ },
+ {
   "id": "chisinau",
   "name": "Chisinau",
   "category": "cities",
@@ -1295,6 +1313,24 @@ export const ROOMS: RoomDef[] = [
    "people",
    "traffic",
    "birds"
+  ]
+ },
+ {
+  "id": "dagestan",
+  "name": "Dagestan",
+  "category": "cities",
+  "region": "Europe",
+  "image": "/rooms/cities/dagestan.webp",
+  "thumb": "/rooms/cities/thumbs/dagestan.webp",
+  "effects": [
+   "wind",
+   "twinkle"
+  ],
+  "sounds": [
+   "people",
+   "traffic",
+   "birds",
+   "wind"
   ]
  },
  {
@@ -1406,6 +1442,42 @@ export const ROOMS: RoomDef[] = [
   ]
  },
  {
+  "id": "egypt",
+  "name": "Egypt",
+  "category": "cities",
+  "region": "Africa",
+  "image": "/rooms/cities/egypt.webp",
+  "thumb": "/rooms/cities/thumbs/egypt.webp",
+  "effects": [
+   "twinkle",
+   "steam"
+  ],
+  "sounds": [
+   "wind",
+   "birds",
+   "people"
+  ]
+ },
+ {
+  "id": "georgia",
+  "name": "Georgia",
+  "category": "cities",
+  "region": "Europe",
+  "image": "/rooms/cities/georgia.webp",
+  "thumb": "/rooms/cities/thumbs/georgia.webp",
+  "effects": [
+   "rain",
+   "twinkle",
+   "steam"
+  ],
+  "sounds": [
+   "rain",
+   "people",
+   "traffic",
+   "wind"
+  ]
+ },
+ {
   "id": "hanoi",
   "name": "Hanoi",
   "category": "cities",
@@ -1478,6 +1550,23 @@ export const ROOMS: RoomDef[] = [
    "waves",
    "city",
    "birds"
+  ]
+ },
+ {
+  "id": "ingushetia",
+  "name": "Ingushetia",
+  "category": "cities",
+  "region": "Europe",
+  "image": "/rooms/cities/ingushetia.webp",
+  "thumb": "/rooms/cities/thumbs/ingushetia.webp",
+  "effects": [
+   "steam",
+   "twinkle"
+  ],
+  "sounds": [
+   "forest",
+   "birds",
+   "wind"
   ]
  },
  {
