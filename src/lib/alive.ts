@@ -21,15 +21,16 @@ export const ALIVE_LABELS: Record<AliveId, string> = {
   whales: 'Whales', wolves: 'Wolves',
 };
 
-// Bound options start ON so current sound behaviour is unchanged;
-// placeholders start off until their sounds exist.
+// Iman correction (2026-12-29): alive sounds are hidden in this panel
+// until turned on — everything starts OFF. (Key bumped to v2 so the old
+// default-on choices don't carry over.)
 export const DEFAULT_ALIVE: Record<AliveId, boolean> = Object.fromEntries(
-  ALIVE_OPTIONS.map((id) => [id, id === 'humans' || id === 'birds' || id === 'crickets']),
+  ALIVE_OPTIONS.map((id) => [id, false]),
 ) as Record<AliveId, boolean>;
 
 export type AliveState = Record<AliveId, boolean>;
 
-const KEY = 'alive-options-v1';
+const KEY = 'alive-options-v2';
 export const loadAlive = (): AliveState => {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || '{}') as Partial<AliveState>;
@@ -40,10 +41,18 @@ export const saveAlive = (state: AliveState) => {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* noop */ }
 };
 
+/** Sounds that live only in the Alive panel (no mixer slider) outside
+ *  Transport rooms. Humans = mumbling (per-room family variant) +
+ *  people (chosen café/restaurant sound). */
+export const ALIVE_SOUND_IDS = ['mumbling', 'people', 'birds', 'crickets'] as const;
+export const isAliveSound = (soundId: string): boolean =>
+  (ALIVE_SOUND_IDS as readonly string[]).includes(soundId);
+
 /** Whether a room sound may be audible under the Alive choices.
- *  Humans binds mumbling + people only — transport moving noise
- *  (bus/tram/train/car/plane/boat) is never removed by it. */
-export const aliveAllows = (alive: AliveState, soundId: string): boolean => {
+ *  Transport rooms are exempt: their sliders/noise stay untouched and
+ *  the Humans toggle never removes transport moving noise. */
+export const aliveAllows = (alive: AliveState, soundId: string, category?: string): boolean => {
+  if (category === 'transport') return true;
   if ((soundId === 'mumbling' || soundId === 'people') && !alive.humans) return false;
   if (soundId === 'birds' && !alive.birds) return false;
   if (soundId === 'crickets' && !alive.crickets) return false;

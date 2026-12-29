@@ -10,7 +10,7 @@ import { SOUND_LABELS } from '@/lib/ambientPlayer';
 import { roomById } from '@/lib/rooms';
 import { BookOpen, Volume2, VolumeX } from 'lucide-react';
 import { useState } from 'react';
-import { ALIVE_LABELS, ALIVE_OPTIONS } from '@/lib/alive';
+import { ALIVE_LABELS, ALIVE_OPTIONS, isAliveSound } from '@/lib/alive';
 
 // Spiderweb icon (lucide has no spiderweb): radial spokes + web arcs.
 const SpiderwebIcon = ({ className }: { className?: string }) => (
@@ -107,7 +107,11 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
         <div className="space-y-3">
           {row(t('sound.quran'), quranVolume, setQuranVolume, <BookOpen className="w-4 h-4" />)}
           <Separator />
-          {(room?.sounds ?? []).map((s) =>
+          {/* Alive sounds (mumbling/people/birds/crickets) have no slider
+              here — they live in the Alive panel. Transport keeps all. */}
+          {(room?.sounds ?? [])
+            .filter((s) => room?.category === 'transport' || !isAliveSound(s))
+            .map((s) =>
             row(t(`sound.${s}`) !== `sound.${s}` ? t(`sound.${s}`) : (SOUND_LABELS[s] ?? s),
               volumes[s] ?? 0,
               (v) => setRoomSoundVolume(roomId, s, v)))}

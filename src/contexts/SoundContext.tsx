@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ambientEngine, RoomSoundContext } from '@/lib/ambientPlayer';
 import { roomById } from '@/lib/rooms';
-import { AliveId, AliveState, aliveAllows, loadAlive, saveAlive } from '@/lib/alive';
+import { AliveId, AliveState, aliveAllows, isAliveSound, loadAlive, saveAlive } from '@/lib/alive';
 
 // Calm-room defaults: ambient sound is a soft white-noise bed under the
 // recitation, so sliders start low (15-35). Only storm rooms start higher.
@@ -77,18 +77,31 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return out;
   }, [roomVolumes]);
 
-  const startRoomSounds = useCallback((roomId: string) => {
-    if (!enabled) return;
+  // Apply a room's sounds under an Alive state. Alive sounds (outside
+  // Transport) have no slider: checking the box turns the room's mapped
+  // sound on at its saved volume, or 30 if none/0 (mumbling's old
+  // default); unchecking stops it. Other sounds use their slider volume.
+  const applyRoomSounds = useCallback((roomId: string, aliveState: AliveState) => {
     const room = roomById(roomId);
     if (!room) return;
-    currentRoomRef.current = roomId;
-    ambientEngine.setMaster(masterVolume / 100, isMasterMuted);
     const vols = volumesFor(roomId);
     room.sounds.forEach((s) => {
-      if (vols[s] > 0 && aliveAllows(alive, s)) ambientEngine.start(s, vols[s] / 100, roomContext(roomId));
+      const aliveBound = isAliveSound(s) && room.category !== 'transport';
+      if (aliveBound) {
+        if (aliveAllows(aliveState, s, room.category)) {
+          ambientEngine.start(s, (vols[s] > 0 ? vols[s] : 30) / 100, roomContext(roomId));
+        } else ambientEngine.stop(s);
+      } else if (vols[s] > 0) ambientEngine.start(s, vols[s] / 100, roomContext(roomId));
       else ambientEngine.stop(s);
     });
-  }, [enabled, masterVolume, isMasterMuted, volumesFor, alive]);
+  }, [volumesFor]);
+
+  const startRoomSounds = useCallback((roomId: string) => {
+    currentRoomRef.current = roomId;
+    if (!enabled) return;
+    ambientEngine.setMaster(masterVolume / 100, isMasterMuted);
+    applyRoomSounds(roomId, alive);
+  }, [enabled, masterVolume, isMasterMuted, applyRoomSounds, alive]);
 
   const stopAllSounds = useCallback(() => ambientEngine.stopAll(), []);
 
@@ -100,7 +113,7 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const setRoomSoundVolume = useCallback((roomId: string, soundId: string, volume: number) => {
     setRoomVolumes((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [soundId]: volume } }));
     if (enabled) {
-      if (volume > 0 && aliveAllows(alive, soundId)) ambientEngine.start(soundId, volume / 100, roomContext(roomId));
+      if (volume > 0 && aliveAllows(alive, soundId, roomById(roomId)?.category)) ambientEngine.start(soundId, volume / 100, roomContext(roomId));
       else ambientEngine.stop(soundId);
     }
   }, [enabled, alive]);
@@ -109,20 +122,14 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setAliveState((prev) => {
       const next = { ...prev, [id]: on };
       saveAlive(next);
-      // Re-apply to the current room immediately: bound sounds stop /
-      // resume at their saved slider volumes (settings remain).
+      // Re-apply to the current room immediately: checking Humans /
+      // Birds / Crickets starts that room's mapped sound (only where
+      // the room has it); unchecking stops it.
       const roomId = currentRoomRef.current;
-      if (enabled && roomId) {
-        const room = roomById(roomId);
-        const vols = volumesFor(roomId);
-        room?.sounds.forEach((s) => {
-          if (vols[s] > 0 && aliveAllows(next, s)) ambientEngine.start(s, vols[s] / 100, roomContext(roomId));
-          else ambientEngine.stop(s);
-        });
-      }
+      if (enabled && roomId) applyRoomSounds(roomId, next);
       return next;
     });
-  }, [enabled, volumesFor]);
+  }, [enabled, applyRoomSounds]);
 
   const value = useMemo<SoundContextType>(() => ({
     enabled, setEnabled,
