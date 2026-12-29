@@ -153,13 +153,12 @@ const surahs: Surah[] = [
 ];
 
 /**
- * Renders an official verse translation with a moving highlight that
- * follows the recitation, for languages Quran.com has no word-by-word
- * gloss for (45 of 53 — those with a gloss highlight the exact gloss
- * word instead and this highlight is disabled). Alignment is
- * approximate by necessity — no official word-alignment data exists
- * for these translations — see quranAlignment.ts. Exactly one
- * contiguous phrase highlights at a time.
+ * Renders an official verse translation. Per Iman's rule, the
+ * translation itself never word-highlights: languages with an exact
+ * word-by-word gloss highlight that gloss line, and languages without
+ * a perfect gloss highlight only the Arabic + transliteration — an
+ * approximate translation highlight would mislead. (quranAlignment.ts
+ * remains available if exact alignment data is ever obtained.)
  */
 function HighlightedTranslation({
   text,
@@ -806,13 +805,11 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                       }
                       glossTexts={words?.map((w) => w.translation)}
                       currentWord={quranAudio.currentWord}
-                      // Languages with a word-by-word gloss already
-                      // highlight the exact word in the gloss above —
-                      // highlighting the official translation too
-                      // showed two selections at once. Other languages
-                      // have no gloss, so their single weighted-phrase
-                      // highlight stays.
-                      active={active && !(words && WORD_GLOSS_LANGUAGES[language])}
+                      // No word highlight on the translation itself:
+                      // exact-gloss languages highlight the gloss line
+                      // above; approximate languages highlight only
+                      // Arabic + transliteration.
+                      active={false}
                     />
                   </p>
                   <p className="text-xs text-muted-foreground/70 mt-1">
