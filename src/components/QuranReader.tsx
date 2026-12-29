@@ -389,7 +389,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   if (!isVisible) return null;
 
   return (
-    <Card className="fixed inset-2 sm:inset-4 z-50 p-3 sm:p-4 space-y-3 sm:space-y-4 bg-card/95 backdrop-blur border border-border overflow-hidden flex flex-col">
+    <Card className="fixed inset-2 sm:inset-4 z-[80] p-3 sm:p-4 space-y-3 sm:space-y-4 bg-card/95 backdrop-blur border border-border overflow-hidden flex flex-col">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <Select value={selectedSurah} onValueChange={setSelectedSurah}>
           <SelectTrigger className="w-[240px]">

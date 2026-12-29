@@ -972,7 +972,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
      </div>
     </div>
     {isOpen && (
-      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={t('dhikr.title')}>
+      <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={t('dhikr.title')}>
         <div className="w-full max-w-xs rounded-3xl bg-[#0d2422]/95 border border-teal-200/20 shadow-2xl p-4" onClick={stop}>
           <div className="flex items-center justify-between">
             <div className="text-white font-bold">{t('dhikr.title')}</div>

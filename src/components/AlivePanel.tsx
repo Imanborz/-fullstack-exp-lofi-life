@@ -40,7 +40,7 @@ export const AlivePanel = ({ isVisible, onClose }: { isVisible: boolean; onClose
   const { t } = useTranslation();
   if (!isVisible) return null;
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[80] p-4" onClick={onClose}>
       <Card className="w-80 max-w-full max-h-[85vh] overflow-y-auto p-4 bg-white backdrop-blur-sm border border-gray-300 shadow-xl"
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">

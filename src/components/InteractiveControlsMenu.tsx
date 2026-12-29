@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Book, BookOpen, Calendar, CircleDot, Clock, MapPin, Settings, Volume2 } from 'lucide-react';
+import { Calendar, CircleDot, Clock, MapPin, Settings, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 interface InteractiveControlsMenuProps {
@@ -17,18 +17,8 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
     clock: true,
     calendar: true,
     prayerMat: true,
-    quran: true,
-    bukhariBook: true,
-    muslimBook: true,
     soundControls: true,
     dhikr: true,
-    nasaiBook: false,
-    abudawudBook: false,
-    tirmidhiBook: false,
-    ibnmajahBook: false,
-    malikBook: false,
-    ahmedBook: false,
-    darimiBook: false
   });
 
   // Load saved settings for this room
@@ -42,18 +32,8 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
         clock: typeof parsed.clock === 'boolean' ? parsed.clock : true,
         calendar: typeof parsed.calendar === 'boolean' ? parsed.calendar : true,
         prayerMat: typeof parsed.prayerMat === 'boolean' ? parsed.prayerMat : true,
-        quran: typeof parsed.quran === 'boolean' ? parsed.quran : true,
-        bukhariBook: typeof parsed.bukhariBook === 'boolean' ? parsed.bukhariBook : true,
-        muslimBook: typeof parsed.muslimBook === 'boolean' ? parsed.muslimBook : true,
         soundControls: typeof parsed.soundControls === 'boolean' ? parsed.soundControls : true,
         dhikr: typeof parsed.dhikr === 'boolean' ? parsed.dhikr : true,
-        nasaiBook: typeof parsed.nasaiBook === 'boolean' ? parsed.nasaiBook : false,
-        abudawudBook: typeof parsed.abudawudBook === 'boolean' ? parsed.abudawudBook : false,
-        tirmidhiBook: typeof parsed.tirmidhiBook === 'boolean' ? parsed.tirmidhiBook : false,
-        ibnmajahBook: typeof parsed.ibnmajahBook === 'boolean' ? parsed.ibnmajahBook : false,
-        malikBook: typeof parsed.malikBook === 'boolean' ? parsed.malikBook : false,
-        ahmedBook: typeof parsed.ahmedBook === 'boolean' ? parsed.ahmedBook : false,
-        darimiBook: typeof parsed.darimiBook === 'boolean' ? parsed.darimiBook : false
       });
     }
   }, [roomId]);
@@ -129,15 +109,6 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
 
 
 
-            {(['nasaiBook', 'abudawudBook', 'tirmidhiBook', 'ibnmajahBook', 'malikBook', 'ahmedBook', 'darimiBook'] as const).map(id => (
-              <div key={id} className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Book className="w-4 h-4" />
-                  <span className="text-sm">{t(`controls.${id.replace('Book', '')}`)}</span>
-                </div>
-                <Switch checked={controls[id]} onCheckedChange={() => toggleComponent(id)} />
-              </div>
-            ))}
 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">

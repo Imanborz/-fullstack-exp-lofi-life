@@ -168,7 +168,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
         <RoomEffects effects={room.effects} roomId={room.id} />
       </div>
 
-      <div className="room-toolbar absolute top-4 sm:top-6 left-4 sm:left-6 right-4 sm:right-6 flex justify-between items-start gap-4 z-10"
+      <div className="room-toolbar absolute top-4 sm:top-6 left-4 sm:left-6 right-4 sm:right-6 flex justify-between items-start gap-4 z-[60]"
         data-fullscreen={isFullscreen} data-show={toolbarShown}
         onTouchStartCapture={(e) => {
           // In fullscreen the toolbar is hidden: first tap only reveals it
