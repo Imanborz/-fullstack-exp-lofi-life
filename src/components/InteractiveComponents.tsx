@@ -812,81 +812,186 @@ const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onR
   const nextDesign = SOUND_CYCLE[(SOUND_CYCLE.indexOf(design) + 1) % SOUND_CYCLE.length];
   const label = t('sound.controls');
 
+  const hi = mix(colour, 255, 0.72), mid = mix(colour, 255, 0.12), shade = mix(colour, 0, 0.22);
   const icon = design === 'headphones' ? (
-    <svg viewBox="0 0 96 96" className="w-20 h-20 sm:w-24 sm:h-24 drop-shadow-lg" role="img" aria-label={label}>
-      <path d="M18 62 L18 46 Q18 12 48 10 Q78 12 78 46 L78 62" fill="none" stroke={deep} strokeWidth="9" strokeLinecap="round" />
-      <path d="M24 40 Q28 18 48 16 Q68 18 72 40" fill="none" stroke={detail} strokeWidth="5" strokeDasharray="1.6 2.4" opacity="0.8" />
-      <path d="M18 58 L18 68 M78 58 L78 68" stroke="#9aa3ad" strokeWidth="4" strokeLinecap="round" />
-      <ellipse cx="20" cy="74" rx="12" ry="19" fill={colour} stroke={darker} strokeWidth="2" transform="rotate(14 20 74)" />
-      <ellipse cx="76" cy="74" rx="12" ry="19" fill={colour} stroke={darker} strokeWidth="2" transform="rotate(-14 76 74)" />
-      <ellipse cx="27" cy="73" rx="6.5" ry="14" fill={deep} transform="rotate(14 27 73)" />
-      <ellipse cx="69" cy="73" rx="6.5" ry="14" fill={deep} transform="rotate(-14 69 73)" />
-      <ellipse cx="27" cy="73" rx="3.5" ry="10" fill={detail} opacity="0.55" transform="rotate(14 27 73)" />
-      <ellipse cx="69" cy="73" rx="3.5" ry="10" fill={detail} opacity="0.55" transform="rotate(-14 69 73)" />
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.45))' }}>
+      <defs>
+        <linearGradient id="hpBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={darker} /><stop offset="28%" stopColor={light} /><stop offset="52%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <radialGradient id="hpCup" cx="0.32" cy="0.22" r="0.95"><stop offset="0%" stopColor={hi} /><stop offset="34%" stopColor={light} /><stop offset="68%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></radialGradient>
+        <radialGradient id="hpCushion" cx="0.4" cy="0.3" r="0.9"><stop offset="0%" stopColor={light} /><stop offset="55%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></radialGradient>
+        <radialGradient id="hpCavity" cx="0.5" cy="0.42" r="0.75"><stop offset="0%" stopColor={shade} /><stop offset="70%" stopColor={darker} /><stop offset="100%" stopColor="#05070a" /></radialGradient>
+        <linearGradient id="hpMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#6b7280" /><stop offset="45%" stopColor="#e5e7eb" /><stop offset="100%" stopColor="#4b5563" /></linearGradient>
+        <pattern id="hpMesh" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><circle cx="1.5" cy="1.5" r="0.75" fill="#000" opacity="0.34" /><circle cx="0" cy="0" r="0.5" fill="#fff" opacity="0.22" /></pattern>
+        <filter id="hpBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.7" /></filter>
+      </defs>
+      <ellipse cx="60" cy="112" rx="42" ry="5" fill="#000" opacity="0.28" filter="url(#hpBlur)" />
+      <path d="M22 76 L22 54 Q22 13 60 11 Q98 13 98 54 L98 76" fill="none" stroke={darker} strokeWidth="13" strokeLinecap="round" />
+      <path d="M22 76 L22 54 Q22 13 60 11 Q98 13 98 54 L98 76" fill="none" stroke="url(#hpBand)" strokeWidth="10.5" strokeLinecap="round" />
+      <path d="M30 43 Q37 20 60 18 Q83 20 90 43" fill="none" stroke={shade} strokeWidth="8" strokeLinecap="round" />
+      <path d="M30 43 Q37 20 60 18 Q83 20 90 43" fill="none" stroke="url(#hpMesh)" strokeWidth="8" strokeLinecap="round" />
+      <path d="M31 39 Q39 20 58 17" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" opacity="0.38" filter="url(#hpBlur)" />
+      <rect x="17.5" y="63" width="8" height="17" rx="3" fill="url(#hpMetal)" />
+      <rect x="94.5" y="63" width="8" height="17" rx="3" fill="url(#hpMetal)" />
+      <g transform="rotate(13 27 88)">
+        <ellipse cx="27" cy="88" rx="15.5" ry="24" fill="url(#hpCup)" />
+        <ellipse cx="27" cy="88" rx="15.5" ry="24" fill="none" stroke={darker} strokeWidth="1.4" opacity="0.75" />
+        <ellipse cx="34" cy="87" rx="9.5" ry="19" fill="url(#hpCushion)" />
+        <ellipse cx="34" cy="87" rx="9.5" ry="19" fill="url(#hpMesh)" />
+        <ellipse cx="35.5" cy="87" rx="5.4" ry="13.5" fill="url(#hpCavity)" />
+        <ellipse cx="35.5" cy="87" rx="5.4" ry="13.5" fill="url(#hpMesh)" opacity="0.7" />
+        <path d="M16 72 Q13 88 17 104" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.42" filter="url(#hpBlur)" />
+        <circle cx="18" cy="103" r="1.5" fill={darker} /><circle cx="23" cy="108" r="1.2" fill={darker} />
+      </g>
+      <g transform="rotate(-13 93 88)">
+        <ellipse cx="93" cy="88" rx="15.5" ry="24" fill="url(#hpCup)" />
+        <ellipse cx="93" cy="88" rx="15.5" ry="24" fill="none" stroke={darker} strokeWidth="1.4" opacity="0.75" />
+        <ellipse cx="86" cy="87" rx="9.5" ry="19" fill="url(#hpCushion)" />
+        <ellipse cx="86" cy="87" rx="9.5" ry="19" fill="url(#hpMesh)" />
+        <ellipse cx="84.5" cy="87" rx="5.4" ry="13.5" fill="url(#hpCavity)" />
+        <ellipse cx="84.5" cy="87" rx="5.4" ry="13.5" fill="url(#hpMesh)" opacity="0.7" />
+        <path d="M104 72 Q107 88 103 104" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.42" filter="url(#hpBlur)" />
+        <rect x="99" y="70" width="4.5" height="9" rx="2.2" fill={darker} opacity="0.8" />
+      </g>
     </svg>
   ) : design === 'earbuds' ? (
-    <svg viewBox="0 0 96 96" className="w-20 h-20 sm:w-24 sm:h-24 drop-shadow-lg" role="img" aria-label={label}>
-      <path d="M14 30 Q12 10 32 8 Q50 10 46 30 Q44 42 36 46 L34 84 Q34 90 28 90 Q22 90 22 84 L23 48 Q15 44 14 30 Z" fill={colour} stroke={deep} strokeWidth="2" />
-      <path d="M82 30 Q84 10 64 8 Q46 10 50 30 Q52 42 60 46 L62 84 Q62 90 68 90 Q74 90 74 84 L73 48 Q81 44 82 30 Z" fill={colour} stroke={deep} strokeWidth="2" />
-      <ellipse cx="36" cy="24" rx="6" ry="9" fill={darker} opacity="0.85" transform="rotate(-18 36 24)" />
-      <ellipse cx="60" cy="24" rx="6" ry="9" fill={darker} opacity="0.85" transform="rotate(18 60 24)" />
-      <circle cx="24" cy="30" r="2.4" fill={darker} />
-      <circle cx="72" cy="30" r="2.4" fill={darker} />
-      <path d="M22 86 L34 86 M62 86 L74 86" stroke="#9aa3ad" strokeWidth="3" strokeLinecap="round" />
-      <text x="68" y="74" textAnchor="middle" fontSize="9" fill={detail}>R</text>
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.4))' }}>
+      <defs>
+        <radialGradient id="ebBody" cx="0.3" cy="0.18" r="1"><stop offset="0%" stopColor="#ffffff" /><stop offset="38%" stopColor={hi} /><stop offset="72%" stopColor={colour} /><stop offset="100%" stopColor={deep} /></radialGradient>
+        <linearGradient id="ebStem" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={deep} /><stop offset="30%" stopColor={hi} /><stop offset="62%" stopColor={colour} /><stop offset="100%" stopColor={shade} /></linearGradient>
+        <radialGradient id="ebGrille" cx="0.42" cy="0.35" r="0.85"><stop offset="0%" stopColor="#4b5563" /><stop offset="100%" stopColor="#05070a" /></radialGradient>
+        <pattern id="ebDots" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><circle cx="1.3" cy="1.3" r="0.62" fill="#9ca3af" opacity="0.75" /></pattern>
+        <linearGradient id="ebMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#6b7280" /><stop offset="48%" stopColor="#f3f4f6" /><stop offset="100%" stopColor="#4b5563" /></linearGradient>
+        <filter id="ebBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
+      </defs>
+      <ellipse cx="60" cy="113" rx="38" ry="4.5" fill="#000" opacity="0.25" filter="url(#ebBlur)" />
+      <path d="M36 46 L34 103 Q34 110 41 110 L45 110 Q51 110 51 103 L50 50 Q43 54 36 46 Z" fill="url(#ebStem)" />
+      <path d="M84 46 L86 103 Q86 110 79 110 L75 110 Q69 110 69 103 L70 50 Q77 54 84 46 Z" fill="url(#ebStem)" />
+      <rect x="34" y="104" width="17" height="6" rx="3" fill="url(#ebMetal)" />
+      <rect x="69" y="104" width="17" height="6" rx="3" fill="url(#ebMetal)" />
+      <path d="M13 38 Q11 12 38 8 Q62 9 58 34 Q55 53 38 56 Q17 57 13 38 Z" fill="url(#ebBody)" />
+      <path d="M107 38 Q109 12 82 8 Q58 9 62 34 Q65 53 82 56 Q103 57 107 38 Z" fill="url(#ebBody)" />
+      <path d="M13 38 Q11 12 38 8 Q62 9 58 34 Q55 53 38 56 Q17 57 13 38 Z" fill="none" stroke={deep} strokeWidth="1.2" opacity="0.55" />
+      <path d="M107 38 Q109 12 82 8 Q58 9 62 34 Q65 53 82 56 Q103 57 107 38 Z" fill="none" stroke={deep} strokeWidth="1.2" opacity="0.55" />
+      <ellipse cx="45" cy="31" rx="8" ry="12.5" fill="url(#ebGrille)" transform="rotate(-16 45 31)" />
+      <ellipse cx="45" cy="31" rx="8" ry="12.5" fill="url(#ebDots)" transform="rotate(-16 45 31)" />
+      <ellipse cx="75" cy="31" rx="8" ry="12.5" fill="url(#ebGrille)" transform="rotate(16 75 31)" />
+      <ellipse cx="75" cy="31" rx="8" ry="12.5" fill="url(#ebDots)" transform="rotate(16 75 31)" />
+      <circle cx="25" cy="38" r="3.2" fill="#111827" /><circle cx="24" cy="37" r="1" fill="#6b7280" />
+      <circle cx="95" cy="38" r="3.2" fill="#111827" /><circle cx="94" cy="37" r="1" fill="#6b7280" />
+      <ellipse cx="28" cy="20" rx="10" ry="5" fill="#fff" opacity="0.75" transform="rotate(-24 28 20)" filter="url(#ebBlur)" />
+      <ellipse cx="92" cy="20" rx="10" ry="5" fill="#fff" opacity="0.75" transform="rotate(24 92 20)" filter="url(#ebBlur)" />
+      <path d="M39 58 L38 101" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.55" filter="url(#ebBlur)" />
+      <path d="M81 58 L82 101" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.55" filter="url(#ebBlur)" />
+      <text x="79" y="92" textAnchor="middle" fontSize="10" fontWeight="600" fill={detail} opacity="0.75">R</text>
     </svg>
   ) : design === 'sport' ? (
-    <svg viewBox="0 0 96 96" className="w-20 h-20 sm:w-24 sm:h-24 drop-shadow-lg" role="img" aria-label={label}>
-      <path d="M28 44 Q10 40 12 22 Q14 6 30 8 Q44 10 42 26" fill="none" stroke={deep} strokeWidth="7" strokeLinecap="round" />
-      <path d="M68 52 Q86 48 84 30 Q82 14 66 16 Q52 18 54 34" fill="none" stroke={deep} strokeWidth="7" strokeLinecap="round" />
-      <circle cx="30" cy="58" r="19" fill={colour} stroke={darker} strokeWidth="2" />
-      <circle cx="66" cy="66" r="19" fill={colour} stroke={darker} strokeWidth="2" />
-      <circle cx="30" cy="58" r="12" fill={deep} />
-      <circle cx="66" cy="66" r="12" fill={deep} />
-      <path d="M24 62 Q30 50 38 56 M60 70 Q66 58 74 64" fill="none" stroke={light} strokeWidth="3" strokeLinecap="round" />
-      <path d="M38 44 L46 50 M58 52 L50 58" stroke="#5b8fc9" strokeWidth="6" strokeLinecap="round" />
-      <ellipse cx="48" cy="58" rx="5" ry="7" fill={darker} transform="rotate(40 48 58)" />
-      <ellipse cx="84" cy="74" rx="5" ry="7" fill={darker} transform="rotate(-40 84 74)" />
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.45))' }}>
+      <defs>
+        <radialGradient id="spBody" cx="0.3" cy="0.22" r="0.98"><stop offset="0%" stopColor={hi} /><stop offset="30%" stopColor={light} /><stop offset="66%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></radialGradient>
+        <radialGradient id="spFace" cx="0.36" cy="0.28" r="0.9"><stop offset="0%" stopColor={light} /><stop offset="58%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></radialGradient>
+        <linearGradient id="spHook" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={light} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <linearGradient id="spBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#bfdbfe" /><stop offset="38%" stopColor="#3b82c4" /><stop offset="100%" stopColor="#123a5e" /></linearGradient>
+        <filter id="spBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
+      </defs>
+      <ellipse cx="60" cy="113" rx="42" ry="4.5" fill="#000" opacity="0.28" filter="url(#spBlur)" />
+      <path d="M38 57 Q14 52 15 28 Q16 7 38 7 Q57 8 55 30" fill="none" stroke={darker} strokeWidth="11" strokeLinecap="round" />
+      <path d="M38 57 Q14 52 15 28 Q16 7 38 7 Q57 8 55 30" fill="none" stroke="url(#spHook)" strokeWidth="8.6" strokeLinecap="round" />
+      <path d="M82 66 Q106 61 105 37 Q104 16 82 16 Q63 17 65 39" fill="none" stroke={darker} strokeWidth="11" strokeLinecap="round" />
+      <path d="M82 66 Q106 61 105 37 Q104 16 82 16 Q63 17 65 39" fill="none" stroke="url(#spHook)" strokeWidth="8.6" strokeLinecap="round" />
+      <path d="M20 34 Q20 13 38 11" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity="0.4" filter="url(#spBlur)" />
+      <path d="M100 43 Q100 22 82 20" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity="0.4" filter="url(#spBlur)" />
+      <rect x="44" y="44" width="11" height="15" rx="3" fill="url(#spBlue)" transform="rotate(38 49.5 51.5)" />
+      <rect x="65" y="53" width="11" height="15" rx="3" fill="url(#spBlue)" transform="rotate(-38 70.5 60.5)" />
+      <ellipse cx="61" cy="68" rx="7" ry="10" fill={darker} transform="rotate(38 61 68)" />
+      <ellipse cx="61" cy="68" rx="4" ry="7" fill={shade} transform="rotate(38 61 68)" />
+      <ellipse cx="104" cy="90" rx="7" ry="10" fill={darker} transform="rotate(-38 104 90)" />
+      <ellipse cx="104" cy="90" rx="4" ry="7" fill={shade} transform="rotate(-38 104 90)" />
+      <circle cx="38" cy="76" r="25" fill="url(#spBody)" />
+      <circle cx="82" cy="85" r="25" fill="url(#spBody)" />
+      <circle cx="38" cy="76" r="25" fill="none" stroke={darker} strokeWidth="1.4" opacity="0.8" />
+      <circle cx="82" cy="85" r="25" fill="none" stroke={darker} strokeWidth="1.4" opacity="0.8" />
+      <circle cx="38" cy="76" r="17.5" fill="url(#spFace)" />
+      <circle cx="82" cy="85" r="17.5" fill="url(#spFace)" />
+      <path d="M31 84 Q31 70 42 66 M39 88 Q39 74 50 70" fill="none" stroke="#7cc0f2" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M75 93 Q75 79 86 75 M83 97 Q83 83 94 79" fill="none" stroke="#7cc0f2" strokeWidth="3.2" strokeLinecap="round" />
+      <circle cx="53" cy="68" r="1.5" fill={darker} /><circle cx="56" cy="72" r="1.5" fill={darker} /><circle cx="58" cy="76" r="1.5" fill={darker} />
+      <circle cx="97" cy="77" r="1.5" fill={darker} /><circle cx="100" cy="81" r="1.5" fill={darker} /><circle cx="102" cy="85" r="1.5" fill={darker} />
+      <ellipse cx="28" cy="62" rx="10" ry="5" fill="#fff" opacity="0.42" transform="rotate(-28 28 62)" filter="url(#spBlur)" />
+      <ellipse cx="72" cy="71" rx="10" ry="5" fill="#fff" opacity="0.42" transform="rotate(-28 72 71)" filter="url(#spBlur)" />
     </svg>
   ) : design === 'speaker' ? (
-    <svg viewBox="0 0 120 80" className="w-24 h-16 sm:w-32 sm:h-[86px] drop-shadow-lg" role="img" aria-label={label}>
+    <svg viewBox="0 0 140 96" className="w-24 h-16 sm:w-32 sm:h-[86px]" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.45))' }}>
       <defs>
-        <pattern id="speakerMesh" width="4" height="4" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="0.9" fill={detail} opacity="0.5" />
-        </pattern>
-        <linearGradient id="speakerRing" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#d946ef" /><stop offset="50%" stopColor="#2563eb" /><stop offset="100%" stopColor="#22c55e" />
-        </linearGradient>
+        <linearGradient id="skBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={light} /><stop offset="26%" stopColor={colour} /><stop offset="72%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <linearGradient id="skTop" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={darker} /><stop offset="45%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <radialGradient id="skCone" cx="0.42" cy="0.38" r="0.85"><stop offset="0%" stopColor={light} /><stop offset="55%" stopColor={shade} /><stop offset="100%" stopColor="#05070a" /></radialGradient>
+        <linearGradient id="skRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#f0abfc" /><stop offset="30%" stopColor="#a855f7" /><stop offset="58%" stopColor="#2563eb" /><stop offset="82%" stopColor="#22d3ee" /><stop offset="100%" stopColor="#4ade80" /></linearGradient>
+        <pattern id="skMesh" width="4.4" height="4.4" patternUnits="userSpaceOnUse"><path d="M0 4.4 L4.4 0 M-1.1 1.1 L1.1 -1.1 M3.3 5.5 L5.5 3.3" stroke="#000" strokeWidth="1.05" opacity="0.42" /><path d="M0 0 L4.4 4.4 M-1.1 3.3 L1.1 5.5 M3.3 -1.1 L5.5 1.1" stroke="#fff" strokeWidth="0.65" opacity="0.2" /></pattern>
+        <clipPath id="skClip"><rect x="16" y="13" width="116" height="66" rx="30" /></clipPath>
+        <filter id="skBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.8" /></filter>
       </defs>
-      <rect x="14" y="12" width="98" height="56" rx="24" fill={colour} stroke={darker} strokeWidth="2" />
-      <rect x="14" y="12" width="98" height="56" rx="24" fill="url(#speakerMesh)" />
-      <ellipse cx="16" cy="40" rx="9" ry="24" fill={darker} />
-      <ellipse cx="16" cy="40" rx="6.5" ry="19" fill="none" stroke="url(#speakerRing)" strokeWidth="3" />
-      <ellipse cx="16" cy="40" rx="3.5" ry="12" fill={deep} />
-      <rect x="34" y="16" width="62" height="11" rx="5.5" fill={darker} />
-      <circle cx="42" cy="21.5" r="3.4" fill="none" stroke={pale} strokeWidth="1.2" />
-      <path d="M42 19.4 L42 22" stroke={pale} strokeWidth="1.2" strokeLinecap="round" />
-      <text x="54" y="25" textAnchor="middle" fontSize="8" fill={pale}>✳</text>
-      <path d="M63 18.5 L69 21.5 L63 24.5 Z" fill={pale} />
-      <text x="78" y="25.5" textAnchor="middle" fontSize="10" fill={pale}>+</text>
-      <text x="90" y="25" textAnchor="middle" fontSize="10" fill={pale}>−</text>
+      <ellipse cx="74" cy="88" rx="58" ry="5" fill="#000" opacity="0.3" filter="url(#skBlur)" />
+      <rect x="16" y="13" width="116" height="66" rx="30" fill="url(#skBody)" />
+      <g clipPath="url(#skClip)">
+        <rect x="16" y="13" width="116" height="66" rx="30" fill="url(#skMesh)" />
+        <ellipse cx="74" cy="19" rx="52" ry="8" fill="#fff" opacity="0.2" filter="url(#skBlur)" />
+        <ellipse cx="74" cy="75" rx="54" ry="9" fill="#000" opacity="0.42" filter="url(#skBlur)" />
+        <path d="M118 18 Q132 30 132 46 Q132 62 118 74 Q126 46 118 18 Z" fill="#000" opacity="0.3" filter="url(#skBlur)" />
+        <path d="M34 20 Q78 12 122 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.35" filter="url(#skBlur)" />
+      </g>
+      <rect x="16" y="13" width="116" height="66" rx="30" fill="none" stroke={darker} strokeWidth="1.5" opacity="0.85" />
+      <ellipse cx="19" cy="46" rx="11" ry="29" fill={darker} />
+      <ellipse cx="19" cy="46" rx="8.6" ry="24.5" fill="none" stroke="url(#skRing)" strokeWidth="3.4" />
+      <ellipse cx="19" cy="46" rx="5.2" ry="17" fill="url(#skCone)" />
+      <path d="M14.5 28 Q12 46 15 63" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity="0.5" filter="url(#skBlur)" />
+      <path d="M43 17 Q82 11 116 19 Q121 20 119 25 Q117 30 108 29 L52 27 Q40 26 39 22 Q39 18 43 17 Z" fill="url(#skTop)" />
+      <circle cx="52" cy="22.5" r="4" fill="none" stroke={pale} strokeWidth="1.3" />
+      <path d="M52 19.6 L52 23" stroke={pale} strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M66 19 L66 26 M62.5 22.5 L69.5 22.5 M64 20 L68 25 M68 20 L64 25" stroke={pale} strokeWidth="1.15" strokeLinecap="round" />
+      <path d="M79 19.4 L86 22.8 L79 26.2 Z" fill={pale} />
+      <path d="M94 19.8 L94 25.8 M91 22.8 L97 22.8" stroke={pale} strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M104 22.8 L110 22.8" stroke={pale} strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="115" cy="21" r="1.15" fill="#60a5fa" />
+      <circle cx="119" cy="21.6" r="0.95" fill={pale} opacity="0.8" /><circle cx="122.5" cy="22.2" r="0.95" fill={pale} opacity="0.65" />
+      <rect x="42" y="78" width="10" height="4" rx="2" fill={darker} />
+      <rect x="100" y="78" width="10" height="4" rx="2" fill={darker} />
     </svg>
   ) : (
-    <svg viewBox="0 0 96 96" className="w-20 h-20 sm:w-24 sm:h-24 drop-shadow-lg" role="img" aria-label={label}>
-      <path d="M22 66 Q8 34 34 22 Q66 8 78 30 Q88 50 62 58 Q34 66 30 44 Q27 26 50 24 Q72 23 70 42" fill="none" stroke={colour} strokeWidth="3" strokeLinecap="round" />
-      <path d="M22 66 Q8 34 34 22 Q66 8 78 30 Q88 50 62 58 Q34 66 30 44 Q27 26 50 24 Q72 23 70 42" fill="none" stroke={deep} strokeWidth="3" strokeDasharray="0.1 7" strokeLinecap="round" opacity="0.35" />
-      <rect x="58" y="14" width="26" height="8" rx="4" fill={colour} stroke={deep} strokeWidth="1.6" transform="rotate(18 71 18)" />
-      <text x="64" y="21" fontSize="8" fill={detail}>−</text>
-      <text x="78" y="24" fontSize="8" fill={detail}>+</text>
-      <path d="M22 66 L20 78 M74 60 L76 78" stroke={colour} strokeWidth="4" strokeLinecap="round" />
-      <ellipse cx="20" cy="84" rx="8" ry="10" fill={colour} stroke={deep} strokeWidth="2" />
-      <ellipse cx="76" cy="84" rx="8" ry="10" fill={colour} stroke={deep} strokeWidth="2" />
-      <ellipse cx="22" cy="84" rx="2.6" ry="4.5" fill={darker} />
-      <ellipse cx="74" cy="84" rx="2.6" ry="4.5" fill={darker} />
-      <path d="M70 42 Q62 52 52 54" fill="none" stroke={colour} strokeWidth="3" strokeLinecap="round" />
-      <rect x="38" y="50" width="15" height="7" rx="3" fill={colour} stroke={deep} strokeWidth="1.6" transform="rotate(-8 45 53)" />
-      <path d="M38 53 L28 55" stroke="#9aa3ad" strokeWidth="3.4" strokeLinecap="round" />
-      <path d="M31 51.8 L31 56.2 M27 52.2 L27 55.8" stroke={darker} strokeWidth="1.4" />
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.4))' }}>
+      <defs>
+        <radialGradient id="wdBody" cx="0.3" cy="0.2" r="1"><stop offset="0%" stopColor="#ffffff" /><stop offset="40%" stopColor={hi} /><stop offset="74%" stopColor={colour} /><stop offset="100%" stopColor={deep} /></radialGradient>
+        <linearGradient id="wdPill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={hi} /><stop offset="55%" stopColor={colour} /><stop offset="100%" stopColor={shade} /></linearGradient>
+        <linearGradient id="wdMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f3f4f6" /><stop offset="45%" stopColor="#9ca3af" /><stop offset="100%" stopColor="#374151" /></linearGradient>
+        <filter id="wdBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.5" /></filter>
+      </defs>
+      <ellipse cx="60" cy="114" rx="40" ry="4.5" fill="#000" opacity="0.24" filter="url(#wdBlur)" />
+      {[
+        'M28 82 Q10 48 34 28 Q62 6 88 24 Q108 40 92 60 Q74 80 48 70 Q26 61 34 42 Q42 24 66 28 Q88 32 84 50',
+        'M92 82 Q108 52 88 34 Q66 15 42 26 Q18 38 28 58 Q38 76 62 70',
+        'M70 58 Q58 72 44 74',
+      ].map((d, i) => (
+        <g key={i} fill="none" strokeLinecap="round">
+          <path d={d} stroke="#000" strokeWidth="4.6" opacity="0.22" transform="translate(1.4 2)" />
+          <path d={d} stroke={shade} strokeWidth="4.2" />
+          <path d={d} stroke={colour} strokeWidth="3.1" />
+          <path d={d} stroke="#fff" strokeWidth="1" opacity="0.65" transform="translate(-0.8 -0.9)" />
+        </g>
+      ))}
+      <rect x="70" y="12" width="36" height="10" rx="5" fill="url(#wdPill)" stroke={deep} strokeWidth="1" opacity="0.98" transform="rotate(16 88 17)" />
+      <path d="M76 17.5 L82 19.2" stroke={detail} strokeWidth="1.6" strokeLinecap="round" />
+      <text x="96" y="25" fontSize="9" fill={detail}>+</text>
+      <path d="M28 82 L26 94 M92 82 L94 94" stroke={shade} strokeWidth="6" strokeLinecap="round" />
+      <path d="M28 82 L26 94 M92 82 L94 94" stroke={colour} strokeWidth="4.4" strokeLinecap="round" />
+      <path d="M15 101 Q15 90 27 89 Q39 90 38 102 Q37 113 26 113 Q16 112 15 101 Z" fill="url(#wdBody)" stroke={deep} strokeWidth="1.1" />
+      <path d="M105 101 Q105 90 93 89 Q81 90 82 102 Q83 113 94 113 Q104 112 105 101 Z" fill="url(#wdBody)" stroke={deep} strokeWidth="1.1" />
+      <ellipse cx="29" cy="101" rx="3.4" ry="5.6" fill="#111827" />
+      <ellipse cx="91" cy="101" rx="3.4" ry="5.6" fill="#111827" />
+      <ellipse cx="21" cy="95" rx="5.5" ry="2.8" fill="#fff" opacity="0.8" transform="rotate(-24 21 95)" filter="url(#wdBlur)" />
+      <ellipse cx="99" cy="95" rx="5.5" ry="2.8" fill="#fff" opacity="0.8" transform="rotate(24 99 95)" filter="url(#wdBlur)" />
+      <rect x="42" y="70" width="21" height="9" rx="4" fill="url(#wdPill)" stroke={deep} strokeWidth="1" transform="rotate(-7 52 74)" />
+      <path d="M42 75 L27 77" stroke="url(#wdMetal)" strokeWidth="4.6" strokeLinecap="round" />
+      <path d="M35 73.6 L35 78.4 M30.5 74.2 L30.5 78.6" stroke="#1f2937" strokeWidth="1.5" />
+      <circle cx="26" cy="77" r="2.4" fill="url(#wdMetal)" />
     </svg>
   );
 
