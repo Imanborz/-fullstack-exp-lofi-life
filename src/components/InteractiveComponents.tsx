@@ -1,6 +1,6 @@
 import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Book, BookOpen, Circle, Layers, Palette, Play, RotateCw, Square, Volume2 } from 'lucide-react';
+import { Book, BookOpen, Circle, Layers, Palette, Play, RotateCw, Square } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
 import { IslamicCalendar } from './IslamicCalendar';
@@ -776,6 +776,158 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
   );
 };
 
+// --- Sound controls widget: headphones / earbuds / sport earbuds / speaker / wired ---
+type SoundDesign = 'headphones' | 'earbuds' | 'sport' | 'speaker' | 'wired';
+const SOUND_CYCLE: SoundDesign[] = ['headphones', 'earbuds', 'sport', 'speaker', 'wired'];
+const SOUND_DEFAULTS: Record<SoundDesign, string> = { headphones: '#2b3440', earbuds: '#f2f2f2', sport: '#171a21', speaker: '#26282c', wired: '#f2f2f2' };
+
+const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart, onRotateMouseDown, onRotateTouchStart, onRotateReset }: {
+  state: ComponentState; isDragging: boolean;
+  onOpen: () => void;
+  onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
+  onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
+  onRotateMouseDown: (e: React.MouseEvent) => void; onRotateTouchStart: (e: React.TouchEvent) => void;
+  onRotateReset: () => void;
+}) => {
+  const { t } = useTranslation();
+  const key = 'sound-widget-style-v1';
+  const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+  const [design, setDesign] = useState<SoundDesign>(() => { const v = load(); return SOUND_CYCLE.includes(v.design) ? v.design : 'headphones'; });
+  const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : SOUND_DEFAULTS[SOUND_CYCLE.includes(v.design) ? v.design as SoundDesign : 'headphones']; });
+  const [custom, setCustom] = useState<boolean>(() => load().custom === true);
+  const [showColours, setShowColours] = useState(false);
+  const save = (d: SoundDesign, c: string, cu: boolean) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu })); } catch { /* ignore */ } };
+  const cycleDesign = () => {
+    const next = SOUND_CYCLE[(SOUND_CYCLE.indexOf(design) + 1) % SOUND_CYCLE.length];
+    const c = custom ? colour : SOUND_DEFAULTS[next];
+    setDesign(next); setColour(c); setShowColours(false); save(next, c, custom);
+  };
+  const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true); };
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
+  const deep = mix(colour, 0, 0.38), darker = mix(colour, 0, 0.55), light = mix(colour, 255, 0.3), pale = mix(colour, 255, 0.55);
+  const dark = luminance(colour) < 0.55;
+  const detail = dark ? pale : deep;
+  const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
+  const nextDesign = SOUND_CYCLE[(SOUND_CYCLE.indexOf(design) + 1) % SOUND_CYCLE.length];
+  const label = t('sound.controls');
+
+  const icon = design === 'headphones' ? (
+    <svg viewBox="0 0 96 96" className="w-20 h-20 sm:w-24 sm:h-24 drop-shadow-lg" role="img" aria-label={label}>
+      <path d="M18 62 L18 46 Q18 12 48 10 Q78 12 78 46 L78 62" fill="none" stroke={deep} strokeWidth="9" strokeLinecap="round" />
+      <path d="M24 40 Q28 18 48 16 Q68 18 72 40" fill="none" stroke={detail} strokeWidth="5" strokeDasharray="1.6 2.4" opacity="0.8" />
+      <path d="M18 58 L18 68 M78 58 L78 68" stroke="#9aa3ad" strokeWidth="4" strokeLinecap="round" />
+      <ellipse cx="20" cy="74" rx="12" ry="19" fill={colour} stroke={darker} strokeWidth="2" transform="rotate(14 20 74)" />
+      <ellipse cx="76" cy="74" rx="12" ry="19" fill={colour} stroke={darker} strokeWidth="2" transform="rotate(-14 76 74)" />
+      <ellipse cx="27" cy="73" rx="6.5" ry="14" fill={deep} transform="rotate(14 27 73)" />
+      <ellipse cx="69" cy="73" rx="6.5" ry="14" fill={deep} transform="rotate(-14 69 73)" />
+      <ellipse cx="27" cy="73" rx="3.5" ry="10" fill={detail} opacity="0.55" transform="rotate(14 27 73)" />
+      <ellipse cx="69" cy="73" rx="3.5" ry="10" fill={detail} opacity="0.55" transform="rotate(-14 69 73)" />
+    </svg>
+  ) : design === 'earbuds' ? (
+    <svg viewBox="0 0 96 96" className="w-20 h-20 sm:w-24 sm:h-24 drop-shadow-lg" role="img" aria-label={label}>
+      <path d="M14 30 Q12 10 32 8 Q50 10 46 30 Q44 42 36 46 L34 84 Q34 90 28 90 Q22 90 22 84 L23 48 Q15 44 14 30 Z" fill={colour} stroke={deep} strokeWidth="2" />
+      <path d="M82 30 Q84 10 64 8 Q46 10 50 30 Q52 42 60 46 L62 84 Q62 90 68 90 Q74 90 74 84 L73 48 Q81 44 82 30 Z" fill={colour} stroke={deep} strokeWidth="2" />
+      <ellipse cx="36" cy="24" rx="6" ry="9" fill={darker} opacity="0.85" transform="rotate(-18 36 24)" />
+      <ellipse cx="60" cy="24" rx="6" ry="9" fill={darker} opacity="0.85" transform="rotate(18 60 24)" />
+      <circle cx="24" cy="30" r="2.4" fill={darker} />
+      <circle cx="72" cy="30" r="2.4" fill={darker} />
+      <path d="M22 86 L34 86 M62 86 L74 86" stroke="#9aa3ad" strokeWidth="3" strokeLinecap="round" />
+      <text x="68" y="74" textAnchor="middle" fontSize="9" fill={detail}>R</text>
+    </svg>
+  ) : design === 'sport' ? (
+    <svg viewBox="0 0 96 96" className="w-20 h-20 sm:w-24 sm:h-24 drop-shadow-lg" role="img" aria-label={label}>
+      <path d="M28 44 Q10 40 12 22 Q14 6 30 8 Q44 10 42 26" fill="none" stroke={deep} strokeWidth="7" strokeLinecap="round" />
+      <path d="M68 52 Q86 48 84 30 Q82 14 66 16 Q52 18 54 34" fill="none" stroke={deep} strokeWidth="7" strokeLinecap="round" />
+      <circle cx="30" cy="58" r="19" fill={colour} stroke={darker} strokeWidth="2" />
+      <circle cx="66" cy="66" r="19" fill={colour} stroke={darker} strokeWidth="2" />
+      <circle cx="30" cy="58" r="12" fill={deep} />
+      <circle cx="66" cy="66" r="12" fill={deep} />
+      <path d="M24 62 Q30 50 38 56 M60 70 Q66 58 74 64" fill="none" stroke={light} strokeWidth="3" strokeLinecap="round" />
+      <path d="M38 44 L46 50 M58 52 L50 58" stroke="#5b8fc9" strokeWidth="6" strokeLinecap="round" />
+      <ellipse cx="48" cy="58" rx="5" ry="7" fill={darker} transform="rotate(40 48 58)" />
+      <ellipse cx="84" cy="74" rx="5" ry="7" fill={darker} transform="rotate(-40 84 74)" />
+    </svg>
+  ) : design === 'speaker' ? (
+    <svg viewBox="0 0 120 80" className="w-24 h-16 sm:w-32 sm:h-[86px] drop-shadow-lg" role="img" aria-label={label}>
+      <defs>
+        <pattern id="speakerMesh" width="4" height="4" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="0.9" fill={detail} opacity="0.5" />
+        </pattern>
+        <linearGradient id="speakerRing" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#d946ef" /><stop offset="50%" stopColor="#2563eb" /><stop offset="100%" stopColor="#22c55e" />
+        </linearGradient>
+      </defs>
+      <rect x="14" y="12" width="98" height="56" rx="24" fill={colour} stroke={darker} strokeWidth="2" />
+      <rect x="14" y="12" width="98" height="56" rx="24" fill="url(#speakerMesh)" />
+      <ellipse cx="16" cy="40" rx="9" ry="24" fill={darker} />
+      <ellipse cx="16" cy="40" rx="6.5" ry="19" fill="none" stroke="url(#speakerRing)" strokeWidth="3" />
+      <ellipse cx="16" cy="40" rx="3.5" ry="12" fill={deep} />
+      <rect x="34" y="16" width="62" height="11" rx="5.5" fill={darker} />
+      <circle cx="42" cy="21.5" r="3.4" fill="none" stroke={pale} strokeWidth="1.2" />
+      <path d="M42 19.4 L42 22" stroke={pale} strokeWidth="1.2" strokeLinecap="round" />
+      <text x="54" y="25" textAnchor="middle" fontSize="8" fill={pale}>✳</text>
+      <path d="M63 18.5 L69 21.5 L63 24.5 Z" fill={pale} />
+      <text x="78" y="25.5" textAnchor="middle" fontSize="10" fill={pale}>+</text>
+      <text x="90" y="25" textAnchor="middle" fontSize="10" fill={pale}>−</text>
+    </svg>
+  ) : (
+    <svg viewBox="0 0 96 96" className="w-20 h-20 sm:w-24 sm:h-24 drop-shadow-lg" role="img" aria-label={label}>
+      <path d="M22 66 Q8 34 34 22 Q66 8 78 30 Q88 50 62 58 Q34 66 30 44 Q27 26 50 24 Q72 23 70 42" fill="none" stroke={colour} strokeWidth="3" strokeLinecap="round" />
+      <path d="M22 66 Q8 34 34 22 Q66 8 78 30 Q88 50 62 58 Q34 66 30 44 Q27 26 50 24 Q72 23 70 42" fill="none" stroke={deep} strokeWidth="3" strokeDasharray="0.1 7" strokeLinecap="round" opacity="0.35" />
+      <rect x="58" y="14" width="26" height="8" rx="4" fill={colour} stroke={deep} strokeWidth="1.6" transform="rotate(18 71 18)" />
+      <text x="64" y="21" fontSize="8" fill={detail}>−</text>
+      <text x="78" y="24" fontSize="8" fill={detail}>+</text>
+      <path d="M22 66 L20 78 M74 60 L76 78" stroke={colour} strokeWidth="4" strokeLinecap="round" />
+      <ellipse cx="20" cy="84" rx="8" ry="10" fill={colour} stroke={deep} strokeWidth="2" />
+      <ellipse cx="76" cy="84" rx="8" ry="10" fill={colour} stroke={deep} strokeWidth="2" />
+      <ellipse cx="22" cy="84" rx="2.6" ry="4.5" fill={darker} />
+      <ellipse cx="74" cy="84" rx="2.6" ry="4.5" fill={darker} />
+      <path d="M70 42 Q62 52 52 54" fill="none" stroke={colour} strokeWidth="3" strokeLinecap="round" />
+      <rect x="38" y="50" width="15" height="7" rx="3" fill={colour} stroke={deep} strokeWidth="1.6" transform="rotate(-8 45 53)" />
+      <path d="M38 53 L28 55" stroke="#9aa3ad" strokeWidth="3.4" strokeLinecap="round" />
+      <path d="M31 51.8 L31 56.2 M27 52.2 L27 55.8" stroke={darker} strokeWidth="1.4" />
+    </svg>
+  );
+
+  return (
+    <div className="group absolute cursor-move z-30 select-none"
+      style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
+      onMouseDown={onMouseDown}
+      onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
+     <div className="relative" style={{ transform: `rotate(${state.rotation}deg)`, transformOrigin: 'center center' }}>
+      <button type="button" aria-label={t(`sound.design.${nextDesign}`)} className={`${btn} -top-2 -left-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleDesign(); }}>
+        <Layers className="w-3 h-3" />
+      </button>
+      <button type="button" aria-label={t('sound.colour')} className={`${btn} -top-2 -right-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        <Palette className="w-3 h-3" />
+      </button>
+      {showColours && (
+        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
+          <div className="flex flex-wrap gap-1.5 justify-center">
+            {BOOK_PRESETS.map(c => (
+              <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
+                className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
+            ))}
+            <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
+              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
+              <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
+                className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('book.colour.custom')} />
+            </label>
+          </div>
+        </div>
+      )}
+      {icon}
+      <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
+      <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
+     </div>
+    </div>
+  );
+};
+
 interface InteractiveComponentsProps {
   roomId: string;
   /** Scene pan offset: widget positions are stored scene-relative
@@ -1227,30 +1379,13 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Sound Controls Component */}
       {soundControls.visible && (
-        <div
-          className="group absolute cursor-move z-30 select-none"
-          style={{
-            left: soundControls.position.x + pan.x,
-            top: soundControls.position.y + pan.y,
-            transform: `scale(${soundControls.scale * (dragState === 'soundControls' ? 1.05 : 1)})`, transformOrigin: 'top left',
-            touchAction: 'none'
-          }}
+        <SoundWidget
+          state={{ ...soundControls, position: { x: soundControls.position.x + pan.x, y: soundControls.position.y + pan.y } }} isDragging={dragState === 'soundControls'}
+          onOpen={() => { if (!hasDragged) setShowSoundControls(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'soundControls', soundControls.position)}
-          onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); handleTouchStart(e, 'soundControls', soundControls.position); }}
-          onClick={() => { if (!hasDragged) setShowSoundControls(true); }}
-        >
-          <div className="relative w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg shadow-lg border border-purple-900 hover:shadow-xl transition-shadow"
-            style={{ transform: `rotate(${soundControls.rotation}deg)`, transformOrigin: 'center center' }}>
-            <div className="h-4 sm:h-5 bg-purple-900 rounded-t-lg flex items-center justify-center">
-              <Volume2 className="w-3 h-3 sm:w-4 sm:h-4 text-purple-300" />
-            </div>
-            <div className="p-1 sm:p-2 text-white text-center flex flex-col items-center justify-center" style={{ height: 'calc(100% - 16px)' }}>
-              <div className="text-[8px] sm:text-[10px] font-bold leading-tight">{t('sound.controls')}</div>
-            </div>
-            <RotateHandle onMouseDown={rotateMouseDown('soundControls', soundControls.rotation)} onTouchStart={rotateTouchStart('soundControls', soundControls.rotation)} onReset={rotateReset('soundControls')} />
-            <ResizeHandle onMouseDown={resizeMouseDown('soundControls', soundControls.scale)} onTouchStart={resizeTouchStart('soundControls', soundControls.scale)} />
-          </div>
-        </div>
+          onTouchStart={(e) => handleTouchStart(e, 'soundControls', soundControls.position)}
+          onResizeMouseDown={resizeMouseDown('soundControls', soundControls.scale)} onResizeTouchStart={resizeTouchStart('soundControls', soundControls.scale)}
+          onRotateMouseDown={rotateMouseDown('soundControls', soundControls.rotation)} onRotateTouchStart={rotateTouchStart('soundControls', soundControls.rotation)} onRotateReset={rotateReset('soundControls')} />
       )}
 
       {/* Dhikr Counter Component */}
