@@ -10,7 +10,7 @@ export const DEFAULT_SOUND_VOLUMES: Record<string, number> = {
   waves: 35, crowd: 25, ball: 25, train: 30, city: 25,
   pages: 25, kitchen: 25, forest: 30, pool: 30,
   cooking: 30, dishes: 25, match: 30, people: 45, mumbling: 50, traffic: 25,
-  basketball: 30, tennis: 30, badminton: 30, lake: 30,
+  basketball: 30, tennis: 30, badminton: 30, lake: 30, cats: 50,
   'bus-cozy': 30, 'bus-noisy': 25, 'plane-cabin': 30, 'plane-flying': 25, 'plane-quiet': 30,
   'tram-cozy': 30, 'tram-full': 25, 'tram-silent': 30, 'train-empty': 30, 'train-cozy': 30,
   'boat-cozy': 30, 'boat-sailing': 30, 'boat-pirate': 30, 'boat-cruise': 30, 'car-driving': 30, 'car-redlight': 25, 'car-riding': 30,
@@ -105,7 +105,10 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ambientEngine.start(s, vols[s] / 100, roomContext(roomId));
       } else ambientEngine.stop(s);
     });
+    // Alive-only sounds not already in the room's sound list (cats is
+    // in every room's list now, handled above; this covers future ones).
     (Object.entries(ALIVE_SOUND_FILE) as [AliveId, string][]).forEach(([id, soundId]) => {
+      if (room.sounds.includes(soundId)) return;
       const v = Math.max(aliveVols[id] ?? 50, id === 'cats' ? 40 : 0);
       if (aliveState[id] && v > 0) ambientEngine.start(soundId, v / 100, roomContext(roomId));
       else ambientEngine.stop(soundId);
@@ -133,7 +136,7 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Dragging an Alive-bound slider up re-checks its Alive box (sync).
     const aliveId = aliveIdForSound(soundId);
     let aliveState = alive;
-    if (aliveId && volume > 0 && !alive[aliveId] && roomById(roomId)?.category !== 'transport') {
+    if (aliveId && volume > 0 && !alive[aliveId]) {
       aliveState = { ...alive, [aliveId]: true };
       setAliveState(aliveState);
       saveAlive(aliveState);

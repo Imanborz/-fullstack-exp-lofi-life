@@ -20,7 +20,11 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "rain",
    "pages",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -38,7 +42,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "rain",
    "city",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -56,7 +63,9 @@ export const ROOMS: RoomDef[] = [
    "cooking",
    "dishes",
    "birds",
-   "wind"
+   "wind",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -73,7 +82,9 @@ export const ROOMS: RoomDef[] = [
    "cooking",
    "dishes",
    "birds",
-   "rain"
+   "rain",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -88,7 +99,11 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "pages",
-   "rain"
+   "rain",
+   "mumbling",
+   "birds",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -107,7 +122,10 @@ export const ROOMS: RoomDef[] = [
    "fireplace",
    "rain",
    "city",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -125,7 +143,10 @@ export const ROOMS: RoomDef[] = [
    "train",
    "rain",
    "wind",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -142,7 +163,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "birds",
    "wind",
-   "pages"
+   "pages",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -160,7 +183,10 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "pages",
    "wind",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -176,7 +202,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "crickets",
    "wind",
-   "pages"
+   "pages",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -194,7 +223,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "fireplace",
-   "pages"
+   "pages",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -210,7 +242,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "rain",
    "pages",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -227,7 +262,10 @@ export const ROOMS: RoomDef[] = [
    "pages",
    "rain",
    "city",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -246,7 +284,10 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "thunder",
    "wind",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -264,7 +305,10 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "forest",
    "birds",
-   "wind"
+   "wind",
+   "mumbling",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -282,7 +326,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "fireplace",
-   "pages"
+   "pages",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -298,7 +345,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "crowd",
    "ball",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -314,7 +364,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "crowd",
    "ball",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -329,7 +382,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "badminton",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -344,7 +400,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "basketball",
-   "crowd"
+   "crowd",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -360,7 +419,11 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "crowd",
    "ball",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats",
+   "people"
   ]
  },
  {
@@ -375,7 +438,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "ball",
-   "crowd"
+   "crowd",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -392,7 +458,10 @@ export const ROOMS: RoomDef[] = [
    "pages",
    "rain",
    "city",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -409,7 +478,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "crowd",
-   "ball"
+   "ball",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -428,7 +500,10 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "lake",
    "birds",
-   "wind"
+   "wind",
+   "mumbling",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -444,7 +519,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "birds",
    "wind",
-   "ball"
+   "ball",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -460,7 +537,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "crowd",
    "ball",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -477,7 +557,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "crowd",
-   "ball"
+   "ball",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -493,7 +576,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "crowd",
    "ball",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -509,7 +595,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "crowd",
    "ball",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -528,7 +617,10 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "fireplace",
    "crowd",
-   "ball"
+   "ball",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -546,7 +638,10 @@ export const ROOMS: RoomDef[] = [
    "match",
    "crowd",
    "ball",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -565,7 +660,11 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "waves",
    "crowd",
-   "ball"
+   "ball",
+   "mumbling",
+   "birds",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -581,7 +680,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "pool",
-   "waves"
+   "waves",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -597,7 +699,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "crowd",
    "ball",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -613,7 +718,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "tennis",
    "birds",
-   "wind"
+   "wind",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -630,7 +737,11 @@ export const ROOMS: RoomDef[] = [
    "crowd",
    "ball",
    "wind",
-   "waves"
+   "waves",
+   "mumbling",
+   "birds",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -645,7 +756,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "wind",
-   "city"
+   "city",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -662,7 +776,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "waves",
    "wind",
-   "birds"
+   "birds",
+   "mumbling",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -673,12 +790,16 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/mechanics/car-garage.webp",
   "thumb": "/rooms/mechanics/thumbs/car-garage.webp",
   "effects": [
-   "twinkle"
+   "twinkle",
+   "rain"
   ],
   "sounds": [
    "city",
    "rain",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -693,7 +814,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -709,7 +833,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "train",
    "wind",
-   "pages"
+   "pages",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -728,7 +855,10 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "waves",
    "forest",
-   "birds"
+   "birds",
+   "mumbling",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -746,7 +876,10 @@ export const ROOMS: RoomDef[] = [
    "fireplace",
    "crickets",
    "forest",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -764,7 +897,9 @@ export const ROOMS: RoomDef[] = [
    "traffic",
    "birds",
    "wind",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -781,7 +916,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "forest",
-   "birds"
+   "birds",
+   "mumbling",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -799,7 +937,9 @@ export const ROOMS: RoomDef[] = [
    "forest",
    "birds",
    "fireplace",
-   "wind"
+   "wind",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -818,7 +958,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "fireplace",
    "forest",
-   "birds"
+   "birds",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -837,7 +979,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -855,7 +998,9 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -877,7 +1022,8 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "fireplace",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -897,7 +1043,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "fireplace",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -916,7 +1064,8 @@ export const ROOMS: RoomDef[] = [
    "city",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -933,7 +1082,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "people",
    "wind",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -952,7 +1103,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -971,7 +1124,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -991,7 +1145,8 @@ export const ROOMS: RoomDef[] = [
    "birds",
    "traffic",
    "mumbling",
-   "crickets"
+   "crickets",
+   "cats"
   ]
  },
  {
@@ -1012,7 +1167,8 @@ export const ROOMS: RoomDef[] = [
    "birds",
    "traffic",
    "mumbling",
-   "waves"
+   "waves",
+   "cats"
   ]
  },
  {
@@ -1031,7 +1187,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "rain",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1050,7 +1207,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1069,7 +1227,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1088,7 +1247,8 @@ export const ROOMS: RoomDef[] = [
    "birds",
    "traffic",
    "mumbling",
-   "waves"
+   "waves",
+   "cats"
   ]
  },
  {
@@ -1107,7 +1267,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1125,7 +1286,8 @@ export const ROOMS: RoomDef[] = [
    "city",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1142,7 +1304,8 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "people",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1161,7 +1324,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1179,7 +1343,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1200,7 +1365,9 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "traffic",
    "mumbling",
-   "crickets"
+   "crickets",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1218,7 +1385,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1237,7 +1405,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "traffic",
    "mumbling",
-   "crickets"
+   "crickets",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1256,7 +1426,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1274,7 +1445,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1293,7 +1465,8 @@ export const ROOMS: RoomDef[] = [
    "traffic",
    "birds",
    "wind",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1311,7 +1484,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1328,7 +1502,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "city",
    "rain",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1347,7 +1523,9 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "mumbling",
-   "waves"
+   "waves",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1367,7 +1545,8 @@ export const ROOMS: RoomDef[] = [
    "birds",
    "wind",
    "mumbling",
-   "waves"
+   "waves",
+   "cats"
   ]
  },
  {
@@ -1385,7 +1564,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1404,7 +1584,9 @@ export const ROOMS: RoomDef[] = [
    "people",
    "rain",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1423,7 +1605,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "traffic",
    "mumbling",
-   "waves"
+   "waves",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1442,7 +1626,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "city",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1463,7 +1649,9 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "fireplace",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1481,7 +1669,8 @@ export const ROOMS: RoomDef[] = [
    "city",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1499,7 +1688,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "people",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1520,7 +1710,9 @@ export const ROOMS: RoomDef[] = [
    "traffic",
    "wind",
    "mumbling",
-   "crickets"
+   "crickets",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1537,7 +1729,8 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "city",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1556,7 +1749,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "mumbling",
-   "waves"
+   "waves",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1577,7 +1772,9 @@ export const ROOMS: RoomDef[] = [
    "traffic",
    "mumbling",
    "crickets",
-   "waves"
+   "waves",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1596,7 +1793,8 @@ export const ROOMS: RoomDef[] = [
    "waves",
    "city",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1614,7 +1812,8 @@ export const ROOMS: RoomDef[] = [
    "forest",
    "birds",
    "wind",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1632,7 +1831,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1652,7 +1852,8 @@ export const ROOMS: RoomDef[] = [
    "birds",
    "traffic",
    "mumbling",
-   "waves"
+   "waves",
+   "cats"
   ]
  },
  {
@@ -1671,7 +1872,9 @@ export const ROOMS: RoomDef[] = [
    "people",
    "rain",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1691,7 +1894,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "city",
    "fireplace",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1709,7 +1914,8 @@ export const ROOMS: RoomDef[] = [
    "city",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1729,7 +1935,9 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "traffic",
    "mumbling",
-   "crickets"
+   "crickets",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1749,7 +1957,9 @@ export const ROOMS: RoomDef[] = [
    "city",
    "traffic",
    "mumbling",
-   "waves"
+   "waves",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1768,7 +1978,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1786,7 +1997,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1805,7 +2017,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1826,7 +2039,9 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "fireplace",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1845,7 +2060,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1864,7 +2080,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1883,7 +2100,8 @@ export const ROOMS: RoomDef[] = [
    "waves",
    "city",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1902,7 +2120,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "traffic",
    "mumbling",
-   "waves"
+   "waves",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1920,7 +2140,9 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "mumbling",
-   "waves"
+   "waves",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1938,7 +2160,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -1957,7 +2180,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "city",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -1976,7 +2201,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "mumbling",
-   "waves"
+   "waves",
+   "cats"
   ]
  },
  {
@@ -1996,7 +2222,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "fireplace",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2015,7 +2243,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "mumbling",
-   "waves"
+   "waves",
+   "cats"
   ]
  },
  {
@@ -2034,7 +2263,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2053,7 +2283,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "city",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2071,7 +2303,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2092,7 +2325,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "fireplace",
    "mumbling",
-   "waves"
+   "waves",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2112,7 +2347,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "city",
    "fireplace",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2133,7 +2370,8 @@ export const ROOMS: RoomDef[] = [
    "fireplace",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2150,7 +2388,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "people",
    "rain",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2169,7 +2409,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2187,7 +2428,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "city",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2205,7 +2448,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "city",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2224,7 +2469,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "people",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2242,7 +2489,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2260,7 +2508,9 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2278,7 +2528,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2296,7 +2547,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2316,7 +2568,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "fireplace",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2336,7 +2590,9 @@ export const ROOMS: RoomDef[] = [
    "rain",
    "traffic",
    "mumbling",
-   "crickets"
+   "crickets",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2356,7 +2612,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "fireplace",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2374,7 +2631,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "city",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2393,7 +2651,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "city",
    "mumbling",
-   "waves"
+   "waves",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2412,7 +2672,9 @@ export const ROOMS: RoomDef[] = [
    "city",
    "rain",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2432,7 +2694,9 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "fireplace",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2450,7 +2714,8 @@ export const ROOMS: RoomDef[] = [
    "city",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2468,7 +2733,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "people",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2486,7 +2753,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2506,7 +2774,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "fireplace",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2524,7 +2793,8 @@ export const ROOMS: RoomDef[] = [
    "city",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2543,7 +2813,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2563,7 +2834,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "city",
    "fireplace",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2582,7 +2855,8 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "birds",
    "mumbling",
-   "waves"
+   "waves",
+   "cats"
   ]
  },
  {
@@ -2600,7 +2874,9 @@ export const ROOMS: RoomDef[] = [
    "wind",
    "people",
    "traffic",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2617,7 +2893,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "city",
    "wind",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2637,7 +2915,9 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "fireplace",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2654,7 +2934,8 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "people",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2672,7 +2953,8 @@ export const ROOMS: RoomDef[] = [
    "city",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2688,7 +2970,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "mumbling"
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2706,7 +2990,8 @@ export const ROOMS: RoomDef[] = [
    "people",
    "wind",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2723,7 +3008,8 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "people",
    "birds",
-   "mumbling"
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2741,7 +3027,9 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "birds",
-   "waves"
+   "waves",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2757,7 +3045,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "wind",
-   "birds"
+   "birds",
+   "mumbling",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -2774,7 +3065,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "wind",
-   "birds"
+   "birds",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2791,7 +3084,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "city",
    "wind",
-   "birds"
+   "birds",
+   "mumbling",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -2807,7 +3103,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "wind",
-   "birds"
+   "birds",
+   "mumbling",
+   "cats",
+   "crickets"
   ]
  },
  {
@@ -2823,7 +3122,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "wind",
-   "birds"
+   "birds",
+   "mumbling",
+   "cats"
   ]
  },
  {
@@ -2839,7 +3140,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "car-driving",
    "wind",
-   "car-redlight"
+   "car-redlight",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2854,7 +3158,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "car-riding",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2868,7 +3175,10 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "train"
+   "train",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2882,7 +3192,10 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "train-empty"
+   "train-empty",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2896,7 +3209,10 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "train-cozy"
+   "train-cozy",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2911,7 +3227,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "bus-cozy",
-   "rain"
+   "rain",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2927,7 +3246,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "bus-noisy",
    "rain",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2942,7 +3264,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "tram-cozy",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2958,7 +3283,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "tram-full",
    "rain",
-   "crickets"
+   "crickets",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2972,7 +3300,10 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "tram-silent"
+   "tram-silent",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -2989,7 +3320,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "boat-cozy",
    "wind",
-   "waves"
+   "waves",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -3006,7 +3340,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "boat-sailing",
    "wind",
-   "waves"
+   "waves",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -3024,7 +3361,10 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "boat-pirate",
    "wind",
-   "waves"
+   "waves",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -3041,7 +3381,11 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "boat-cruise",
    "wind",
-   "waves"
+   "waves",
+   "mumbling",
+   "birds",
+   "cats",
+   "people"
   ]
  },
  {
@@ -3056,7 +3400,10 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "plane-cabin"
+   "plane-cabin",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -3071,7 +3418,10 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "plane-flying",
-   "wind"
+   "wind",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  },
  {
@@ -3085,7 +3435,10 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "plane-quiet"
+   "plane-quiet",
+   "mumbling",
+   "birds",
+   "cats"
   ]
  }
 ];

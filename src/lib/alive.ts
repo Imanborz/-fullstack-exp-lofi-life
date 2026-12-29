@@ -44,7 +44,7 @@ export const saveAlive = (state: AliveState) => {
 /** Sounds bound to Alive options. They ALSO have normal mixer sliders
  *  (Iman: humans back as before); the Alive checkbox and slider sync.
  *  Humans = mumbling (per-room family variant) + people (café sound). */
-export const ALIVE_SOUND_IDS = ['mumbling', 'people', 'birds', 'crickets'] as const;
+export const ALIVE_SOUND_IDS = ['mumbling', 'people', 'birds', 'crickets', 'cats'] as const;
 export const isAliveSound = (soundId: string): boolean =>
   (ALIVE_SOUND_IDS as readonly string[]).includes(soundId);
 
@@ -52,10 +52,14 @@ export const isAliveSound = (soundId: string): boolean =>
  *  Transport rooms are exempt: their sliders/noise stay untouched and
  *  the Humans toggle never removes transport moving noise. */
 export const aliveAllows = (alive: AliveState, soundId: string, category?: string): boolean => {
-  if (category === 'transport') return true;
+  // Alive sounds are gated in EVERY category (incl. Transport);
+  // transport moving-noise ids are not Alive sounds, so they are
+  // never removed by these toggles.
+  void category;
   if ((soundId === 'mumbling' || soundId === 'people') && !alive.humans) return false;
   if (soundId === 'birds' && !alive.birds) return false;
   if (soundId === 'crickets' && !alive.crickets) return false;
+  if (soundId === 'cats' && !alive.cats) return false;
   return true;
 };
 
@@ -64,6 +68,7 @@ export const aliveIdForSound = (soundId: string): AliveId | null =>
   soundId === 'mumbling' || soundId === 'people' ? 'humans'
   : soundId === 'birds' ? 'birds'
   : soundId === 'crickets' ? 'crickets'
+  : soundId === 'cats' ? 'cats'
   : null;
 
 /** Placeholder animals with a prepared sound id (file added separately).

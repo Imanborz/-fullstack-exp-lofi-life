@@ -78,12 +78,29 @@ const MATCH_CROWD_ROOMS = new Set(['soccer', 'american-football', 'basketball', 
 //  mumbling-food   Hallway_2 (475650) — food, no furnace (79 rooms)
 //  mumbling-nofood Hallway_1 (475647) — no food (3 rooms)
 //  mumbling-dinner Dinner Atmo (325558) — furnace + food (19 rooms)
-const MUMBLING_NOFOOD_ROOMS = new Set(['dagestan', 'egypt', 'georgia']);
+const MUMBLING_NOFOOD_ROOMS = new Set([
+  'dagestan', 'egypt', 'georgia',
+  // Non-city audit (2026-12-29): no food visible (drinks only / none)
+  'bedroom', 'rainy-attic', 'thunderstorm-room', 'treehouse', 'library',
+  'american-football', 'archery-range', 'badminton', 'basketball',
+  'bowling-room', 'boxing-gym', 'chess-room', 'cycling', 'golf',
+  'gym-weights-room', 'ice-hockey', 'martial-arts-dojo', 'skateboard-room',
+  'soccer', 'surf', 'swimming-pool-room', 'table-tennis', 'tennis',
+  'volleyball', 'airplane-hangar', 'car-garage', 'motorcycle-workshop',
+  'antarctica-aurora', 'iceland-northern-lights',
+  'driving-car', 'riding-car', 'noisy-train', 'empty-train', 'cozy-train',
+  'cozy-bus', 'noisy-bus', 'cozy-tram', 'full-tram', 'silent-tram',
+  'cozy-boat', 'sailing-boat', 'pirate-ship', 'cruise-lounge',
+  'plane-cabin', 'flying-plane', 'quiet-plane',
+]);
 const MUMBLING_DINNER_ROOMS = new Set([
   'amsterdam', 'andorra-la-vella', 'belgrade', 'bern', 'bratislava',
   'dublin', 'kabul', 'ljubljana', 'london-rain', 'moscow-snow', 'oslo',
   'ottawa', 'paris', 'sarajevo', 'skopje', 'tallinn', 'thimphu',
   'ulaanbaatar', 'vilnius',
+  // Non-city furnace/fireplace + food/drink (2026-12-29 audit)
+  'living-room', 'snowy-cabin-window', 'winter-fireplace', 'ski-lodge',
+  'forest-cabin', 'mountain-lodge', 'campfire-night',
 ]);
 
 // Bird variants (Iman picks, 2026-12-29): the old 35s birds-1 loop cut
@@ -107,6 +124,17 @@ const BIRDS_FOREST_ROOMS = new Set([
   // Worlds nature (Makkah is a city view -> birds-city)
   'antarctica-aurora', 'grand-canyon', 'iceland-northern-lights',
   'sahara-dunes', 'swiss-alps',
+  // Non-city nature/mountain/sea views (2026-12-29 audit); all other
+  // rooms (city window / indoor halls) use birds-city.
+  'autumn-leaves-room', 'spring-garden-room', 'treehouse',
+  'snowy-cabin-window', 'winter-fireplace', 'ramadan-nights',
+  'archery-range', 'cycling', 'fishing-dock-cabin', 'golf',
+  'martial-arts-dojo', 'ski-lodge', 'surf', 'volleyball',
+  'airplane-hangar', 'boat-deck', 'train-cabin',
+  'beach-hut', 'campfire-night', 'desert-camp', 'forest-cabin',
+  'mountain-lodge', 'driving-car', 'riding-car', 'noisy-train',
+  'empty-train', 'cozy-train', 'cozy-boat', 'sailing-boat',
+  'pirate-ship', 'cruise-lounge',
 ]);
 
 const hash = (s: string): number => {
