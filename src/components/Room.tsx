@@ -162,13 +162,6 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
       <InteractiveControlsMenu roomId={roomId} />
       <InteractiveComponents roomId={roomId} pan={pan} />
 
-      <Card className="absolute bottom-4 sm:bottom-6 left-1/2 transform -translate-x-1/2 p-3 sm:p-4 bg-card/80 backdrop-blur-sm border-border/50 w-[calc(100%-2rem)] sm:w-auto max-w-xs text-center z-10">
-        <h3 className="font-semibold text-card-foreground mb-1 text-sm sm:text-base">
-          {t(`room.${roomId}.name`)}
-        </h3>
-        <p className="text-xs text-muted-foreground">{t("room.quran.click")}</p>
-      </Card>
-
       <SoundControls roomId={roomId} isVisible={showMixer} onClose={() => setShowMixer(false)} />
       <AlivePanel isVisible={showAlive} onClose={() => setShowAlive(false)} />
     </div>
