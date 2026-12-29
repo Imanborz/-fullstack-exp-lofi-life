@@ -6,10 +6,10 @@ import { ALIVE_SOUND_FILE, AliveId, AliveState, AliveVolumes, aliveAllows, alive
 // Calm-room defaults: ambient sound is a soft white-noise bed under the
 // recitation, so sliders start low (15-35). Only storm rooms start higher.
 export const DEFAULT_SOUND_VOLUMES: Record<string, number> = {
-  rain: 35, thunder: 45, wind: 25, 'wind-rain': 35, fireplace: 35, birds: 20, crickets: 20,
+  rain: 35, thunder: 45, wind: 25, 'wind-rain': 35, fireplace: 35, birds: 45, crickets: 40,
   waves: 35, crowd: 25, ball: 25, train: 30, city: 25,
   pages: 25, kitchen: 25, forest: 30, pool: 30,
-  cooking: 30, dishes: 25, match: 30, people: 25, mumbling: 30, traffic: 25,
+  cooking: 30, dishes: 25, match: 30, people: 45, mumbling: 50, traffic: 25,
   basketball: 30, tennis: 30, badminton: 30, lake: 30,
   'bus-cozy': 30, 'bus-noisy': 25, 'plane-cabin': 30, 'plane-flying': 25, 'plane-quiet': 30,
   'tram-cozy': 30, 'tram-full': 25, 'tram-silent': 30, 'train-empty': 30, 'train-cozy': 30,
@@ -60,7 +60,18 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [enabled, setEnabledState] = useState(() => load('ambient-enabled', true));
   const [masterVolume, setMasterVolumeState] = useState(() => load('masterVolume-v2', 75));
   const [isMasterMuted, setMasterMutedState] = useState(() => load('isMasterMuted', false));
-  const [roomVolumes, setRoomVolumes] = useState<RoomVolumes>(() => load('room-sound-volumes-v2', {}));
+  const [roomVolumes, setRoomVolumes] = useState<RoomVolumes>(() => {
+    const v = load<RoomVolumes>('room-sound-volumes-v2', {});
+    // One-time repair: mumbling/people/birds/crickets saved at old
+    // inaudible defaults (<=30, incl. mumbling's old 0) reset to new
+    // audible defaults; deliberate higher settings are kept.
+    Object.values(v).forEach((room) => {
+      ['mumbling', 'people', 'birds', 'crickets'].forEach((s) => {
+        if (room[s] !== undefined && room[s] <= 30) delete room[s];
+      });
+    });
+    return v;
+  });
   const [alive, setAliveState] = useState<AliveState>(loadAlive);
   const [aliveVolumes, setAliveVolumesState] = useState<AliveVolumes>(loadAliveVolumes);
   const currentRoomRef = React.useRef<string | null>(null);
@@ -95,7 +106,7 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } else ambientEngine.stop(s);
     });
     (Object.entries(ALIVE_SOUND_FILE) as [AliveId, string][]).forEach(([id, soundId]) => {
-      const v = aliveVols[id] ?? 30;
+      const v = Math.max(aliveVols[id] ?? 50, id === 'cats' ? 40 : 0);
       if (aliveState[id] && v > 0) ambientEngine.start(soundId, v / 100, roomContext(roomId));
       else ambientEngine.stop(soundId);
     });
@@ -138,16 +149,17 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setAliveState(next);
     saveAlive(next);
     const roomId = currentRoomRef.current;
-    if (enabled && roomId) applyRoomSounds(roomId, next);
+    if (on && !enabled) setEnabledState(true);
+    if (roomId) applyRoomSounds(roomId, next);
     if (on && roomId) {
       // Checking Humans/Birds/Crickets: if this room's mapped slider
       // sits at 0, lift it to 30 so the bar shows and sound is heard.
       const room = roomById(roomId);
       const vols = volumesFor(roomId);
       (room?.sounds ?? []).forEach((s) => {
-        if (aliveIdForSound(s) === id && !(vols[s] > 0)) {
-          setRoomVolumes((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [s]: 30 } }));
-          if (enabled) ambientEngine.start(s, 0.3, roomContext(roomId));
+        if (aliveIdForSound(s) === id && !(vols[s] >= 40)) {
+          setRoomVolumes((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [s]: 45 } }));
+          ambientEngine.start(s, 0.45, roomContext(roomId));
         }
       });
     }
@@ -159,7 +171,8 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     saveAliveVolumes(next);
     const roomId = currentRoomRef.current;
     const soundId = ALIVE_SOUND_FILE[id];
-    if (enabled && roomId && soundId) {
+    if (roomId && soundId) {
+      if (volume > 0 && !enabled) setEnabledState(true);
       if (alive[id] && volume > 0) ambientEngine.start(soundId, volume / 100, roomContext(roomId));
       else ambientEngine.stop(soundId);
     }

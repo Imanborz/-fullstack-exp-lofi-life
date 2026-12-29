@@ -104,7 +104,7 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
             .filter((id) => alive[id] && !(room?.sounds ?? []).some((s) => aliveIdForSound(s) === id))
             .map((id) =>
               row(`${t(`alive.${id}`) !== `alive.${id}` ? t(`alive.${id}`) : ALIVE_LABELS[id]}${IMPLEMENTED_ALIVE.has(id) ? '' : ' (coming soon)'}`,
-                aliveVolumes[id] ?? 30,
+                aliveVolumes[id] ?? 50,
                 (v) => setAliveVolume(id, v)))}
         </div>
 

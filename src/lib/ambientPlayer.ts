@@ -33,10 +33,10 @@ export interface RoomSoundContext {
 // loudness-normalized to about -23 LUFS, so trims stay close to 1; the
 // curve + calm defaults keep them a soft background bed.
 const SOUND_TRIM: Record<string, number> = {
-  rain: 0.9, thunder: 0.9, wind: 0.8, 'wind-rain': 0.85, fireplace: 0.9, birds: 0.8,
+  rain: 0.9, thunder: 0.9, wind: 0.8, 'wind-rain': 0.85, fireplace: 0.9, birds: 1.0,
   crickets: 0.8, waves: 0.9, crowd: 0.75, ball: 0.85, train: 0.8,
   city: 0.75, pages: 0.9, kitchen: 0.8, forest: 0.8, pool: 0.75,
-  cooking: 0.8, dishes: 0.8, match: 0.75, people: 0.75, mumbling: 0.75, traffic: 0.7, cats: 0.8,
+  cooking: 0.8, dishes: 0.8, match: 0.75, people: 0.9, mumbling: 0.95, traffic: 0.7, cats: 1.0,
   basketball: 0.75, tennis: 0.75, badminton: 0.75, lake: 0.8,
   'bus-cozy': 0.75, 'bus-noisy': 0.7, 'plane-cabin': 0.75, 'plane-flying': 0.7,
   'plane-quiet': 0.75, 'tram-cozy': 0.75, 'tram-full': 0.7, 'tram-silent': 0.75,
@@ -265,7 +265,10 @@ class AmbientPlayer {
   private effectiveVolume(ch: Channel): number {
     if (this.masterMuted) return 0;
     const id = ch.key.split(':')[0];
-    return Math.min(1, perceptualGain(ch.volume01) * perceptualGain(this.master01) * 0.9 * trimFor(id) * ch.fade);
+    // Master is linear (not perceptual again): squaring both curves
+    // put quiet sounds (birds 20%, mumbling/cats 30%) at ~1-2% gain,
+    // inaudible on a phone (Iman: cats/birds/humans don't work).
+    return Math.min(1, perceptualGain(ch.volume01) * this.master01 * trimFor(id) * ch.fade);
   }
 
   private applyVolume(ch: Channel) {
