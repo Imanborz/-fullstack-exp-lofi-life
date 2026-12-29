@@ -19,6 +19,8 @@ export const SOUND_LABELS: Record<string, string> = {
   'plane-cabin': 'Plane cabin', 'plane-flying': 'Flying plane', 'plane-quiet': 'Quiet plane',
   'tram-cozy': 'Cozy tram', 'tram-full': 'Full tram', 'tram-silent': 'Silent tram',
   'train-empty': 'Empty train', 'train-cozy': 'Cozy train',
+  'boat-cozy': 'Cozy boat', 'boat-sailing': 'Sailing boat', 'boat-pirate': 'Pirate ship',
+  'boat-cruise': 'Cruise lounge', 'car-driving': 'Driving car',
 };
 
 export interface RoomSoundContext {
@@ -39,6 +41,7 @@ const SOUND_TRIM: Record<string, number> = {
   'bus-cozy': 0.75, 'bus-noisy': 0.7, 'plane-cabin': 0.75, 'plane-flying': 0.7,
   'plane-quiet': 0.75, 'tram-cozy': 0.75, 'tram-full': 0.7, 'tram-silent': 0.75,
   'train-empty': 0.75, 'train-cozy': 0.75,
+  'boat-cozy': 0.75, 'boat-sailing': 0.75, 'boat-pirate': 0.75, 'boat-cruise': 0.75, 'car-driving': 0.75,
 };
 const trimFor = (id: string) => SOUND_TRIM[id] ?? 0.8;
 
@@ -145,6 +148,11 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
     case 'tram-silent': return [{ file: 'tram-silent', kind: 'loop' }];
     case 'train-empty': return [{ file: 'train-empty', kind: 'loop' }];
     case 'train-cozy': return [{ file: 'train-cozy', kind: 'loop' }];
+    case 'boat-cozy': return [{ file: 'boat-cozy', kind: 'loop' }];
+    case 'boat-sailing': return [{ file: 'boat-sailing', kind: 'loop' }];
+    case 'boat-pirate': return [{ file: 'boat-pirate', kind: 'loop' }];
+    case 'boat-cruise': return [{ file: 'boat-cruise', kind: 'loop' }];
+    case 'car-driving': return [{ file: 'car-driving', kind: 'loop' }];
     case 'kitchen': return [{ file: 'cooking', kind: 'loop' }]; // legacy id
     case 'crickets': return [{ file: 'crickets-1', kind: 'loop' }];
     case 'forest': return [{ file: 'forest-1', kind: 'loop' }];

@@ -2663,7 +2663,7 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "traffic",
+   "car-driving",
    "wind"
   ]
  },
@@ -2809,7 +2809,7 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "waves",
+   "boat-cozy",
    "wind"
   ]
  },
@@ -2825,7 +2825,7 @@ export const ROOMS: RoomDef[] = [
    "wind"
   ],
   "sounds": [
-   "waves",
+   "boat-sailing",
    "wind"
   ]
  },
@@ -2842,7 +2842,7 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "waves",
+   "boat-pirate",
    "wind"
   ]
  },
@@ -2858,7 +2858,7 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "waves",
+   "boat-cruise",
    "wind"
   ]
  },

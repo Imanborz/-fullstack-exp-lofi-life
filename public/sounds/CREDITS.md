@@ -59,6 +59,11 @@ true peak -3 dB) for use as quiet room ambience. No synthesized sounds are used.
 | `tram-full.mp3` (300s) | Tram ride in Wrocław / Poland | https://freesound.org/people/jacekksiazek/sounds/397800/ | CC0 1.0 | long segment from 45s, no ping-pong, fade seam |
 | `train-empty.mp3` (300s) | trainride inside recording | https://freesound.org/people/gecop/sounds/525057/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
 | `train-cozy.mp3` (300s) | Subway Train Ambience, Brooklyn to Manhattan | https://freesound.org/people/gravity_proof/sounds/569165/ | CC0 1.0 | long segment from 420s (variant offset), no ping-pong, fade seam |
+| `boat-cozy.mp3` (300s) | Kadıköy ferry, back of boat | https://freesound.org/people/fielastro/sounds/250508/ | CC0 1.0 | long segment from 45s (Iman pick), no ping-pong, fade seam |
+| `boat-sailing.mp3` (300s) | Kadıköy ferry, back of boat | https://freesound.org/people/fielastro/sounds/250508/ | CC0 1.0 | long segment from 5:18/318s (Iman pick), no ping-pong, fade seam |
+| `boat-cruise.mp3` (300s) | Kadıköy ferry, back of boat | https://freesound.org/people/fielastro/sounds/250508/ | CC0 1.0 | long segment from 600s (interim until Iman picks), no ping-pong, fade seam |
+| `boat-pirate.mp3` (300s) | Large Wooden Ship | https://freesound.org/people/PimFeijen/sounds/195193/ | CC0 1.0 | long segment from 40s (Iman pick), no ping-pong, fade seam |
+| `car-driving.mp3` (300s) | Interior car drive at night | https://freesound.org/people/tickle_feet_frida/sounds/847650/ | CC0 1.0 | long segment from 40s (Iman pick), no ping-pong, fade seam |
 
 Preview MP3s were downloaded from the Freesound CDN URLs listed in the
 candidate research file; originals remain at the source pages above.
@@ -68,6 +73,6 @@ reversed (A->B, B->A), so both the midpoint and the loop point are
 sample-continuous with no abrupt restart. Sounds where reversal would be
 audibly unnatural (birdsong, crowd/cafe chatter) instead use a 10s
 equal-power crossfade loop. Long activity recordings (kitchen, sports,
-cafe, traffic, train, city, pool/lake, transport bus/plane/tram/train; 2026-12-29) are 5-minute natural
+cafe, traffic, train, city, pool/lake, transport bus/plane/tram/train/boat/car; 2026-12-29) are 5-minute natural
 segments with only a gentle fade at the loop seam — never ping-pong;
 ping-pong is kept only for natural sounds (wind, rain/water, fire). One-shots (pages, thunder, ball) are unchanged.
