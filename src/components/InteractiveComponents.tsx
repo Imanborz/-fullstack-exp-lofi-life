@@ -330,6 +330,147 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
   );
 };
 
+// --- Prayer mat widget: 3 reference designs, colour picker (patterns always visible) ---
+type MatDesign = 'ornate' | 'quilted' | 'rolled';
+const MAT_CYCLE: MatDesign[] = ['ornate', 'quilted', 'rolled'];
+const MAT_DEFAULTS: Record<MatDesign, string> = { ornate: '#5e1224', quilted: '#1450c8', rolled: '#e8dcc8' };
+
+const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart, onRotateMouseDown, onRotateTouchStart, onRotateReset }: {
+  state: ComponentState; isDragging: boolean; tooltip: string;
+  onOpen: () => void;
+  onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
+  onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
+  onRotateMouseDown: (e: React.MouseEvent) => void; onRotateTouchStart: (e: React.TouchEvent) => void;
+  onRotateReset: () => void;
+}) => {
+  const { t } = useTranslation();
+  const key = 'prayer-mat-style-v1';
+  const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+  const [design, setDesign] = useState<MatDesign>(() => { const v = load(); return MAT_CYCLE.includes(v.design) ? v.design : 'ornate'; });
+  const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : MAT_DEFAULTS[MAT_CYCLE.includes(v.design) ? v.design as MatDesign : 'ornate']; });
+  const [custom, setCustom] = useState<boolean>(() => load().custom === true);
+  const [showColours, setShowColours] = useState(false);
+  const save = (d: MatDesign, c: string, cu: boolean) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu })); } catch { /* ignore */ } };
+  const cycleDesign = () => {
+    const next = MAT_CYCLE[(MAT_CYCLE.indexOf(design) + 1) % MAT_CYCLE.length];
+    const c = custom ? colour : MAT_DEFAULTS[next];
+    setDesign(next); setColour(c); setShowColours(false); save(next, c, custom);
+  };
+  const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true); };
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
+  const dark = luminance(colour) < 0.55;
+  const pat = dark ? mix(colour, 255, 0.78) : mix(colour, 0, 0.42);       // main pattern
+  const patSoft = dark ? mix(colour, 255, 0.45) : mix(colour, 0, 0.22);   // soft pattern
+  const deep = mix(colour, 0, 0.38);
+  const light = mix(colour, 255, 0.22);
+  const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
+  const nextDesign = MAT_CYCLE[(MAT_CYCLE.indexOf(design) + 1) % MAT_CYCLE.length];
+  const fringe = (x0: number, x1: number, y: number, len: number, c: string) =>
+    Array.from({ length: Math.floor((x1 - x0) / 4) + 1 }, (_, i) => (
+      <line key={i} x1={x0 + i * 4} y1={y} x2={x0 + i * 4} y2={y + len} stroke={c} strokeWidth="1.6" strokeLinecap="round" />
+    ));
+  return (
+    <div className="group absolute cursor-move z-30 select-none"
+      style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
+      onMouseDown={onMouseDown}
+      onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
+     <div className="relative" style={{ transform: `rotate(${state.rotation}deg)`, transformOrigin: 'center center' }}>
+      <button type="button" aria-label={t(`mat.design.${nextDesign}`)} title={t(`mat.design.${nextDesign}`)} className={`${btn} -top-2 -left-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleDesign(); }}>
+        <Layers className="w-3 h-3" />
+      </button>
+      <button type="button" aria-label={t('mat.colour')} title={t('mat.colour')} className={`${btn} -top-2 -right-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        <Palette className="w-3 h-3" />
+      </button>
+      {showColours && (
+        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
+          <div className="flex flex-wrap gap-1.5 justify-center">
+            {BOOK_PRESETS.map(c => (
+              <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
+                className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
+            ))}
+            <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
+              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }} title={t('book.colour.custom')}>
+              <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
+                className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('book.colour.custom')} />
+            </label>
+          </div>
+        </div>
+      )}
+      {design === 'ornate' && (
+        <svg viewBox="0 0 112 84" className="w-20 h-[60px] sm:w-28 sm:h-[84px] drop-shadow-lg" role="img" aria-label={tooltip}>
+          <defs>
+            <pattern id="matOrnate" width="10" height="10" patternUnits="userSpaceOnUse">
+              <path d="M5 1 L9 5 L5 9 L1 5 Z" fill="none" stroke={pat} strokeWidth="1" />
+              <circle cx="5" cy="5" r="1.1" fill={pat} />
+            </pattern>
+          </defs>
+          <rect x="3" y="2" width="106" height="72" rx="3" fill={colour} stroke={deep} strokeWidth="2" />
+          <rect x="7" y="6" width="98" height="64" fill="url(#matOrnate)" opacity="0.95" />
+          <rect x="7" y="6" width="98" height="64" fill="none" stroke={pat} strokeWidth="1.4" />
+          <path d="M34 66 L34 30 Q34 16 56 10 Q78 16 78 30 L78 66 Z" fill={deep} stroke={pat} strokeWidth="1.6" />
+          <path d="M40 66 L40 32 Q40 21 56 16 Q72 21 72 32 L72 66 Z" fill="none" stroke={patSoft} strokeWidth="1.2" />
+          <path d="M56 26 l4 6 -4 6 -4 -6 Z M56 44 l3 4.5 -3 4.5 -3 -4.5 Z" fill={patSoft} />
+          {fringe(6, 106, 74, 7, deep)}
+        </svg>
+      )}
+      {design === 'quilted' && (
+        <svg viewBox="0 0 112 84" className="w-20 h-[60px] sm:w-28 sm:h-[84px] drop-shadow-lg" role="img" aria-label={tooltip}>
+          <defs>
+            <pattern id="matQuilt" width="18" height="13" patternUnits="userSpaceOnUse">
+              <path d="M0 9 Q4.5 2 9 6 Q13.5 2 18 9 Q13.5 13 9 10 Q4.5 13 0 9 Z" fill={light} fillOpacity="0.35" stroke={deep} strokeWidth="1" />
+            </pattern>
+            <clipPath id="matArch"><path d="M14 74 L14 34 Q14 20 34 15 Q46 5 56 3 Q66 5 78 15 Q98 20 98 34 L98 74 Z" /></clipPath>
+          </defs>
+          <path d="M14 74 L14 34 Q14 20 34 15 Q46 5 56 3 Q66 5 78 15 Q98 20 98 34 L98 74 Z" fill={colour} stroke={deep} strokeWidth="2" />
+          <g clipPath="url(#matArch)"><rect x="12" y="2" width="88" height="74" fill="url(#matQuilt)" /></g>
+          <path d="M19 71 L19 35 Q19 23 36 19 Q47 10 56 8 Q65 10 76 19 Q93 23 93 35 L93 71" fill="none" stroke={pat} strokeWidth="1.4" />
+          <line x1="56" y1="3" x2="56" y2="-2" stroke={deep} strokeWidth="2" />
+          <circle cx="56" cy="3" r="2.4" fill={deep} />
+          {fringe(16, 96, 74, 7, patSoft)}
+        </svg>
+      )}
+      {design === 'rolled' && (
+        <svg viewBox="0 0 112 84" className="w-20 h-[60px] sm:w-28 sm:h-[84px] drop-shadow-lg" role="img" aria-label={tooltip}>
+          <defs>
+            <pattern id="matFloral" width="14" height="14" patternUnits="userSpaceOnUse">
+              <g fill={patSoft}>
+                <circle cx="7" cy="4" r="2" /><circle cx="4" cy="7" r="2" /><circle cx="10" cy="7" r="2" /><circle cx="7" cy="10" r="2" />
+              </g>
+              <circle cx="7" cy="7" r="1.4" fill={pat} />
+            </pattern>
+            <linearGradient id="matRoll" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={light} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={deep} />
+            </linearGradient>
+          </defs>
+          <g transform="rotate(-14 56 42)">
+            <rect x="18" y="24" width="82" height="36" rx="4" fill="url(#matRoll)" stroke={deep} strokeWidth="1.6" />
+            <rect x="24" y="24" width="20" height="36" fill="url(#matFloral)" opacity="0.9" />
+            <rect x="74" y="24" width="20" height="36" fill="url(#matFloral)" opacity="0.9" />
+            <rect x="44" y="24" width="30" height="36" fill={pat} fillOpacity="0.35" />
+            <path d="M48 30 q5 -4 10 0 q5 4 10 0 M48 54 q5 4 10 0 q5 -4 10 0" fill="none" stroke={pat} strokeWidth="1.3" />
+            <ellipse cx="18" cy="42" rx="7" ry="18" fill={light} stroke={deep} strokeWidth="1.6" />
+            <ellipse cx="18" cy="42" rx="4.4" ry="12" fill="none" stroke={patSoft} strokeWidth="1.6" />
+            <ellipse cx="18" cy="42" rx="2" ry="6" fill="none" stroke={deep} strokeWidth="1.4" />
+            {Array.from({ length: 8 }, (_, i) => (
+              <line key={i} x1="100" y1={27 + i * 4.4} x2="107" y2={27 + i * 4.4} stroke={patSoft} strokeWidth="1.8" strokeLinecap="round" />
+            ))}
+          </g>
+        </svg>
+      )}
+      <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
+      <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
+      <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
+        {tooltip}
+      </div>
+     </div>
+    </div>
+  );
+};
+
 interface InteractiveComponentsProps {
   roomId: string;
   /** Scene pan offset: widget positions are stored scene-relative
@@ -735,41 +876,13 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Prayer Mat Component */}
       {prayerMat.visible && (
-        <div
-          className="group absolute cursor-move z-30 select-none"
-          style={{
-            left: prayerMat.position.x + pan.x,
-            top: prayerMat.position.y + pan.y,
-            transform: `scale(${prayerMat.scale * (dragState === 'prayerMat' ? 1.05 : 1)})`, transformOrigin: 'top left',
-            touchAction: 'none'
-          }}
+        <PrayerMatWidget tooltip={t('component.prayers.tooltip')}
+          state={{ ...prayerMat, position: { x: prayerMat.position.x + pan.x, y: prayerMat.position.y + pan.y } }} isDragging={dragState === 'prayerMat'}
+          onOpen={() => { if (!hasDragged) setShowPrayerTimes(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'prayerMat', prayerMat.position)}
-          onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); handleTouchStart(e, 'prayerMat', prayerMat.position); }}
-          onClick={() => { if (!hasDragged) setShowPrayerTimes(true); }}
-        >
-         <div className="relative" style={{ transform: `rotate(${prayerMat.rotation}deg)`, transformOrigin: 'center center' }}>
-          <div className="w-16 h-14 sm:w-28 sm:h-20 bg-gradient-to-br from-emerald-700 via-emerald-600 to-emerald-800 rounded-lg shadow-lg border-2 border-emerald-900 relative overflow-hidden hover:shadow-xl transition-shadow">
-            {/* Prayer mat pattern */}
-            <div className="absolute inset-1 border border-emerald-400 rounded">
-              <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-                <div className="w-6 h-6 sm:w-10 sm:h-10 border border-emerald-300 rounded-full opacity-60"></div>
-                <div className="absolute top-1/2 left-1/2 w-3 h-3 sm:w-5 sm:h-5 border border-emerald-200 rounded-full transform -translate-x-1/2 -translate-y-1/2 opacity-80"></div>
-              </div>
-              {/* Decorative corners */}
-              <div className="absolute top-0 left-0 w-2 h-2 sm:w-3 sm:h-3 border-r border-b border-emerald-300 opacity-60"></div>
-              <div className="absolute top-0 right-0 w-2 h-2 sm:w-3 sm:h-3 border-l border-b border-emerald-300 opacity-60"></div>
-              <div className="absolute bottom-0 left-0 w-2 h-2 sm:w-3 sm:h-3 border-r border-t border-emerald-300 opacity-60"></div>
-              <div className="absolute bottom-0 right-0 w-2 h-2 sm:w-3 sm:h-3 border-l border-t border-emerald-300 opacity-60"></div>
-            </div>
-          </div>
-          <RotateHandle onMouseDown={rotateMouseDown('prayerMat', prayerMat.rotation)} onTouchStart={rotateTouchStart('prayerMat', prayerMat.rotation)} onReset={rotateReset('prayerMat')} />
-          <ResizeHandle onMouseDown={resizeMouseDown('prayerMat', prayerMat.scale)} onTouchStart={resizeTouchStart('prayerMat', prayerMat.scale)} />
-          {/* Tooltip */}
-          <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
-            {t('component.prayers.tooltip')}
-          </div>
-         </div>
-        </div>
+          onTouchStart={(e) => handleTouchStart(e, 'prayerMat', prayerMat.position)}
+          onResizeMouseDown={resizeMouseDown('prayerMat', prayerMat.scale)} onResizeTouchStart={resizeTouchStart('prayerMat', prayerMat.scale)}
+          onRotateMouseDown={rotateMouseDown('prayerMat', prayerMat.rotation)} onRotateTouchStart={rotateTouchStart('prayerMat', prayerMat.rotation)} onRotateReset={rotateReset('prayerMat')} />
       )}
 
       {/* Books: Qur'an / Bukhari / Muslim */}
