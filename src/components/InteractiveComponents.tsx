@@ -610,8 +610,8 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
       <path d="M16 12 Q40 6 64 12 Q72 16 70 44 Q68 72 55 81 Q40 88 25 81 Q12 72 10 44 Q8 16 16 12 Z" fill="#111" />
       <rect x="18" y="18" width="44" height="20" rx="3" fill="#cfe3d2" />
       <text x="58" y="34" textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize="16" fill="#1a2b1e">{count}</text>
-      <text x="22" y="48" fontSize="6.5" fill="#fff">RESET</text>
-      <text x="52" y="48" fontSize="6.5" fill="#fff">LED</text>
+      <text x="26" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">RESET</text>
+      <text x="54" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">RECORD</text>
       <circle cx="26" cy="55" r="4.5" fill={light} stroke={deep} />
       <circle cx="54" cy="55" r="4.5" fill={light} stroke={deep} />
       <circle cx="40" cy="66" r="10" fill={colour} stroke={light} strokeWidth="1.5" />
@@ -638,16 +638,16 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
   );
 
   const actionBtn = "px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white text-sm font-semibold cursor-pointer";
-  const controls = (
-    <div className="mt-3">
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" className={actionBtn} onClick={reset}>{t('dhikr.reset')}</button>
-        <button type="button" className={actionBtn} onClick={() => setShowRecord(v => !v)}>{t('dhikr.record')}</button>
-      </div>
-      {showRecord && <div className="text-center text-amber-200 text-sm font-semibold mt-2">{t('dhikr.record')}: {record}</div>}
+  // Examples sit directly under the counter in every format. The digital
+  // format's RESET / RECORD / COUNT buttons are integrated in the device
+  // body, so it gets no extra reset/record row below; the bead formats keep
+  // their reset/record buttons under the count, above Examples.
+  const examplesBlock = (
+    <>
       <button type="button" className={`${actionBtn} w-full mt-2`} onClick={() => setShowExamples(v => !v)}>{t('dhikr.examples')}</button>
+      {showRecord && <div className="text-center text-amber-200 text-sm font-semibold mt-2">{t('dhikr.record')}: {record}</div>}
       {showExamples && (
-        <div className="mt-3 max-h-64 overflow-y-auto rounded-xl bg-black/40 border border-white/15 p-3 space-y-3">
+        <div className="mt-2 max-h-64 overflow-y-auto rounded-xl bg-black/40 border border-white/15 p-3 space-y-3">
           <div className="text-center text-white font-bold">{t('dhikr.examples.title')}</div>
           {DHIKR_EXAMPLES.map((ex, i) => (
             <div key={ex.tr} className="text-center">
@@ -659,6 +659,15 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
           <div className="text-center text-white/60 text-xs italic pt-1">{t('dhikr.examples.verse')}</div>
         </div>
       )}
+    </>
+  );
+  const beadControls = (
+    <div className="mt-1">
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" className={actionBtn} onClick={reset}>{t('dhikr.reset')}</button>
+        <button type="button" className={actionBtn} onClick={() => setShowRecord(v => !v)}>{t('dhikr.record')}</button>
+      </div>
+      {examplesBlock}
     </div>
   );
 
@@ -707,11 +716,12 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
               className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer">✕</button>
           </div>
           {design === 'digital' ? (
-            <div className="mt-3 mx-auto w-52 rounded-[2.2rem] p-3 shadow-xl" style={{ background: `linear-gradient(160deg, ${light}, ${colour} 45%, ${deep})` }}>
+            <div className="mt-2 mx-auto w-52 rounded-[2.2rem] p-3 shadow-xl" style={{ background: `linear-gradient(160deg, ${light}, ${colour} 45%, ${deep})` }}>
               <div className="rounded-[1.7rem] bg-[#111] px-3 pt-3 pb-4">
                 <div className="rounded-md bg-[#cfe3d2] px-2 py-1 text-right font-mono font-bold text-4xl text-[#1a2b1e] leading-none">{count}</div>
-                <div className="flex justify-between text-white text-[10px] font-semibold mt-2 px-1">
-                  <span>{t('dhikr.reset').toUpperCase()}</span><span>LED</span>
+                <div className="grid grid-cols-2 text-white text-[10px] font-semibold tracking-wide mt-2 px-1">
+                  <span className="truncate">{t('dhikr.reset').toUpperCase()}</span>
+                  <span className="truncate text-right">{t('dhikr.record').toUpperCase()}</span>
                 </div>
                 <div className="flex items-center justify-between mt-1 px-1">
                   <button type="button" aria-label={t('dhikr.reset')} onClick={reset}
@@ -727,9 +737,9 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
             </div>
           ) : (
             <>
-              <div className="text-center text-white font-mono font-bold text-5xl mt-3 leading-none">{count}</div>
+              <div className="text-center text-white font-mono font-bold text-5xl mt-2 leading-none">{count}</div>
               {/* Bead string: click the centre bead, it slides left, next comes from the right */}
-              <div className="relative h-28 mt-2 overflow-hidden" aria-label={t('dhikr.count')}>
+              <div className="relative h-24 mt-1 overflow-hidden" aria-label={t('dhikr.count')}>
                 <div className="absolute left-0 right-0 top-1/2 h-0.5 -translate-y-1/2 bg-white/25" />
                 {Array.from({ length: 6 }, (_, k) => count - 2 + k).map(i => {
                   const rel = i - count;
@@ -758,7 +768,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
               </div>
             </>
           )}
-          {controls}
+          {design === 'digital' ? examplesBlock : beadControls}
         </div>
       </div>
     )}
