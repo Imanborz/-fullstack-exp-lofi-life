@@ -1,6 +1,6 @@
 import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Book, BookOpen, Circle, Layers, Palette, Play, RotateCw, Square } from 'lucide-react';
+import { Book, BookOpen, Circle, Layers, Palette, PanelLeft, PanelRight, Play, RotateCw, Square } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
 import { IslamicCalendar } from './IslamicCalendar';
@@ -372,6 +372,146 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
           {playing && <g><circle cx="20" cy="9" r="5.5" fill="#22c55e" className="animate-pulse" /><path d="M18.2 6.4 L22.8 9 L18.2 11.6 Z" fill="#fff" /></g>}
         </svg>
       )}
+      <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
+      <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
+     </div>
+    </div>
+  );
+};
+
+
+// --- Calendar widget: front / left-wall / right-wall hanging perspective, colour picker ---
+type CalendarShape = 'front' | 'left-wall' | 'right-wall';
+const CALENDAR_CYCLE: CalendarShape[] = ['front', 'left-wall', 'right-wall'];
+
+const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart, onRotateMouseDown, onRotateTouchStart, onRotateReset }: {
+  state: ComponentState; isDragging: boolean;
+  onOpen: () => void;
+  onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
+  onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
+  onRotateMouseDown: (e: React.MouseEvent) => void; onRotateTouchStart: (e: React.TouchEvent) => void;
+  onRotateReset: () => void;
+}) => {
+  const { t, language } = useTranslation();
+  const [date] = useState(() => new Date());
+  const key = 'calendar-style-v1';
+  const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+  const [shape, setShape] = useState<CalendarShape>(() => { const v = load(); return CALENDAR_CYCLE.includes(v.shape) ? v.shape : 'front'; });
+  const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : '#b91c1c'; });
+  const [showColours, setShowColours] = useState(false);
+  const save = (sh: CalendarShape, c: string) => { try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c })); } catch { /* ignore */ } };
+  const cycleShape = () => {
+    const next = CALENDAR_CYCLE[(CALENDAR_CYCLE.indexOf(shape) + 1) % CALENDAR_CYCLE.length];
+    setShape(next); setShowColours(false); save(next, colour);
+  };
+  const pickColour = (c: string) => { setColour(c); save(shape, c); };
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
+  const dark = luminance(colour) < 0.55;
+  const headerText = dark ? '#ffffff' : mix(colour, 0, 0.62);
+  const accent = dark ? mix(colour, 0, 0.18) : mix(colour, 0, 0.45);
+  const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
+  const nextShape = CALENDAR_CYCLE[(CALENDAR_CYCLE.indexOf(shape) + 1) % CALENDAR_CYCLE.length];
+  // True 3D perspective: on the left wall the near (left) edge is
+  // full-height and the far (right) edge recedes smaller; mirrored
+  // for the right wall. Layered page backs + a soft wall shadow
+  // sit behind the front page in the same 3D space.
+  const tilt = shape === 'left-wall' ? 40 : shape === 'right-wall' ? -40 : 0;
+  const plane = (z: number, extra = '') => ({
+    transform: `perspective(460px) rotateY(${tilt}deg) translateZ(${z}px) ${extra}`,
+    transformOrigin: 'center center',
+    transition: 'transform 0.35s ease',
+  } as React.CSSProperties);
+  return (
+    <div className="group absolute cursor-move z-30 select-none"
+      style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
+      onMouseDown={onMouseDown}
+      onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
+     <div className="relative" style={{ transform: `rotate(${state.rotation}deg)`, transformOrigin: 'center center' }}>
+      <button type="button" aria-label={t(`calendar.shape.${nextShape}`)} className={`${btn} -top-2 -left-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleShape(); }}>
+        {nextShape === 'left-wall' ? <PanelLeft className="w-3 h-3" /> : nextShape === 'right-wall' ? <PanelRight className="w-3 h-3" /> : <Square className="w-3 h-3" />}
+      </button>
+      <button type="button" aria-label={t('calendar.colour')} className={`${btn} -top-2 -right-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        <Palette className="w-3 h-3" />
+      </button>
+      {showColours && (
+        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
+          <div className="flex flex-wrap gap-1.5 justify-center">
+            {BOOK_PRESETS.map(c => (
+              <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
+                className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
+            ))}
+            <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
+              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
+              <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
+                className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('calendar.colour.custom')} />
+            </label>
+          </div>
+        </div>
+      )}
+      <div className="relative w-14 h-[68px] sm:w-20 sm:h-24" style={{ transformStyle: 'preserve-3d' }}>
+        {/* soft shadow cast on the wall */}
+        <div aria-hidden className="absolute inset-[4px] rounded-md bg-black/35 blur-[6px]"
+          style={plane(-14, shape === 'front' ? 'translate(3px,5px)' : `translate(${shape === 'left-wall' ? 7 : -7}px,6px)`)} />
+        {/* stacked page backs (thickness) */}
+        <div aria-hidden className="absolute inset-[3px] rounded-md border border-[#c9b98f] bg-[#e2d5b6]" style={plane(-7, shape === 'front' ? 'rotate(2deg)' : '')} />
+        <div aria-hidden className="absolute inset-[2px] rounded-md border border-[#c9b98f] bg-[#efe5cd]" style={plane(-3.5, shape === 'front' ? 'rotate(-1.6deg)' : '')} />
+        <svg viewBox="0 0 80 96" className="absolute inset-0 w-full h-full drop-shadow-xl" style={plane(0)} role="img" aria-label={date.toLocaleDateString(language)}>
+          <defs>
+            <linearGradient id="cal-header" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={mix(colour, 255, 0.24)} /><stop offset="55%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.42)} />
+            </linearGradient>
+            <linearGradient id="cal-paper" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#fffdf6" /><stop offset="70%" stopColor="#f7f1e2" /><stop offset="100%" stopColor="#e9dfc9" />
+            </linearGradient>
+            <linearGradient id="cal-ring" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#6b7280" /><stop offset="45%" stopColor="#e5e7eb" /><stop offset="100%" stopColor="#4b5563" />
+            </linearGradient>
+            {/* side shading so the receding edge reads darker, like a real wall hanging */}
+            <linearGradient id="cal-shade" x1="0" y1="0" x2="1" y2="0">
+              {shape === 'left-wall'
+                ? <><stop offset="0%" stopColor="#ffffff" stopOpacity="0.14" /><stop offset="55%" stopColor="#000000" stopOpacity="0" /><stop offset="100%" stopColor="#000000" stopOpacity="0.34" /></>
+                : shape === 'right-wall'
+                ? <><stop offset="0%" stopColor="#000000" stopOpacity="0.34" /><stop offset="45%" stopColor="#000000" stopOpacity="0" /><stop offset="100%" stopColor="#ffffff" stopOpacity="0.14" /></>
+                : <><stop offset="0%" stopColor="#000000" stopOpacity="0.06" /><stop offset="50%" stopColor="#ffffff" stopOpacity="0.05" /><stop offset="100%" stopColor="#000000" stopOpacity="0.08" /></>}
+            </linearGradient>
+          </defs>
+          {/* main page */}
+          <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-paper)" stroke="#c9b98f" strokeWidth="0.9" />
+          {/* coloured header */}
+          <path d="M8 15 Q8 10 14 10 L66 10 Q72 10 72 15 L72 34 L8 34 Z" fill="url(#cal-header)" />
+          <path d="M14 10 L40 10 L26 34 L10 34 Z" fill="#fff" opacity="0.13" />
+          <line x1="8" y1="34" x2="72" y2="34" stroke={mix(colour, 0, 0.45)} strokeWidth="1.4" />
+          <line x1="8" y1="35.6" x2="72" y2="35.6" stroke="#d8c9a3" strokeWidth="0.8" />
+          {/* spiral rings + holes */}
+          {[16, 28, 40, 52, 64].map(cx => (
+            <g key={cx}>
+              <circle cx={cx} cy="15" r="2.4" fill={mix(colour, 0, 0.55)} />
+              <path d={`M${cx - 3.4} 15 Q${cx - 3.4} 3 ${cx} 3 Q${cx + 3.4} 3 ${cx + 3.4} 15`} fill="none" stroke="url(#cal-ring)" strokeWidth="2.6" strokeLinecap="round" />
+              <path d={`M${cx - 3.4} 15 Q${cx - 3.4} 3 ${cx} 3`} fill="none" stroke="#fff" strokeWidth="0.8" opacity="0.65" strokeLinecap="round" />
+            </g>
+          ))}
+          <text x="40" y="29" textAnchor="middle" fontSize="11" fontWeight="bold" letterSpacing="2" fill={headerText} style={{ textShadow: dark ? '0 1px 2px rgba(0,0,0,.6)' : 'none' }}>
+            {date.toLocaleDateString(language, { month: 'short' }).toUpperCase()}
+          </text>
+          {/* faint week grid */}
+          {[76, 81].map(y => <line key={y} x1="14" y1={y} x2="66" y2={y} stroke="#d9cdb0" strokeWidth="0.7" />)}
+          {[24, 34, 44, 54].map(x => <line key={x} x1={x} y1="72" x2={x} y2="84" stroke="#e2d6ba" strokeWidth="0.6" />)}
+          <text x="40" y="47" textAnchor="middle" fontSize="8.5" fill={accent} letterSpacing="1.5">
+            {date.toLocaleDateString(language, { weekday: 'short' }).toUpperCase()}
+          </text>
+          <text x="40" y="70" textAnchor="middle" fontSize="30" fontWeight="bold" fill="#292524">{date.getDate()}</text>
+          <text x="40" y="84" textAnchor="middle" fontSize="8.5" fill={accent}>{date.getFullYear()}</text>
+          {/* curled corner */}
+          <path d="M72 76 L60 88 L72 88 Z" fill="#e3d5b4" stroke="#c9b98f" strokeWidth="0.6" />
+          <path d="M72 76 L60 88 L66 82 Q70 79 72 76 Z" fill="#fffdf6" opacity="0.8" />
+          {/* perspective shading over the whole page */}
+          <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-shade)" />
+        </svg>
+      </div>
       <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
@@ -1239,7 +1379,6 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     });
   });
 
-  const [calendarTime] = useState(new Date()); // static for calendar date display
 
   // Keep a ref to all positions for stable saveAllPositions
   const positionsRef = useRef({ clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls, dhikr });
@@ -1513,69 +1652,13 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Calendar Component */}
       {calendar.visible && (
-        <div
-          className="group absolute cursor-move z-30 select-none"
-          style={{
-            left: calendar.position.x + pan.x,
-            top: calendar.position.y + pan.y,
-            transform: `scale(${calendar.scale * (dragState === 'calendar' ? 1.05 : 1)})`, transformOrigin: 'top left',
-            touchAction: 'none'
-          }}
+        <CalendarWidget
+          state={{ ...calendar, position: { x: calendar.position.x + pan.x, y: calendar.position.y + pan.y } }} isDragging={dragState === 'calendar'}
+          onOpen={() => { if (!hasDragged) setShowCalendar(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'calendar', calendar.position)}
-          onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); handleTouchStart(e, 'calendar', calendar.position); }}
-          onClick={() => { if (!hasDragged) setShowCalendar(true); }}
-        >
-          <div className="relative" style={{ transform: `rotate(${calendar.rotation}deg)`, transformOrigin: 'center center' }}>
-            <svg viewBox="0 0 80 96" className="w-14 h-[68px] sm:w-20 sm:h-24 drop-shadow-xl" role="img" aria-label={calendarTime.toLocaleDateString(language)}>
-              <defs>
-                <linearGradient id="cal-header" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#dc2626" /><stop offset="55%" stopColor="#b91c1c" /><stop offset="100%" stopColor="#7f1d1d" />
-                </linearGradient>
-                <linearGradient id="cal-paper" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#fffdf6" /><stop offset="70%" stopColor="#f7f1e2" /><stop offset="100%" stopColor="#e9dfc9" />
-                </linearGradient>
-                <linearGradient id="cal-ring" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#6b7280" /><stop offset="45%" stopColor="#e5e7eb" /><stop offset="100%" stopColor="#4b5563" />
-                </linearGradient>
-              </defs>
-              <ellipse cx="42" cy="93" rx="34" ry="3.2" fill="#000" opacity="0.35" />
-              {/* stacked pages behind */}
-              <rect x="9" y="12" width="64" height="78" rx="4" fill="#e7dcc2" stroke="#c9b98f" transform="rotate(2 41 51)" />
-              <rect x="7" y="11" width="64" height="78" rx="4" fill="#f1e8d2" stroke="#c9b98f" transform="rotate(-1.6 39 50)" />
-              {/* main page */}
-              <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-paper)" stroke="#c9b98f" strokeWidth="0.9" />
-              {/* red header */}
-              <path d="M8 15 Q8 10 14 10 L66 10 Q72 10 72 15 L72 34 L8 34 Z" fill="url(#cal-header)" />
-              <path d="M14 10 L40 10 L26 34 L10 34 Z" fill="#fff" opacity="0.13" />
-              <line x1="8" y1="34" x2="72" y2="34" stroke="#7f1d1d" strokeWidth="1.4" />
-              <line x1="8" y1="35.6" x2="72" y2="35.6" stroke="#d8c9a3" strokeWidth="0.8" />
-              {/* spiral rings + holes */}
-              {[16, 28, 40, 52, 64].map(cx => (
-                <g key={cx}>
-                  <circle cx={cx} cy="15" r="2.4" fill="#5b0f0f" />
-                  <path d={`M${cx - 3.4} 15 Q${cx - 3.4} 3 ${cx} 3 Q${cx + 3.4} 3 ${cx + 3.4} 15`} fill="none" stroke="url(#cal-ring)" strokeWidth="2.6" strokeLinecap="round" />
-                  <path d={`M${cx - 3.4} 15 Q${cx - 3.4} 3 ${cx} 3`} fill="none" stroke="#fff" strokeWidth="0.8" opacity="0.65" strokeLinecap="round" />
-                </g>
-              ))}
-              <text x="40" y="29" textAnchor="middle" fontSize="11" fontWeight="bold" letterSpacing="2" fill="#fff" style={{ textShadow: '0 1px 2px rgba(0,0,0,.6)' }}>
-                {calendarTime.toLocaleDateString(language, { month: 'short' }).toUpperCase()}
-              </text>
-              {/* faint week grid */}
-              {[76, 81].map(y => <line key={y} x1="14" y1={y} x2="66" y2={y} stroke="#d9cdb0" strokeWidth="0.7" />)}
-              {[24, 34, 44, 54].map(x => <line key={x} x1={x} y1="72" x2={x} y2="84" stroke="#e2d6ba" strokeWidth="0.6" />)}
-              <text x="40" y="47" textAnchor="middle" fontSize="8.5" fill="#8a7a55" letterSpacing="1.5">
-                {calendarTime.toLocaleDateString(language, { weekday: 'short' }).toUpperCase()}
-              </text>
-              <text x="40" y="70" textAnchor="middle" fontSize="30" fontWeight="bold" fill="#292524">{calendarTime.getDate()}</text>
-              <text x="40" y="84" textAnchor="middle" fontSize="8.5" fill="#8a7a55">{calendarTime.getFullYear()}</text>
-              {/* curled corner */}
-              <path d="M72 76 L60 88 L72 88 Z" fill="#e3d5b4" stroke="#c9b98f" strokeWidth="0.6" />
-              <path d="M72 76 L60 88 L66 82 Q70 79 72 76 Z" fill="#fffdf6" opacity="0.8" />
-            </svg>
-            <RotateHandle onMouseDown={rotateMouseDown('calendar', calendar.rotation)} onTouchStart={rotateTouchStart('calendar', calendar.rotation)} onReset={rotateReset('calendar')} />
-            <ResizeHandle onMouseDown={resizeMouseDown('calendar', calendar.scale)} onTouchStart={resizeTouchStart('calendar', calendar.scale)} />
-          </div>
-        </div>
+          onTouchStart={(e) => handleTouchStart(e, 'calendar', calendar.position)}
+          onResizeMouseDown={resizeMouseDown('calendar', calendar.scale)} onResizeTouchStart={resizeTouchStart('calendar', calendar.scale)}
+          onRotateMouseDown={rotateMouseDown('calendar', calendar.rotation)} onRotateTouchStart={rotateTouchStart('calendar', calendar.rotation)} onRotateReset={rotateReset('calendar')} />
       )}
 
       {/* Prayer Mat Component */}

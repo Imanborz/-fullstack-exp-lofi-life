@@ -119,6 +119,41 @@ const RAIN_WINDOWS: Record<string, [number, number, number, number][]> = {
   'full-tram': [[62, 0, 100, 72]],
 };
 
+/** Snow only falls OUTSIDE too: window/outside areas per snow room
+ *  (percent rects [x1,y1,x2,y2] of the 16:9 image, audited on
+ *  gridded contact sheets 2026-12-29). Flakes render inside
+ *  overflow-hidden containers clipped to these rects, so snow
+ *  never falls inside a closed room. Balcony/outside rooms
+ *  (Antarctica, Iceland, Swiss Alps) clip to the open-air area,
+ *  excluding the cabin wall. A snow room with no entry gets
+ *  no snow. */
+const SNOW_WINDOWS: Record<string, [number, number, number, number][]> = {
+  'snowy-cabin-window': [[45, 5, 72, 62], [74, 5, 84, 62]],
+  'winter-fireplace': [[0, 0, 25, 58], [27, 5, 34, 52]],
+  'ice-hockey': [[0, 0, 20, 52]],
+  'ski-lodge': [[3, 5, 29, 65], [31, 10, 38, 62]],
+  'mountain-lodge': [[43, 15, 49, 52], [52, 8, 96, 58]],
+  'andorra-la-vella': [[7, 12, 24, 52], [63, 10, 93, 42]],
+  'astana': [[33, 6, 43, 55], [45, 3, 76, 58]],
+  'copenhagen': [[10, 0, 58, 56]],
+  'helsinki': [[14, 7, 84, 54]],
+  'kabul': [[21, 25, 27, 52], [29, 12, 57, 54]],
+  'minsk': [[48, 0, 100, 52]],
+  'moscow-snow': [[41, 16, 49, 58], [51, 12, 87, 60]],
+  'new-york-snow': [[0, 15, 55, 64]],
+  'oslo': [[44, 8, 96, 62]],
+  'ottawa': [[49, 4, 79, 52]],
+  'reykjavik': [[34, 3, 95, 58]],
+  'sarajevo': [[8, 14, 38, 62]],
+  'stockholm': [[0, 0, 61, 68]],
+  'tallinn': [[1, 6, 20, 55], [32, 11, 42, 46]],
+  'ulaanbaatar': [[65, 4, 96, 58]],
+  'vilnius': [[20, 8, 47, 48]],
+  'antarctica-aurora': [[18, 0, 100, 100]], // open balcony/outside
+  'iceland-northern-lights': [[18, 0, 100, 100]], // open balcony/outside
+  'swiss-alps': [[0, 28, 18, 62], [20, 10, 100, 100]], // open balcony/outside
+};
+
 /** Subtle animated overlays (rain, snow, aurora, fireplace…) driven by
  *  the room's effect tags. Pure CSS, respects prefers-reduced-motion
  *  via the .room-fx media query in index.css. */
@@ -143,8 +178,12 @@ export const RoomEffects = ({ effects, roomId }: { effects: EffectTag[]; roomId?
           ))}
         </div>
       ))}
-      {effects.includes('snow') && flakes.map((f, i) => (
-        <span key={`s${i}`} className="fx-snow" style={{ left: `${f.left}%`, width: f.size, height: f.size, animationDelay: `${f.delay}s`, animationDuration: `${f.dur}s` }} />
+      {effects.includes('snow') && (roomId ? SNOW_WINDOWS[roomId] ?? [] : []).map(([x1, y1, x2, y2], ri) => (
+        <div key={`sw${ri}`} className="absolute overflow-hidden" style={{ left: `${x1}%`, top: `${y1}%`, width: `${x2 - x1}%`, height: `${y2 - y1}%` }}>
+          {flakes.slice(0, Math.max(10, Math.min(flakes.length, Math.round(flakes.length * (x2 - x1) / 70)))).map((f, i) => (
+            <span key={`s${i}`} className="fx-snow" style={{ left: `${f.left}%`, width: f.size, height: f.size, animationDelay: `${f.delay}s`, animationDuration: `${f.dur}s` }} />
+          ))}
+        </div>
       ))}
       {effects.includes('wind') && <div className="fx-wind" />}
       {effects.includes('fog') && <><div className="fx-fog" /><div className="fx-fog fx-fog-2" /></>}
