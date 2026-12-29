@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/contexts/TranslationContext";
 import { useSound } from "@/contexts/SoundContext";
 import { roomById } from "@/lib/rooms";
-import { ArrowLeft, Moon, SlidersHorizontal, Sun, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Moon, SlidersHorizontal, Star, Sun, Volume2, VolumeX } from "lucide-react";
 import { InteractiveComponents } from "./InteractiveComponents";
 import { InteractiveControlsMenu } from "./InteractiveControlsMenu";
 import { RoomEffects } from "./RoomEffects";
@@ -117,7 +117,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
             className="bg-card/80 hover:bg-card text-card-foreground"
             title={t('filter.favourites')} aria-label={t('filter.favourites')}
             onClick={() => toggle(roomId)}>
-            <Moon className={`w-4 h-4 ${isFavourite(roomId) ? 'fill-amber-400 text-amber-400' : ''}`} />
+            <Star className={`w-4 h-4 ${isFavourite(roomId) ? 'fill-amber-400 text-amber-400' : ''}`} />
           </Button>
           <Button onClick={() => setIsDarkMode((v) => !v)} variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground">

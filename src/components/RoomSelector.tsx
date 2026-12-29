@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from '@/contexts/TranslationContext';
 import { ROOMS, ROOM_CATEGORIES, type RoomCategory } from '@/lib/rooms';
-import { ChevronLeft, ChevronRight, Moon, Search, Shuffle, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, Star, Shuffle, X } from "lucide-react";
 import { useFavourites } from '@/lib/favourites';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -117,7 +117,7 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
           </Button>
           <Button onClick={() => pick('favourites')} variant={filter === 'favourites' ? 'default' : 'outline'}
             size="sm" className="px-2 py-1 text-xs sm:px-4 sm:py-2 sm:text-sm">
-            <Moon className={`w-3.5 h-3.5 mr-1 ${favourites.length ? 'fill-amber-400 text-amber-400' : ''}`} />
+            <Star className={`w-3.5 h-3.5 mr-1 ${favourites.length ? 'fill-amber-400 text-amber-400' : ''}`} />
             {t('filter.favourites')} ({favourites.length})
           </Button>
           <Button onClick={openRandomRoom} variant="outline"
@@ -178,7 +178,7 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
                   aria-label={t('filter.favourites')}
                   onClick={(e) => { e.stopPropagation(); toggle(room.id); }}
                   className="absolute top-1.5 right-1.5 sm:top-3 sm:right-3 z-10 rounded-full bg-black/45 hover:bg-black/65 p-1.5 transition-colors">
-                  <Moon className={`w-4 h-4 sm:w-5 sm:h-5 ${isFavourite(room.id) ? 'fill-amber-400 text-amber-400' : 'text-white/85'}`} />
+                  <Star className={`w-4 h-4 sm:w-5 sm:h-5 ${isFavourite(room.id) ? 'fill-amber-400 text-amber-400' : 'text-white/85'}`} />
                 </button>
                 <div className="absolute bottom-1 sm:bottom-3 left-1 sm:left-3 right-1 sm:right-3">
                   <h3 className="text-white font-semibold text-sm sm:text-lg drop-shadow-lg">
