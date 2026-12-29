@@ -38,6 +38,11 @@ export const LANGUAGES: SiteLanguage[] = [
   { code: 'sv', name: 'Swedish', nativeName: 'Svenska', continents: ['Europe'], translationId: 48, translator: 'Knut Bernström' },
   { code: 'tr', name: 'Turkish', nativeName: 'Türkçe', continents: ['Europe', 'Asia'], translationId: 77, translator: 'Diyanet' },
   { code: 'uk', name: 'Ukrainian', nativeName: 'Українська', continents: ['Europe'], translationId: 217, translator: 'Dr. Mikhailo Yaqubovic' },
+  { code: 'ce', name: 'Chechen', nativeName: 'Нохчийн', continents: ['Europe', 'Asia'], translationId: 106, translator: 'Magomed Magomedov' },
+  { code: 'tt', name: 'Tatar', nativeName: 'Татарча', continents: ['Europe', 'Asia'], translationId: 53, translator: 'Tatar translation' },
+  // Ingush: no verse-translation dataset on Quran.com; exact Ingush
+  // word-by-word gloss (Quran Academy) + English verse fallback (id 20).
+  { code: 'inh', name: 'Ingush', nativeName: 'ГӀалгӀай', continents: ['Europe', 'Asia'], translationId: 20, translator: 'Ingush word-by-word (Quran Academy); verse English fallback' },
 
   // ---- Asia ----
   { code: 'az', name: 'Azerbaijani', nativeName: 'Azərbaycan', continents: ['Asia', 'Europe'], translationId: 75, translator: 'Alikhan Musayev' },
@@ -64,6 +69,16 @@ export const LANGUAGES: SiteLanguage[] = [
   { code: 'ug', name: 'Uyghur', nativeName: 'ئۇيغۇرچە', continents: ['Asia'], translationId: 76, translator: 'Muhammad Saleh' },
   { code: 'uz', name: 'Uzbek', nativeName: "O'zbek", continents: ['Asia'], translationId: 55, translator: 'Muhammad Sodiq Muhammad Yusuf' },
   { code: 'vi', name: 'Vietnamese', nativeName: 'Tiếng Việt', continents: ['Asia'], translationId: 220, translator: 'Translation Pioneers Center' },
+  { code: 'as', name: 'Assamese', nativeName: 'অসমীয়া', continents: ['Asia'], translationId: 120, translator: 'Shaykh Rafeequl Islam Habibur-Rahman' },
+  { code: 'prs', name: 'Dari', nativeName: 'دری', continents: ['Asia'], translationId: 785, translator: 'Mawlawi Muhammad Anwar Badkhashani' },
+  { code: 'dv', name: 'Divehi', nativeName: 'ދިވެހި', continents: ['Asia'], translationId: 86, translator: 'Office of the President of Maldives' },
+  { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી', continents: ['Asia'], translationId: 225, translator: 'Rabila Al-Umry' },
+  { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ', continents: ['Asia'], translationId: 771, translator: 'Kannada Translation' },
+  { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', continents: ['Asia'], translationId: 80, translator: 'Muhammad Karakunnu and Vanidas Elayavoor' },
+  { code: 'mrw', name: 'Maranao', nativeName: 'Mëranaw', continents: ['Asia'], translationId: 38, translator: 'Maranao translation' },
+  { code: 'mr', name: 'Marathi', nativeName: 'मराठी', continents: ['Asia'], translationId: 226, translator: "Muhammad Shafi'i Ansari" },
+  { code: 'sd', name: 'Sindhi', nativeName: 'سنڌي', continents: ['Asia'], translationId: 238, translator: 'Taj Mehmood Amroti' },
+  { code: 'te', name: 'Telugu', nativeName: 'తెలుగు', continents: ['Asia'], translationId: 227, translator: 'Maulana Abder-Rahim ibn Muhammad' },
 
   // ---- Africa ----
   { code: 'am', name: 'Amharic', nativeName: 'አማርኛ', continents: ['Africa'], translationId: 87, translator: 'Sadiq and Sani' },
@@ -76,6 +91,9 @@ export const LANGUAGES: SiteLanguage[] = [
   { code: 'so', name: 'Somali', nativeName: 'Soomaali', continents: ['Africa'], translationId: 46, translator: 'Mahmud Muhammad Abduh' },
   { code: 'sw', name: 'Swahili', nativeName: 'Kiswahili', continents: ['Africa'], translationId: 49, translator: 'Ali Muhsin Al-Barwani' },
   { code: 'yo', name: 'Yoruba', nativeName: 'Yorùbá', continents: ['Africa'], translationId: 125, translator: 'Shaykh Abu Rahimah Mikael Aykyuni' },
+
+  // ---- Oceania ----
+  { code: 'yuw', name: 'Yau', nativeName: 'Yau', continents: ['Oceania'], translationId: 798, translator: 'Abdul Hamid Silika' },
 ];
 
 export const LANGUAGE_CODES = LANGUAGES.map((l) => l.code);

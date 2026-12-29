@@ -115,6 +115,7 @@ export const WORD_GLOSS_LANGUAGES: Record<string, string> = {
   // Thai: bundled exact gloss (thai-quran master data, CC BY-SA 4.0),
   // overlaid in fetchVerseWords — Quran.com has no Thai gloss.
   th: "thai",
+  inh: "ingush",
 };
 
 export interface VerseWords {

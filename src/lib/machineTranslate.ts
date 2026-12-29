@@ -26,6 +26,9 @@ const MT_CODE: Record<string, string> = {
   lg: 'lg',
   bm: 'bm',
   rw: 'rw',
+  prs: 'fa', // Dari: providers use Persian
+  mrw: 'mrw', // Maranao: may fall back to English UI
+  yuw: 'yuw', // Yau: may fall back to English UI
 };
 
 export function mtCode(language: string): string {
