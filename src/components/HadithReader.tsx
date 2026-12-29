@@ -2,553 +2,338 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useTranslation } from '@/contexts/TranslationContext';
-import { ChevronLeft, ChevronRight, Copy, Loader2, Share2, X } from 'lucide-react';
+import {
+  chapterFor, hadithBook, loadHadithFavourites, loadHadithPosition,
+  saveHadithFavourites, saveHadithPosition, type HadithBookId,
+} from '@/lib/hadithBooks';
+import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, Star, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 interface HadithReaderProps {
   isVisible: boolean;
   onClose: () => void;
-  collection: 'bukhari' | 'muslim';
+  collection: HadithBookId;
 }
 
 interface Hadith {
-  id: number;
+  num: number;
   arabic: string;
-  transliteration: string;
   translation: string;
   narrator: string;
-  reference: string;
-  arabicWords?: string[];
-  transliterationWords?: string[];
-  translationWords?: string[];
+  grades: { name: string; grade: string }[];
 }
 
-// Fallback hadith data in case API fails
-const fallbackHadith: Record<string, Hadith[]> = {
-  bukhari: [
-    {
-      id: 1,
-      arabic: 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى',
-      transliteration: 'Innama al-a\'malu bin-niyyat, wa innama li-kulli mri\'in ma nawa',
-      translation: 'Actions are only by intention, and every person will only have what they intended.',
-      narrator: 'Umar ibn al-Khattab',
-      reference: 'Bukhari 1',
-    },
-    {
-      id: 2,
-      arabic: 'مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيَقُلْ خَيْرًا أَوْ لِيَصْمُتْ',
-      transliteration: 'Man kana yu\'minu billahi wal-yawm al-akhir falyaqul khayran aw liyasmut',
-      translation: 'Whoever believes in Allah and the Last Day should speak good or remain silent.',
-      narrator: 'Abu Hurairah',
-      reference: 'Bukhari 6018',
-    },
-    {
-      id: 3,
-      arabic: 'الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ مِنْ لِسَانِهِ وَيَدِهِ',
-      transliteration: 'Al-muslim man salima al-muslimun min lisanihi wa yadihi',
-      translation: 'A Muslim is one from whose tongue and hand the Muslims are safe.',
-      narrator: 'Abdullah ibn Amr',
-      reference: 'Bukhari 10',
-    },
-    {
-      id: 4,
-      arabic: 'بُنِيَ الْإِسْلَامُ عَلَى خَمْسٍ شَهَادَةِ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَأَنَّ مُحَمَّدًا رَسُولُ اللَّهِ وَإِقَامِ الصَّلَاةِ وَإِيتَاءِ الزَّكَاةِ وَالْحَجِّ وَصَوْمِ رَمَضَانَ',
-      transliteration: 'Buniya al-islamu \'ala khams: shahadati an la ilaha illa Allah wa anna Muhammadan rasul Allah, wa iqam as-salah, wa ita\' az-zakah, wal-hajj, wa sawm Ramadan',
-      translation: 'Islam is built on five: testifying that there is no god but Allah and that Muhammad is the Messenger of Allah, establishing prayer, giving charity, pilgrimage, and fasting Ramadan.',
-      narrator: 'Abdullah ibn Umar',
-      reference: 'Bukhari 8',
-    },
-    {
-      id: 5,
-      arabic: 'مَثَلُ الْمُؤْمِنِينَ فِي تَوَادِّهِمْ وَتَرَاحُمِهِمْ وَتَعَاطُفِهِمْ مَثَلُ الْجَسَدِ إِذَا اشْتَكَى مِنْهُ عُضْوٌ تَدَاعَى لَهُ سَائِرُ الْجَسَدِ بِالسَّهَرِ وَالْحُمَّى',
-      transliteration: 'Mathalu al-mu\'minin fi tawaddihim wa tarahhumihim wa ta\'atufihim mathalu al-jasad idha ishtaka minhu \'udwun tada\'a lahu sa\'ir al-jasad bil-sahar wal-humma',
-      translation: 'The example of the believers in their affection, mercy, and compassion for each other is that of a body. When a limb suffers, the whole body responds to it with wakefulness and fever.',
-      narrator: 'An-Nu\'man ibn Bashir',
-      reference: 'Bukhari 6011',
-    },
-  ],
-  muslim: [
-    {
-      id: 1,
-      arabic: 'الدِّينُ النَّصِيحَةُ قُلْنَا لِمَنْ قَالَ لِلَّهِ وَلِكِتَابِهِ وَلِرَسُولِهِ وَلِأَئِمَّةِ الْمُسْلِمِينَ وَعَامَّتِهِمْ',
-      transliteration: 'Ad-dinu an-nasihah, qulna: liman? Qal: lillahi wa li-kitabihi wa li-rasulihi wa li-a\'immati al-muslimina wa \'ammatihim',
-      translation: 'Religion is sincere advice. We asked: To whom? He said: To Allah, His Book, His Messenger, the leaders of the Muslims and their common folk.',
-      narrator: 'Tamim ibn Aws ad-Dari',
-      reference: 'Muslim 55',
-    },
-    {
-      id: 2,
-      arabic: 'لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ',
-      transliteration: 'La yu\'minu ahadukum hatta yuhibba li-akhihi ma yuhibbu li-nafsihi',
-      translation: 'None of you truly believes until he loves for his brother what he loves for himself.',
-      narrator: 'Anas ibn Malik',
-      reference: 'Muslim 45',
-    },
-    {
-      id: 3,
-      arabic: 'إِنَّ اللَّهَ كَتَبَ الْإِحْسَانَ عَلَى كُلِّ شَيْءٍ',
-      transliteration: 'Inna Allah kataba al-ihsan \'ala kulli shay\'',
-      translation: 'Indeed, Allah has prescribed excellence in everything.',
-      narrator: 'Shaddad ibn Aws',
-      reference: 'Muslim 1955',
-    },
-    {
-      id: 4,
-      arabic: 'مَنْ صَلَّى الْفَجْرَ فَهُوَ فِي ذِمَّةِ اللَّهِ',
-      transliteration: 'Man salla al-fajr fa-huwa fi dhimmat Allah',
-      translation: 'Whoever prays Fajr is under Allah\'s protection.',
-      narrator: 'Jundub ibn Abdullah',
-      reference: 'Muslim 657',
-    },
-    {
-      id: 5,
-      arabic: 'إِذَا أَحَبَّ اللَّهُ عَبْدًا نَادَى جِبْرِيلَ إِنَّ اللَّهَ يُحِبُّ فُلَانًا فَأَحْبِبْهُ فَيُحِبُّهُ جِبْرِيلُ',
-      transliteration: 'Idha ahabb Allah \'abdan nada Jibril: inna Allah yuhibbu fulanan fa-ahibbah, fa-yuhibbuhu Jibril',
-      translation: 'When Allah loves a servant, He calls to Gabriel: "Indeed, Allah loves so-and-so, so love him," and Gabriel loves him.',
-      narrator: 'Abu Hurairah',
-      reference: 'Muslim 2637',
-    },
-  ],
-};
+const cache = new Map<string, Hadith | null>();
+const chapterCache = new Map<string, Hadith[]>();
 
-// API slug mapping
-const collectionSlugs: Record<string, string> = {
-  bukhari: 'bukhari',
-  muslim: 'muslim',
-};
+async function fetchJson(url: string) {
+  const r = await fetch(url);
+  if (!r.ok) return null;
+  return r.json().catch(() => null);
+}
 
-const collectionNames: Record<string, string> = {
-  bukhari: 'Sahih al-Bukhari',
-  muslim: 'Sahih Muslim',
-};
+/** One hadith by number. Official translations only: if the site language
+ *  has no official edition for this book, the official English edition is
+ *  shown (caller displays the note). Arabic always included. */
+async function fetchHadith(bookId: HadithBookId, num: number, language: string): Promise<{ hadith: Hadith | null; englishFallback: boolean }> {
+  const book = hadithBook(bookId);
+  const edition = book.editions[language];
+  const englishFallback = !edition && language !== 'en' && book.note !== 'arabicOnly';
+  const key = `${bookId}_${num}_${edition ?? 'eng'}`;
+  if (cache.has(key)) return { hadith: cache.get(key)!, englishFallback };
 
-// Official hadith translations in the fawazahmed0 hadith-api. Verified
-// against editions.json: BOTH Bukhari and Muslim exist in exactly these
-// languages (plus Arabic). Site language -> edition prefix.
-const HADITH_EDITIONS: Record<string, string> = {
-  bn: 'ben',
-  en: 'eng',
-  fr: 'fra',
-  id: 'ind',
-  ru: 'rus',
-  ta: 'tam',
-  tr: 'tur',
-  ur: 'urd',
-};
-
-// Cache for API hadith
-const hadithCache = new Map<string, Hadith[]>();
-
-// Muslim hadith #1-92 are empty introduction entries, real content starts at #93
-const COLLECTION_OFFSET: Record<string, number> = { bukhari: 0, muslim: 92 };
-const COLLECTION_TOTALS: Record<string, number> = { bukhari: 7275, muslim: 7190 };
-
-async function fetchHadithFromAPI(collection: string, page: number, limit: number = 10, language: string = 'en'): Promise<{ hadith: Hadith[], total: number, englishFallback: boolean }> {
-  const edition = HADITH_EDITIONS[language];
-  // Official translations only: languages without an official edition
-  // show the official English edition with an explanatory note.
-  const englishFallback = !edition && language !== 'en';
-  const cacheKey = `${collection}_${page}_${limit}_${language}`;
-  if (hadithCache.has(cacheKey)) {
-    return { hadith: hadithCache.get(cacheKey)!, total: COLLECTION_TOTALS[collection] || 7000, englishFallback };
-  }
-
-  try {
-    const slug = collectionSlugs[collection];
-    const offset = COLLECTION_OFFSET[collection] || 0;
-    const start = (page - 1) * limit + 1 + offset; // skip intro entries
-    const hadithList: Hadith[] = [];
-
-    // Fetch in smaller batches of 5 to reduce load
-    const BATCH = 5;
-    for (let b = 0; b < limit; b += BATCH) {
-      const batchSize = Math.min(BATCH, limit - b);
-      const engBatch = [];
-      const arBatch = [];
-      for (let i = 0; i < batchSize; i++) {
-        const num = start + b + i;
-        engBatch.push(
-          fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${edition ?? 'eng'}-${slug}/${num}.json`)
-            .then(r => r.ok ? r.json() : null)
-            .catch(() => null)
-        );
-        arBatch.push(
-          fetch(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-${slug}/${num}.json`)
-            .then(r => r.ok ? r.json() : null)
-            .catch(() => null)
-        );
-      }
-
-      const [engResults, arResults] = await Promise.all([
-        Promise.all(engBatch),
-        Promise.all(arBatch),
-      ]);
-
-      for (let idx = 0; idx < engResults.length; idx++) {
-        const data = engResults[idx];
-        const arabicData = arResults[idx];
-        if (!data) continue;
-
-        // hadiths is an array — take first element
-        const h = Array.isArray(data.hadiths) ? data.hadiths[0] : data.hadiths;
-        const ar = arabicData?.hadiths ? (Array.isArray(arabicData.hadiths) ? arabicData.hadiths[0] : arabicData.hadiths) : null;
-
-        if (!h) continue;
-
-        const arabicText = ar?.text || '';
-        const translationText = h.text || '';
-
-        // Skip empty hadith (e.g. Muslim introduction entries)
-        if (!translationText && !arabicText) continue;
-
-        const hadithNum = start + b + idx;
-        const ref = `${collectionNames[collection]} ${h.hadithnumber || h.reference?.hadith || hadithNum}`;
-
-        hadithList.push({
-          id: hadithNum,
-          arabic: arabicText,
-          transliteration: '',
-          translation: translationText,
-          narrator: '',
-          reference: ref,
-          arabicWords: arabicText ? arabicText.split(/\s+/) : undefined,
-          translationWords: translationText ? translationText.split(/\s+/) : undefined,
-        });
-      }
+  let hadith: Hadith | null = null;
+  if (book.slug) {
+    const [tr, ar] = await Promise.all([
+      fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${edition ?? 'eng'}-${book.slug}/${num}.json`),
+      fetchJson(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-${book.slug}/${num}.json`),
+    ]);
+    const h = tr?.hadiths?.[0];
+    const a = ar?.hadiths?.[0];
+    if (h || a) {
+      hadith = {
+        num,
+        arabic: a?.text || '',
+        translation: h?.text || '',
+        narrator: '',
+        grades: Array.isArray(h?.grades) ? h.grades : [],
+      };
     }
-
-    if (hadithList.length > 0) {
-      hadithCache.set(cacheKey, hadithList);
-      return { hadith: hadithList, total: COLLECTION_TOTALS[collection] || 7000, englishFallback };
+  } else {
+    // Musnad Ahmad / Sunan ad-Darimi: AhmedBaset/hadith-json by chapter.
+    const chapter = chapterFor(book, num);
+    const ck = `${bookId}_${chapter.n}`;
+    if (!chapterCache.has(ck)) {
+      // Darimi's last chapter (id 0) has no by_chapter file: use by_book.
+      const data = chapter.n === 0
+        ? await fetchJson(`https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@v1.2.0/db/by_book/the_9_books/${bookId}.json`)
+        : await fetchJson(`https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@v1.2.0/db/by_chapter/the_9_books/${bookId}/${chapter.n}.json`);
+      const rows = (data?.hadiths ?? []).filter((h: any) => chapter.n !== 0 || h.chapterId === 0);
+      // by_chapter files renumber idInBook from 1 within the chapter
+      chapterCache.set(ck, rows.map((h: any, i: number) => ({
+        num: chapter.first + i,
+        arabic: h.arabic || '',
+        translation: [h.english?.narrator, h.english?.text].filter(Boolean).join(' '),
+        narrator: '',
+        grades: [],
+      })));
     }
-  } catch (err) {
-    console.warn('Failed to fetch hadith from API:', err);
+    hadith = chapterCache.get(ck)!.find(h => h.num === num) ?? null;
   }
-
-  const fallback = fallbackHadith[collection] || [];
-  return { hadith: fallback, total: fallback.length, englishFallback };
+  cache.set(key, hadith);
+  return { hadith, englishFallback };
 }
 
 export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, collection }) => {
   const { t, language } = useTranslation();
-  const [currentHadithIndex, setCurrentHadithIndex] = useState(0);
-  const [showTransliteration, setShowTransliteration] = useState(true);
-  const [fontSize, setFontSize] = useState(16);
-  const [selectedWordIndex, setSelectedWordIndex] = useState<number | null>(null);
-  const [hadithList, setHadithList] = useState<Hadith[]>(fallbackHadith[collection] || []);
-  const [totalHadith, setTotalHadith] = useState(0);
+  const book = hadithBook(collection);
+  const [view, setView] = useState<'topics' | 'reader'>('topics');
+  const [num, setNum] = useState(1);
+  const [hadith, setHadith] = useState<Hadith | null>(null);
   const [loading, setLoading] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [showJumpDialog, setShowJumpDialog] = useState(false);
-  const [englishFallback, setAutoTranslated] = useState(false);
-  const [jumpInput, setJumpInput] = useState('');
-  const PAGE_SIZE = 10;
+  const [englishFallback, setEnglishFallback] = useState(false);
+  const [fontSize, setFontSize] = useState(() => {
+    const v = Number(localStorage.getItem('hadith-font-size'));
+    return v >= 12 && v <= 24 ? v : 16;
+  });
+  const [search, setSearch] = useState('');
+  const [showFavourites, setShowFavourites] = useState(false);
+  const [favourites, setFavourites] = useState(loadHadithFavourites);
+  const openedForRef = useRef<string | null>(null);
 
-  const currentHadith = hadithList[currentHadithIndex % hadithList.length];
+  const chapter = chapterFor(book, num);
+  const isFavourite = favourites.some(f => f.book === collection && f.num === num);
+  const bookFavourites = favourites.filter(f => f.book === collection);
 
-  // Load initial hadith from API
-  const targetIndexRef = useRef<number | null>(null);
-  const loadHadith = useCallback(async (page: number) => {
+  const openAt = useCallback((n: number) => {
+    const clamped = Math.max(1, Math.min(book.total, Math.round(n)));
+    setNum(clamped);
+    setView('reader');
+    saveHadithPosition(collection, clamped);
+  }, [book.total, collection]);
+
+  // On open: resume where the reader left off in this book (per book,
+  // survives closing the tab / refresh / other rooms). First ever open
+  // shows the topics list starting at the first chapter.
+  useEffect(() => {
+    if (!isVisible) { openedForRef.current = null; return; }
+    if (openedForRef.current === collection) return;
+    openedForRef.current = collection;
+    setShowFavourites(false);
+    setSearch('');
+    setFavourites(loadHadithFavourites());
+    const saved = loadHadithPosition(collection);
+    if (saved) { setNum(Math.min(saved, book.total)); setView('reader'); }
+    else { setNum(1); setView('topics'); }
+  }, [isVisible, collection, book.total]);
+
+  useEffect(() => {
+    if (!isVisible || view !== 'reader') return;
+    let alive = true;
     setLoading(true);
-    try {
-      const result = await fetchHadithFromAPI(collection, page, PAGE_SIZE, language);
-      setHadithList(result.hadith);
-      setTotalHadith(result.total);
-      setAutoTranslated(result.englishFallback);
-      if (targetIndexRef.current !== null) {
-        setCurrentHadithIndex(targetIndexRef.current);
-        targetIndexRef.current = null;
-      } else {
-        setCurrentHadithIndex(0);
-      }
-    } catch {
-      // Keep fallback data
-    }
-    setLoading(false);
-  }, [collection, language]);
-
-  useEffect(() => {
-    if (isVisible) {
-      loadHadith(currentPage);
-    }
-  }, [isVisible, currentPage, loadHadith]);
-
-  const handleNext = () => {
-    if (currentHadithIndex < hadithList.length - 1) {
-      setCurrentHadithIndex(currentHadithIndex + 1);
-    } else {
-      // Load next page
-      setCurrentPage(prev => prev + 1);
-    }
-  };
-
-  const handlePrevious = () => {
-    if (currentHadithIndex > 0) {
-      setCurrentHadithIndex(currentHadithIndex - 1);
-    } else if (currentPage > 1) {
-      setCurrentPage(prev => prev - 1);
-    }
-  };
-
-  const handleJumpToHadith = () => {
-    const num = parseInt(jumpInput, 10);
-    const max = totalHadith || (collection === 'bukhari' ? 7275 : 7190);
-    if (isNaN(num) || num < 1 || num > max) return;
-    const targetPage = Math.ceil(num / PAGE_SIZE);
-    const indexInPage = (num - 1) % PAGE_SIZE;
-    targetIndexRef.current = indexInPage;
-    if (targetPage === currentPage) {
-      // Same page — just update index
-      setCurrentHadithIndex(indexInPage);
-      targetIndexRef.current = null;
-    } else {
-      setCurrentPage(targetPage);
-    }
-    setShowJumpDialog(false);
-    setJumpInput('');
-  };
-
-  const handleCopy = async () => {
-    const text = `${currentHadith.arabic}\n\n${currentHadith.transliteration}\n\n${currentHadith.translation}\n\n- ${currentHadith.narrator} (${currentHadith.reference})`;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(t('hadith.copied'));
-    } catch {
-      toast.error(t('hadith.copy.error'));
-    }
-  };
-
-  const handleShare = async () => {
-    const text = `${currentHadith.translation}\n\n- ${currentHadith.narrator} (${currentHadith.reference})`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ text });
-      } catch {
-        handleCopy();
-      }
-    } else {
-      handleCopy();
-    }
-  };
-
-  const handleWordClick = (wordIndex: number) => {
-    setSelectedWordIndex(selectedWordIndex === wordIndex ? null : wordIndex);
-  };
-
-  const renderTextWithHighlight = (text: string, words: string[] | undefined, type: 'arabic' | 'transliteration' | 'translation') => {
-    if (!words) {
-      return <span>{text}</span>;
-    }
-
-    return (
-      <>
-        {words.map((word, index) => (
-          <React.Fragment key={index}>
-            {type === 'arabic' && index > 0 && ' '}
-            <span
-              onClick={() => handleWordClick(index)}
-              className={`cursor-pointer transition-colors duration-200 ${selectedWordIndex === index
-                ? 'bg-amber-500/15 text-amber-200 font-medium rounded px-1'
-                : 'hover:bg-muted/50 rounded px-1'
-                }`}
-            >
-              {word}
-            </span>
-            {type !== 'arabic' && index < words.length - 1 && ' '}
-          </React.Fragment>
-        ))}
-      </>
-    );
-  };
-
-  // Reset word selection when hadith changes
-  useEffect(() => {
-    setSelectedWordIndex(null);
-  }, [currentHadithIndex]);
+    fetchHadith(collection, num, language).then(({ hadith: h, englishFallback: fb }) => {
+      if (!alive) return;
+      setHadith(h);
+      setEnglishFallback(fb);
+      setLoading(false);
+      saveHadithPosition(collection, num);
+    });
+    return () => { alive = false; };
+  }, [isVisible, view, collection, num, language]);
 
   if (!isVisible) return null;
 
-  const globalIndex = (currentPage - 1) * PAGE_SIZE + currentHadithIndex + 1;
+  const toggleFavourite = () => {
+    const next = isFavourite
+      ? favourites.filter(f => !(f.book === collection && f.num === num))
+      : [...favourites, { book: collection, num }];
+    setFavourites(next);
+    saveHadithFavourites(next);
+  };
+
+  const jumpToSearch = () => {
+    const n = parseInt(search, 10);
+    if (!Number.isNaN(n)) openAt(n);
+  };
+
+  const copyText = hadith
+    ? `${hadith.arabic}\n\n${hadith.translation}\n\n- ${book.name} ${num}`
+    : '';
+  const handleCopy = async () => {
+    try { await navigator.clipboard.writeText(copyText); toast.success(t('hadith.copied')); }
+    catch { toast.error(t('hadith.copy.error')); }
+  };
+  const handleShare = async () => {
+    if (navigator.share) { try { await navigator.share({ text: copyText }); } catch { /* dismissed */ } }
+    else handleCopy();
+  };
+
+  const starButton = (active: boolean, onClick: () => void, label: string) => (
+    <Button variant="ghost" size="sm" onClick={onClick} aria-label={label}
+      className={active ? 'text-amber-400 hover:text-amber-300' : 'text-muted-foreground hover:text-foreground'}>
+      <Star className="w-5 h-5" fill={active ? 'currentColor' : 'none'} />
+    </Button>
+  );
 
   return (
     <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <Card className="w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-border shrink-0">
-          <div>
-            <h2 className="text-xl font-bold text-foreground">{t(collection === 'bukhari' ? 'hadith.bukhari' : 'hadith.muslim')}</h2>
-            <p className="text-sm text-muted-foreground">
-              {loading ? t('quran.loading') : `${t('hadith.number')} ${globalIndex} ${t('hadith.of')} ${totalHadith || hadithList.length}`}
-            </p>
-          </div>
-          <Button
-            onClick={onClose}
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <X className="w-4 h-4" />
-          </Button>
-        </div>
-
-        {/* Content */}
-        {loading ? (
-          <div className="flex items-center justify-center p-12">
-            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-          </div>
-        ) : currentHadith ? (
-          <div className="p-6 overflow-y-auto flex-1 min-h-0">
-            {/* Arabic Text */}
-            <div
-              className="text-right mb-6 leading-relaxed font-arabic"
-              style={{ fontSize: `${fontSize + 4}px`, lineHeight: 2.2 }}
-              dir="rtl"
-            >
-              {renderTextWithHighlight(currentHadith.arabic, currentHadith.arabicWords, 'arabic')}
-            </div>
-
-            <Separator className="my-4" />
-
-            {/* Transliteration */}
-            {showTransliteration && (
-              <>
-                <div
-                  className="mb-4 text-muted-foreground italic leading-relaxed"
-                  style={{ fontSize: `${fontSize}px` }}
-                >
-                  {renderTextWithHighlight(currentHadith.transliteration, currentHadith.transliterationWords, 'transliteration')}
+        {view === 'topics' ? (
+          <>
+            {/* Topics header: star (favourites) left of search-by-number */}
+            <div className="p-4 border-b border-border shrink-0 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xl font-bold text-foreground">
+                    {book.name} <span className="font-arabic font-normal" dir="rtl">{book.arabicName}</span>
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    {book.total} {t('hadith.topics.count')}
+                    {book.note === 'partial' && <> · {t('hadith.partial.note')}</>}
+                    {book.note === 'arabicOnly' && <> · {t('hadith.arabic.only.note')}</>}
+                  </p>
                 </div>
-                <Separator className="my-4" />
-              </>
-            )}
-
-            {/* Translation */}
-            <div
-              className="mb-6 leading-relaxed text-foreground"
-              style={{ fontSize: `${fontSize}px` }}
-              dir="auto"
-            >
-              {renderTextWithHighlight(currentHadith.translation, currentHadith.translationWords, 'translation')}
-              {englishFallback && (
-                <p className="mt-2 text-xs text-muted-foreground italic">{t('hadith.no.official.translation')}</p>
-              )}
-            </div>
-
-            {/* Attribution */}
-            <div className="text-sm text-white bg-gray-800/80 p-3 rounded-md border border-gray-600">
-              {currentHadith.narrator && <p><strong className="text-gray-200">{t('hadith.narrator')}:</strong> <span className="text-white">{currentHadith.narrator}</span></p>}
-              <p><strong className="text-gray-200">{t('hadith.reference')}:</strong> <span className="text-white">{currentHadith.reference}</span></p>
-            </div>
-          </div>
-        ) : (
-          <div className="p-6 text-center text-muted-foreground">
-            {t('hadith.none')}
-          </div>
-        )}
-        <div className="border-t border-border p-4 space-y-4 shrink-0">
-          {/* Settings */}
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
+                <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">A</span>
-                <Button
-                  onClick={() => setFontSize(Math.max(12, fontSize - 2))}
-                  variant="outline"
-                  size="sm"
-                  className="w-8 h-8 p-0"
-                  disabled={fontSize <= 12}
-                >
-                  -
-                </Button>
-                <Button
-                  onClick={() => setFontSize(Math.min(24, fontSize + 2))}
-                  variant="outline"
-                  size="sm"
-                  className="w-8 h-8 p-0"
-                  disabled={fontSize >= 24}
-                >
-                  +
-                </Button>
-                <span className="text-xs text-muted-foreground">A</span>
+                {starButton(showFavourites, () => setShowFavourites(v => !v), t('hadith.favourites'))}
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="number" min={1} max={book.total} value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') jumpToSearch(); }}
+                    placeholder={`${t('hadith.search.number')} (1–${book.total})`}
+                    className="w-full h-10 text-sm border border-border rounded-md bg-background pl-9 pr-3"
+                  />
+                </div>
+                <Button variant="outline" size="sm" className="h-10" onClick={jumpToSearch}>{t('hadith.go')}</Button>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Button
-                onClick={handleCopy}
-                variant="outline"
-                size="sm"
-                className="text-xs h-8"
-              >
-                <Copy className="w-3 h-3 sm:mr-1" />
-                <span className="hidden sm:inline">{t('hadith.copy')}</span>
+            <div className="overflow-y-auto flex-1 min-h-0 p-2">
+              {showFavourites ? (
+                bookFavourites.length ? bookFavourites.map(f => (
+                  <button key={f.num} onClick={() => openAt(f.num)}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
+                    <Star className="w-4 h-4 text-amber-400 shrink-0" fill="currentColor" />
+                    <span className="flex-1 text-sm">{book.name} {f.num}</span>
+                    <span className="text-xs text-muted-foreground">{chapterFor(book, f.num).en || chapterFor(book, f.num).ar}</span>
+                  </button>
+                )) : (
+                  <p className="p-4 text-sm text-muted-foreground">{t('hadith.favourites.empty')}</p>
+                )
+              ) : book.chapters.map((c, i) => (
+                <button key={`${c.n}-${i}`} onClick={() => openAt(c.first)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 ${i % 2 ? 'bg-muted/30' : ''}`}>
+                  <span className="w-8 text-sm text-muted-foreground shrink-0">{c.n}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-medium truncate">{c.en || c.ar}</span>
+                    {c.en && c.ar && <span className="block text-sm text-muted-foreground font-arabic truncate" dir="rtl">{c.ar}</span>}
+                  </span>
+                  <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
+                    {c.first} {t('hadith.to')} {c.last}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Reader header: go back | title + chapter + Hadith X of Y | star */}
+            <div className="flex items-center gap-2 p-4 border-b border-border shrink-0">
+              <Button variant="ghost" size="sm" onClick={() => setView('topics')}
+                className="text-muted-foreground hover:text-foreground shrink-0">
+                <ArrowLeft className="w-4 h-4 mr-1" />
+                <span className="hidden sm:inline">{t('hadith.go.back')}</span>
               </Button>
-              <Button
-                onClick={handleShare}
-                variant="outline"
-                size="sm"
-                className="text-xs h-8"
-              >
-                <Share2 className="w-3 h-3 sm:mr-1" />
-                <span className="hidden sm:inline">{t('hadith.share')}</span>
+              <div className="flex-1 text-center min-w-0">
+                <h2 className="text-lg font-bold text-foreground truncate">{book.name}</h2>
+                <p className="text-sm text-muted-foreground truncate">
+                  {chapter.en || chapter.ar}
+                  {chapter.en && chapter.ar && <> · <span className="font-arabic" dir="rtl">{chapter.ar}</span></>}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t('hadith.number')} {num} {t('hadith.of')} {book.total}
+                </p>
+              </div>
+              {starButton(isFavourite, toggleFavourite, t('hadith.favourite.toggle'))}
+              <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground shrink-0">
+                <X className="w-4 h-4" />
               </Button>
             </div>
-          </div>
 
-          {/* Navigation */}
-          <div className="flex items-center justify-between">
-            <Button
-              onClick={handlePrevious}
-              disabled={currentHadithIndex === 0 && currentPage === 1}
-              variant="outline"
-              size="sm"
-            >
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              {t('hadith.previous')}
-            </Button>
+            {loading ? (
+              <div className="flex items-center justify-center p-12 flex-1">
+                <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : hadith && (hadith.arabic || hadith.translation) ? (
+              <div className="p-6 overflow-y-auto flex-1 min-h-0">
+                {hadith.arabic && (
+                  <div className="text-right mb-6 leading-relaxed font-arabic" dir="rtl"
+                    style={{ fontSize: `${fontSize + 4}px`, lineHeight: 2.2 }}>
+                    {hadith.arabic}
+                  </div>
+                )}
+                {hadith.translation && (
+                  <>
+                    <Separator className="my-4" />
+                    <div className="mb-6 leading-relaxed text-foreground" dir="auto" style={{ fontSize: `${fontSize}px` }}>
+                      {hadith.translation}
+                      {englishFallback && (
+                        <p className="mt-2 text-xs text-muted-foreground italic">{t('hadith.no.official.translation')}</p>
+                      )}
+                    </div>
+                  </>
+                )}
+                {book.note === 'arabicOnly' && (
+                  <p className="mb-4 text-xs text-muted-foreground italic">{t('hadith.arabic.only.note')}</p>
+                )}
+                <div className="text-sm text-white bg-gray-800/80 p-3 rounded-md border border-gray-600">
+                  <p><strong className="text-gray-200">{t('hadith.reference')}:</strong> <span className="text-white">{book.name} {num}</span></p>
+                  {hadith.grades.map(g => (
+                    <p key={g.name}><strong className="text-gray-200">{g.name}:</strong> <span className="text-white">{g.grade}</span></p>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="p-6 text-center text-muted-foreground flex-1">{t('hadith.none')}</div>
+            )}
 
-            <div className="flex items-center gap-2">
-              {showJumpDialog ? (
-                <div className="flex items-center gap-1">
-                  <input
-                    type="number"
-                    min={1}
-                    max={totalHadith || 7275}
-                    value={jumpInput}
-                    onChange={(e) => setJumpInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') handleJumpToHadith(); if (e.key === 'Escape') setShowJumpDialog(false); }}
-                    placeholder="#"
-                    className="w-20 h-8 text-sm text-center border border-border rounded bg-background px-2"
-                    autoFocus
-                  />
-                  <Button onClick={handleJumpToHadith} variant="outline" size="sm" className="h-8 px-2">
-                    OK
+            <div className="border-t border-border p-4 space-y-4 shrink-0">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">A</span>
+                  <Button variant="outline" size="sm" className="w-8 h-8 p-0" disabled={fontSize <= 12}
+                    onClick={() => { const v = Math.max(12, fontSize - 2); setFontSize(v); localStorage.setItem('hadith-font-size', String(v)); }}>-</Button>
+                  <Button variant="outline" size="sm" className="w-8 h-8 p-0" disabled={fontSize >= 24}
+                    onClick={() => { const v = Math.min(24, fontSize + 2); setFontSize(v); localStorage.setItem('hadith-font-size', String(v)); }}>+</Button>
+                  <span className="text-xs text-muted-foreground">A</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" className="text-xs h-8" onClick={handleCopy}>
+                    <Copy className="w-3 h-3 sm:mr-1" /><span className="hidden sm:inline">{t('hadith.copy')}</span>
+                  </Button>
+                  <Button variant="outline" size="sm" className="text-xs h-8" onClick={handleShare}>
+                    <Share2 className="w-3 h-3 sm:mr-1" /><span className="hidden sm:inline">{t('hadith.share')}</span>
                   </Button>
                 </div>
-              ) : (
-                <Button
-                  onClick={() => setShowJumpDialog(true)}
-                  variant="ghost"
-                  size="sm"
-                  className="text-sm text-muted-foreground hover:text-foreground"
-                >
-                  {globalIndex} / {totalHadith || hadithList.length}
+              </div>
+              <div className="flex items-center justify-between">
+                <Button variant="outline" size="sm" disabled={num <= 1 || loading} onClick={() => openAt(num - 1)}>
+                  <ChevronLeft className="w-4 h-4 mr-1" />{t('hadith.previous')}
                 </Button>
-              )}
+                <span className="text-sm text-muted-foreground tabular-nums">{num} / {book.total}</span>
+                <Button variant="outline" size="sm" disabled={num >= book.total || loading} onClick={() => openAt(num + 1)}>
+                  {t('hadith.next')}<ChevronRight className="w-4 h-4 ml-1" />
+                </Button>
+              </div>
             </div>
-
-            <Button
-              onClick={handleNext}
-              disabled={loading}
-              variant="outline"
-              size="sm"
-            >
-              {t('hadith.next')}
-              <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
-          </div>
-        </div>
+          </>
+        )}
       </Card>
     </div>
   );

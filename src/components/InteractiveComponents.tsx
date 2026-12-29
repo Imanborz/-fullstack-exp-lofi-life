@@ -3,6 +3,7 @@ import { useTranslation } from '@/contexts/TranslationContext';
 import { Book, BookOpen, Circle, Layers, Palette, PanelLeft, PanelRight, Play, RotateCw, Square } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
+import type { HadithBookId } from '@/lib/hadithBooks';
 import { IslamicCalendar } from './IslamicCalendar';
 import { PrayerTimes } from './PrayerTimes';
 import QuranReader from './QuranReader';
@@ -1355,6 +1356,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
   const [showQuran, setShowQuran] = useState(false);
   const [showBukhariHadith, setShowBukhariHadith] = useState(false);
   const [showMuslimHadith, setShowMuslimHadith] = useState(false);
+  const [openHadithBook, setOpenHadithBook] = useState<HadithBookId | null>(null);
   const [showSoundControls, setShowSoundControls] = useState(false);
   const [showDhikr, setShowDhikr] = useState(false);
 
@@ -1430,6 +1432,27 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
   });
 
 
+  // Other Seven Books: hidden until selected in settings (default off)
+  const EXTRA_BOOKS: { id: HadithBookId; widgetId: string; name: string; colour: string; pos: Position }[] = [
+    { id: 'nasai', widgetId: 'nasaiBook', name: 'النسائي', colour: '#0f766e', pos: { x: 430, y: 160 } },
+    { id: 'abudawud', widgetId: 'abudawudBook', name: 'أبو داود', colour: '#7c2d12', pos: { x: 560, y: 160 } },
+    { id: 'tirmidhi', widgetId: 'tirmidhiBook', name: 'الترمذي', colour: '#581c87', pos: { x: 690, y: 160 } },
+    { id: 'ibnmajah', widgetId: 'ibnmajahBook', name: 'ابن ماجه', colour: '#831843', pos: { x: 30, y: 290 } },
+    { id: 'malik', widgetId: 'malikBook', name: 'الموطأ', colour: '#713f12', pos: { x: 170, y: 290 } },
+    { id: 'ahmed', widgetId: 'ahmedBook', name: 'المسند', colour: '#164e63', pos: { x: 300, y: 290 } },
+    { id: 'darimi', widgetId: 'darimiBook', name: 'الدارمي', colour: '#3f3f46', pos: { x: 430, y: 290 } },
+  ];
+  const [extraBooks, setExtraBooks] = useState<Record<string, ComponentState>>(() =>
+    Object.fromEntries(EXTRA_BOOKS.map(b => [b.widgetId, loadComponentState(`${b.widgetId}-${roomId}`, {
+      position: window.innerWidth < 640 ? { x: 10 + (b.pos.x % 220), y: 260 + Math.floor(b.pos.y / 290) * 90 } : b.pos,
+      visible: false, scale: 1, rotation: 0,
+    })])));
+  const extraBooksRef = useRef(extraBooks);
+  extraBooksRef.current = extraBooks;
+  const setExtraBook = (widgetId: string) =>
+    (updater: React.SetStateAction<ComponentState>) =>
+      setExtraBooks(prev => ({ ...prev, [widgetId]: typeof updater === 'function' ? (updater as (p: ComponentState) => ComponentState)(prev[widgetId]) : updater }));
+
   // Keep a ref to all positions for stable saveAllPositions
   const positionsRef = useRef({ clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls, dhikr });
   positionsRef.current = { clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls, dhikr };
@@ -1445,12 +1468,15 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     localStorage.setItem(`muslimBook-${roomId}`, JSON.stringify(p.muslimBook));
     localStorage.setItem(`soundControls-${roomId}`, JSON.stringify(p.soundControls));
     localStorage.setItem(`dhikr-${roomId}`, JSON.stringify(p.dhikr));
+    for (const [id, st] of Object.entries(extraBooksRef.current)) {
+      localStorage.setItem(`${id}-${roomId}`, JSON.stringify(st));
+    }
   }, [roomId]);
 
   // Persist every adjustment (drag or visibility) for THIS room only,
   // so it survives leaving, choosing another room, and refreshing.
   useEffect(() => { saveAllPositions(); },
-    [clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls, dhikr, saveAllPositions]);
+    [clock, calendar, prayerMat, quran, bukhariBook, muslimBook, soundControls, dhikr, extraBooks, saveAllPositions]);
 
   const handleMouseDown = (e: React.MouseEvent, componentId: string, currentPosition: Position) => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -1484,7 +1510,8 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     clock: setClock, calendar: setCalendar, prayerMat: setPrayerMat,
     quran: setQuran, bukhariBook: setBukhariBook, muslimBook: setMuslimBook,
     soundControls: setSoundControls, dhikr: setDhikr
-  } as Record<string, React.Dispatch<React.SetStateAction<ComponentState>>>)[id];
+  } as Record<string, React.Dispatch<React.SetStateAction<ComponentState>>>)[id]
+    ?? (id in extraBooksRef.current ? setExtraBook(id) : undefined);
 
   const startResize = (id: string, clientX: number, clientY: number, currentScale: number) => {
     resizeRef.current = { id, startX: clientX, startY: clientY, startScale: currentScale };
@@ -1599,6 +1626,8 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       quran: setQuran, bukhariBook: setBukhariBook, muslimBook: setMuslimBook,
       soundControls: setSoundControls, dhikr: setDhikr
     };
+    const extraId = dragStateRef.current || '';
+    if (!setterMap[extraId] && extraId in extraBooksRef.current) setterMap[extraId] = setExtraBook(extraId);
     // dragState is captured in closure via the useEffect that attaches this
     // We store it in a ref to keep handleMouseMove stable
     const setter = setterMap[dragStateRef.current || ''];
@@ -1630,7 +1659,8 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       quran: setQuran, bukhariBook: setBukhariBook, muslimBook: setMuslimBook,
       soundControls: setSoundControls, dhikr: setDhikr
     };
-    const setter = setterMap[dragStateRef.current || ''];
+    const tid = dragStateRef.current || '';
+    const setter = setterMap[tid] ?? (tid in extraBooksRef.current ? setExtraBook(tid) : undefined);
     if (setter) {
       setter(prev => ({ ...prev, position: constrainedPosition }));
     }
@@ -1751,6 +1781,17 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onRotateMouseDown={rotateMouseDown('muslimBook', muslimBook.rotation)} onRotateTouchStart={rotateTouchStart('muslimBook', muslimBook.rotation)} onRotateReset={rotateReset('muslimBook')} />
       )}
 
+      {/* Other Seven Books (visible only when selected in settings) */}
+      {EXTRA_BOOKS.map(b => extraBooks[b.widgetId]?.visible && (
+        <BookWidget key={b.widgetId} bookId={b.id} name={b.name} tooltip={t(`controls.${b.widgetId.replace('Book', '')}`)} defaultColour={b.colour}
+          state={disp(extraBooks[b.widgetId])} isDragging={dragState === b.widgetId}
+          onOpen={() => { if (!hasDragged) setOpenHadithBook(b.id); }}
+          onMouseDown={(e) => handleMouseDown(e, b.widgetId, extraBooks[b.widgetId].position)}
+          onTouchStart={(e) => handleTouchStart(e, b.widgetId, extraBooks[b.widgetId].position)}
+          onResizeMouseDown={resizeMouseDown(b.widgetId, extraBooks[b.widgetId].scale)} onResizeTouchStart={resizeTouchStart(b.widgetId, extraBooks[b.widgetId].scale)}
+          onRotateMouseDown={rotateMouseDown(b.widgetId, extraBooks[b.widgetId].rotation)} onRotateTouchStart={rotateTouchStart(b.widgetId, extraBooks[b.widgetId].rotation)} onRotateReset={rotateReset(b.widgetId)} />
+      ))}
+
       {/* Sound Controls Component */}
       {soundControls.visible && (
         <SoundWidget
@@ -1779,6 +1820,9 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       <QuranReader isVisible={showQuran} onClose={closeQuran} />
       <HadithReader isVisible={showBukhariHadith} onClose={closeBukhariHadith} collection="bukhari" />
       <HadithReader isVisible={showMuslimHadith} onClose={closeMuslimHadith} collection="muslim" />
+      {openHadithBook && (
+        <HadithReader isVisible onClose={() => setOpenHadithBook(null)} collection={openHadithBook} />
+      )}
       <SoundControls roomId={roomId} isVisible={showSoundControls} onClose={closeSoundControls} />
 
       {/* Global visibility controls - exposed via custom event */}
@@ -1812,6 +1856,10 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           id={`toggle-dhikr-${roomId}`}
           onClick={() => setDhikr(prev => ({ ...prev, visible: !prev.visible }))}
         />
+        {EXTRA_BOOKS.map(b => (
+          <button key={b.widgetId} id={`toggle-${b.widgetId}-${roomId}`}
+            onClick={() => setExtraBook(b.widgetId)(prev => ({ ...prev, visible: !prev.visible }))} />
+        ))}
       </div>
     </>
   );

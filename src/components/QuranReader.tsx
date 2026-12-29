@@ -228,7 +228,13 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const quranAudio = useQuranAudio();
 
   // Local UI state for surah selection and display
-  const [selectedSurah, setSelectedSurah] = useState<string>("1");
+  // Resume where the reader left off (surah + verse), across refresh/rooms
+  const [selectedSurah, setSelectedSurah] = useState<string>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('quran-position-v1') || 'null');
+      return v && Number.isFinite(v.surah) && v.surah >= 1 && v.surah <= 114 ? String(v.surah) : "1";
+    } catch { return "1"; }
+  });
   const [verses, setVerses] = useState<VerseDTO[]>([]);
   const [showTranslation, setShowTranslation] = useState<boolean>(true);
   const [showTransliteration, setShowTransliteration] = useState<boolean>(true);
@@ -247,6 +253,31 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
       setSelectedSurah(String(quranAudio.currentSurah));
     }
   }, [isVisible, quranAudio.currentSurah]);
+
+  // Persist reading position: surah whenever it changes, verse on click/play
+  useEffect(() => {
+    try {
+      const prev = JSON.parse(localStorage.getItem('quran-position-v1') || 'null') || {};
+      localStorage.setItem('quran-position-v1', JSON.stringify({
+        surah: Number(selectedSurah),
+        verse: prev.surah === Number(selectedSurah) ? (prev.verse ?? 0) : 0,
+      }));
+    } catch { /* ignore */ }
+  }, [selectedSurah]);
+
+  // On open, scroll back to the verse left off at (when not playing)
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (!isVisible) { restoredRef.current = false; return; }
+    if (restoredRef.current || !verses.length || quranAudio.isPlaying) return;
+    try {
+      const v = JSON.parse(localStorage.getItem('quran-position-v1') || 'null');
+      if (v && v.surah === Number(selectedSurah) && v.verse > 0) {
+        restoredRef.current = true;
+        document.getElementById(`quran-verse-${v.verse}`)?.scrollIntoView({ block: 'center' });
+      }
+    } catch { /* ignore */ }
+  }, [isVisible, verses, selectedSurah, quranAudio.isPlaying]);
 
   // Load verses when surah changes
   useEffect(() => {
@@ -339,6 +370,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   };
 
   const handleVerseClick = (index: number) => {
+    try { localStorage.setItem('quran-position-v1', JSON.stringify({ surah: Number(selectedSurah), verse: index })); } catch { /* ignore */ }
     if (quranAudio.currentSurah === Number(selectedSurah) && quranAudio.isLoaded) {
       // Seek within the loaded surah and play from that verse
       quranAudio.seekToVerse(index, true);
@@ -448,6 +480,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           return (
             <div
               key={idx}
+              id={`quran-verse-${idx}`}
               ref={idx === currentDisplayVerse ? activeRef : null}
               onClick={() => handleVerseClick(idx)}
               className={`p-3 rounded transition cursor-pointer ${active ? "bg-accent/20 ring-1 ring-accent" : "hover:bg-muted/40"

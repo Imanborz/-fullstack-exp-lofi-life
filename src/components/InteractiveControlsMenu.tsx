@@ -21,7 +21,14 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
     bukhariBook: true,
     muslimBook: true,
     soundControls: true,
-    dhikr: true
+    dhikr: true,
+    nasaiBook: false,
+    abudawudBook: false,
+    tirmidhiBook: false,
+    ibnmajahBook: false,
+    malikBook: false,
+    ahmedBook: false,
+    darimiBook: false
   });
 
   // Load saved settings for this room
@@ -39,7 +46,14 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
         bukhariBook: typeof parsed.bukhariBook === 'boolean' ? parsed.bukhariBook : true,
         muslimBook: typeof parsed.muslimBook === 'boolean' ? parsed.muslimBook : true,
         soundControls: typeof parsed.soundControls === 'boolean' ? parsed.soundControls : true,
-        dhikr: typeof parsed.dhikr === 'boolean' ? parsed.dhikr : true
+        dhikr: typeof parsed.dhikr === 'boolean' ? parsed.dhikr : true,
+        nasaiBook: typeof parsed.nasaiBook === 'boolean' ? parsed.nasaiBook : false,
+        abudawudBook: typeof parsed.abudawudBook === 'boolean' ? parsed.abudawudBook : false,
+        tirmidhiBook: typeof parsed.tirmidhiBook === 'boolean' ? parsed.tirmidhiBook : false,
+        ibnmajahBook: typeof parsed.ibnmajahBook === 'boolean' ? parsed.ibnmajahBook : false,
+        malikBook: typeof parsed.malikBook === 'boolean' ? parsed.malikBook : false,
+        ahmedBook: typeof parsed.ahmedBook === 'boolean' ? parsed.ahmedBook : false,
+        darimiBook: typeof parsed.darimiBook === 'boolean' ? parsed.darimiBook : false
       });
     }
   }, [roomId]);
@@ -72,7 +86,7 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
       </Button>
 
       {isOpen && (
-        <Card className="absolute top-12 right-0 w-64 bg-black/80 backdrop-blur-sm border-white/20 text-white p-4">
+        <Card className="absolute top-12 right-0 w-64 max-h-[80vh] overflow-y-auto bg-black/80 backdrop-blur-sm border-white/20 text-white p-4">
           <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
             <Settings className="w-4 h-4" />
             {t('controls.title')}
@@ -144,6 +158,16 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
                 onCheckedChange={() => toggleComponent('muslimBook')}
               />
             </div>
+
+            {(['nasaiBook', 'abudawudBook', 'tirmidhiBook', 'ibnmajahBook', 'malikBook', 'ahmedBook', 'darimiBook'] as const).map(id => (
+              <div key={id} className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Book className="w-4 h-4" />
+                  <span className="text-sm">{t(`controls.${id.replace('Book', '')}`)}</span>
+                </div>
+                <Switch checked={controls[id]} onCheckedChange={() => toggleComponent(id)} />
+              </div>
+            ))}
 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
