@@ -24,7 +24,8 @@ true peak -3 dB) for use as quiet room ambience. No synthesized sounds are used.
 | `fireplace-2.mp3` (60s) | Fire crackling in fireplace | https://freesound.org/people/NomadApe/sounds/444920/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
 | `thunder-1.mp3` (20s) | Distant Thunder | https://freesound.org/people/richwise/sounds/361401/ | CC0 1.0 | one-shot excerpt from 88s |
 | `thunder-2.mp3` (18s) | thunder.rumble.ogg | https://freesound.org/people/xUMR/sounds/486557/ | CC0 1.0 | one-shot, silence-trimmed |
-| `birds-1.mp3` (35s) | Post‑Rain Birdsong in Large Cherry Tree – Rural Altenthann Soundscape (192 kHz, Jecklin Omni) - 260224_003 | https://freesound.org/people/TSP-Talk/sounds/846299/ | CC0 1.0 | 35s loop, 10s equal-power crossfade (reversed birdsong sounds unnatural) |
+| `birds-city.mp3` (300s) | Bird Song Dawn Chorus | https://freesound.org/people/James2nd/sounds/512978/ | CC0 1.0 | long segment from 30s, crossfade loop seam, no ping-pong; city-window bird rooms (Iman pick #1) |
+| `birds-forest.mp3` (300s) | Ambiance_Forest (Birds, insects, airplanes, passers-by) | https://freesound.org/people/Mar.Sounds/sounds/632745/ | CC0 1.0 | long segment from 30s, crossfade loop seam, no ping-pong; forest/nature/mountain bird rooms (Iman pick #3) |
 | `waves-1.mp3` (33s) | Gentle Ocean Waves Loop | https://freesound.org/people/kkenny101/sounds/852826/ | CC0 1.0 | 16.8s ping-pong loop (forward + reversed) |
 | `crowd-match.mp3` (35s) | Norwegian football match / soccer game ambience XY to ORTF, AB and Binaural | https://freesound.org/people/Vogyik/sounds/868982/ | CC0 1.0 | 35s loop, 10s equal-power crossfade (reversed crowd sounds unnatural) |
 | `ball-kick.mp3` (2s) | Soccer ball kick | https://freesound.org/people/Luisa_Sanchez/sounds/813402/ | CC0 1.0 | one-shot, silence-trimmed |

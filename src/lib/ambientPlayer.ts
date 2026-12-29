@@ -86,6 +86,29 @@ const MUMBLING_DINNER_ROOMS = new Set([
   'ulaanbaatar', 'vilnius',
 ]);
 
+// Bird variants (Iman picks, 2026-12-29): the old 35s birds-1 loop cut
+// abruptly, replaced by two long recordings audited per bird-mapped
+// room (77 rooms):
+//  birds-city   Dawn Chorus (512978) — city outside the window, no
+//               forest (58 rooms: all bird-mapped Cities except below,
+//               City Balcony, Prayer Corner rooftops, Makkah)
+//  birds-forest Hallerbos forest (632745) — forest/nature/mountains
+//               outside, no city (19 rooms listed here)
+const BIRDS_FOREST_ROOMS = new Set([
+  // Garden/trees outside, no city
+  'foggy-morning-kitchen', 'kitchen', 'treehouse',
+  // Lake/green/court surrounded by trees
+  'fishing-dock-cabin', 'golf', 'tennis',
+  // Sea deck, beach, desert, forest, mountains
+  'boat-deck', 'beach-hut', 'desert-camp', 'forest-cabin', 'mountain-lodge',
+  // Cities-category rooms whose view is nature, not a city:
+  // Ingushetia green fields/towers, Egypt pyramids/Nile, Thimphu dzong/Himalaya
+  'ingushetia', 'egypt', 'thimphu',
+  // Worlds nature (Makkah is a city view -> birds-city)
+  'antarctica-aurora', 'grand-canyon', 'iceland-northern-lights',
+  'sahara-dunes', 'swiss-alps',
+]);
+
 const hash = (s: string): number => {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -156,7 +179,10 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
     case 'tennis': return [{ file: 'tennis', kind: 'loop' }];
     case 'badminton': return [{ file: 'badminton', kind: 'loop' }];
     case 'lake': return [{ file: 'lake-1', kind: 'loop' }];
-    case 'birds': return [{ file: 'birds-1', kind: 'loop' }];
+    case 'birds': return [{
+      file: BIRDS_FOREST_ROOMS.has(ctx.roomId) ? 'birds-forest' : 'birds-city',
+      kind: 'loop',
+    }];
     case 'waves': return [{ file: 'waves-1', kind: 'loop' }];
     case 'train': return [{ file: 'train-long', kind: 'loop' }];
     case 'bus-cozy': return [{ file: 'bus-cozy', kind: 'loop' }];

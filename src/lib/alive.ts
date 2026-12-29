@@ -71,6 +71,12 @@ export const aliveIdForSound = (soundId: string): AliveId | null =>
  *  starts once public/sounds/<id>.mp3 exists. */
 export const ALIVE_SOUND_FILE: Partial<Record<AliveId, string>> = { cats: 'cats' };
 
+/** Options with a real implemented sound — never label these
+ *  "(coming soon)"; only placeholder animals without sound get that. */
+export const IMPLEMENTED_ALIVE: ReadonlySet<AliveId> = new Set([
+  'humans', 'birds', 'crickets', 'cats',
+]);
+
 const VOL_KEY = 'alive-volumes-v1';
 export type AliveVolumes = Partial<Record<AliveId, number>>;
 export const loadAliveVolumes = (): AliveVolumes => {

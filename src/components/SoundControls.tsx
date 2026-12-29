@@ -10,7 +10,7 @@ import { SOUND_LABELS } from '@/lib/ambientPlayer';
 import { roomById } from '@/lib/rooms';
 import { BookOpen, Volume2, VolumeX } from 'lucide-react';
 import { useState } from 'react';
-import { ALIVE_LABELS, ALIVE_OPTIONS, aliveIdForSound } from '@/lib/alive';
+import { ALIVE_LABELS, ALIVE_OPTIONS, IMPLEMENTED_ALIVE, aliveIdForSound } from '@/lib/alive';
 import { AliveChecklist, SpiderwebIcon, aliveTitle } from './AlivePanel';
 
 interface SoundControlsProps {
@@ -103,7 +103,7 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
           {ALIVE_OPTIONS
             .filter((id) => alive[id] && !(room?.sounds ?? []).some((s) => aliveIdForSound(s) === id))
             .map((id) =>
-              row(`${t(`alive.${id}`) !== `alive.${id}` ? t(`alive.${id}`) : ALIVE_LABELS[id]}${id === 'cats' ? '' : ' (coming soon)'}`,
+              row(`${t(`alive.${id}`) !== `alive.${id}` ? t(`alive.${id}`) : ALIVE_LABELS[id]}${IMPLEMENTED_ALIVE.has(id) ? '' : ' (coming soon)'}`,
                 aliveVolumes[id] ?? 30,
                 (v) => setAliveVolume(id, v)))}
         </div>
