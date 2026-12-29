@@ -3,9 +3,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 /**
  * Adjustable reader window (Qur'an + hadith books).
  *
- * - Drag the right edge: width only, left side stays put.
- * - Drag the bottom edge: height only, top side stays put.
- * - Drag the bottom-right corner: both.
+ * - Drag any edge: that side moves, the opposite side stays put
+ *   (left/right edges change width only, top/bottom height only).
+ * - Drag any corner: both adjoining sides move, the opposite
+ *   corner stays put.
  * - Drag empty header space (elements marked `data-window-drag`,
  *   excluding buttons/inputs/selects inside them) to move the window.
  * - The room stays visible behind it; position + size persist per book.
@@ -54,7 +55,10 @@ function loadGeom(storageKey: string): WindowGeom {
   return defaultGeom();
 }
 
-type DragMode = 'move' | 'right' | 'bottom' | 'corner';
+type DragMode =
+  | 'move'
+  | 'left' | 'right' | 'top' | 'bottom'
+  | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 export function BookWindow({
   storageKey,
@@ -98,27 +102,33 @@ export function BookWindow({
     const dx = e.clientX - drag.startX;
     const dy = e.clientY - drag.startY;
     const s = drag.start;
-    let next: WindowGeom;
     if (drag.mode === 'move') {
-      next = { ...s, left: s.left + dx, top: s.top + dy };
-    } else if (drag.mode === 'right') {
-      // Width only: left and height stay exactly where they were
-      const width = Math.min(Math.max(s.width + dx, Math.min(MIN_W, window.innerWidth - s.left - MARGIN)), window.innerWidth - s.left - MARGIN);
-      setGeom({ ...s, width });
-      return;
-    } else if (drag.mode === 'bottom') {
-      // Height only: top and width stay exactly where they were
-      const height = Math.min(Math.max(s.height + dy, Math.min(MIN_H, window.innerHeight - s.top - MARGIN)), window.innerHeight - s.top - MARGIN);
-      setGeom({ ...s, height });
-      return;
-    } else {
-      // Corner: right + bottom move, left + top stay
-      const width = Math.min(Math.max(s.width + dx, Math.min(MIN_W, window.innerWidth - s.left - MARGIN)), window.innerWidth - s.left - MARGIN);
-      const height = Math.min(Math.max(s.height + dy, Math.min(MIN_H, window.innerHeight - s.top - MARGIN)), window.innerHeight - s.top - MARGIN);
-      setGeom({ ...s, width, height });
+      setGeom(clampGeom({ ...s, left: s.left + dx, top: s.top + dy }));
       return;
     }
-    setGeom(clampGeom(next));
+    // Resize: only the dragged edge(s) move; the opposite side/corner
+    // stays exactly where it was. Each axis is clamped independently
+    // to the viewport margin and the minimum size.
+    const mode = drag.mode;
+    const minW = Math.min(MIN_W, window.innerWidth - MARGIN * 2);
+    const minH = Math.min(MIN_H, window.innerHeight - MARGIN * 2);
+    let left = s.left;
+    let top = s.top;
+    let right = s.left + s.width;
+    let bottom = s.top + s.height;
+    if (mode.includes('left')) {
+      left = Math.min(Math.max(s.left + dx, MARGIN), right - minW);
+    }
+    if (mode.includes('right')) {
+      right = Math.max(Math.min(right + dx, window.innerWidth - MARGIN), left + minW);
+    }
+    if (mode.startsWith('top')) {
+      top = Math.min(Math.max(s.top + dy, MARGIN), bottom - minH);
+    }
+    if (mode.startsWith('bottom')) {
+      bottom = Math.max(Math.min(bottom + dy, window.innerHeight - MARGIN), top + minH);
+    }
+    setGeom({ left, top, width: right - left, height: bottom - top });
   }, []);
 
   const endDrag = useCallback(() => {
@@ -149,23 +159,48 @@ export function BookWindow({
     >
       {children}
 
-      {/* Right edge: width only */}
+      {/* Edges: dragged side moves, opposite side stays */}
+      <div
+        aria-hidden
+        className={`${handleBase} top-0 left-0 h-full w-3 -translate-x-1/2 cursor-ew-resize rounded hover:bg-accent/40 active:bg-accent/60`}
+        onPointerDown={beginDrag('left')}
+      />
       <div
         aria-hidden
         className={`${handleBase} top-0 right-0 h-full w-3 translate-x-1/2 cursor-ew-resize rounded hover:bg-accent/40 active:bg-accent/60`}
         onPointerDown={beginDrag('right')}
       />
-      {/* Bottom edge: height only */}
+      <div
+        aria-hidden
+        className={`${handleBase} top-0 left-0 w-full h-3 -translate-y-1/2 cursor-ns-resize rounded hover:bg-accent/40 active:bg-accent/60`}
+        onPointerDown={beginDrag('top')}
+      />
       <div
         aria-hidden
         className={`${handleBase} bottom-0 left-0 w-full h-3 translate-y-1/2 cursor-ns-resize rounded hover:bg-accent/40 active:bg-accent/60`}
         onPointerDown={beginDrag('bottom')}
       />
-      {/* Bottom-right corner: width + height */}
+      {/* Corners: both adjoining sides move, opposite corner stays.
+          Above the edge handles so corners win where they overlap. */}
       <div
         aria-hidden
-        className={`${handleBase} bottom-0 right-0 h-6 w-6 translate-x-1/3 translate-y-1/3 cursor-nwse-resize`}
-        onPointerDown={beginDrag('corner')}
+        className={`${handleBase} z-30 top-0 left-0 h-6 w-6 -translate-x-1/3 -translate-y-1/3 cursor-nwse-resize rounded hover:bg-accent/40 active:bg-accent/60`}
+        onPointerDown={beginDrag('top-left')}
+      />
+      <div
+        aria-hidden
+        className={`${handleBase} z-30 top-0 right-0 h-6 w-6 translate-x-1/3 -translate-y-1/3 cursor-nesw-resize rounded hover:bg-accent/40 active:bg-accent/60`}
+        onPointerDown={beginDrag('top-right')}
+      />
+      <div
+        aria-hidden
+        className={`${handleBase} z-30 bottom-0 left-0 h-6 w-6 -translate-x-1/3 translate-y-1/3 cursor-nesw-resize rounded hover:bg-accent/40 active:bg-accent/60`}
+        onPointerDown={beginDrag('bottom-left')}
+      />
+      <div
+        aria-hidden
+        className={`${handleBase} z-30 bottom-0 right-0 h-6 w-6 translate-x-1/3 translate-y-1/3 cursor-nwse-resize`}
+        onPointerDown={beginDrag('bottom-right')}
       >
         <svg viewBox="0 0 24 24" className="h-full w-full text-muted-foreground/70">
           <path d="M20 4 L4 20 M20 10 L10 20 M20 16 L16 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />
