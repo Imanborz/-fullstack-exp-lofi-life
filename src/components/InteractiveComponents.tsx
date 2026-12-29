@@ -313,14 +313,8 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
           <rect x="18" y="10" width="49" height="72" rx="2" fill="none" stroke={frame} strokeWidth="1.4" opacity="0.95" />
           <rect x="20.5" y="12.5" width="44" height="67" rx="1.5" fill="none" stroke={frame} strokeWidth="0.6" opacity="0.7" />
           {[[18,10],[67,10],[18,82],[67,82]].map(([cx,cy],i)=>(<path key={i} d={`M${cx} ${cy} l${cx<40?6:-6} 0 M${cx} ${cy} l0 ${cy<40?6:-6}`} stroke={frame} strokeWidth="1.6" fill="none" />))}
-          {/* centre medallion */}
-          <g transform="translate(42.5 40)">
-            <path d="M0 -15 L5 -6 L14 -6 L7 1 L10 11 L0 6 L-10 11 L-7 1 L-14 -6 L-5 -6 Z" fill="none" stroke={frame} strokeWidth="1.1" opacity="0.9" />
-            <circle r="6.5" fill="none" stroke={frame} strokeWidth="0.8" opacity="0.85" />
-            <circle r="2" fill={frame} opacity="0.9" />
-          </g>
-          <text x="42.5" y="68" textAnchor="middle" fontSize="12.5" fontWeight="bold" fill={text} style={{ textShadow: '0 1px 2px rgba(0,0,0,.5)' }}>{name}</text>
-          <line x1="28" y1="73" x2="57" y2="73" stroke={frame} strokeWidth="0.8" opacity="0.8" />
+          <text x="42.5" y="49" textAnchor="middle" fontSize="12.5" fontWeight="bold" fill={text} style={{ textShadow: '0 1px 2px rgba(0,0,0,.5)' }}>{name}</text>
+          <line x1="28" y1="55" x2="57" y2="55" stroke={frame} strokeWidth="0.8" opacity="0.8" />
           {/* ribbon marker */}
           <path d="M60 88 L60 95 L63 92.4 L66 95 L66 88 Z" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="0.5" />
           {playing && <g><circle cx="66" cy="12" r="6" fill="#22c55e" className="animate-pulse" /><path d="M64 9 L69 12 L64 15 Z" fill="#fff" /></g>}
@@ -347,14 +341,13 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
           <path d="M14 6 L22 6 L16 26 L8 26 Z" fill="#000" opacity="0.28" />
           <path d="M30 3 L58 3 L44 26 L22 26 Z" fill="#fff" opacity="0.10" />
           <rect x="26" y="7" width="88" height="15" rx="2" fill="none" stroke={frame} strokeWidth="1.1" opacity="0.85" />
-          <circle cx="70" cy="14.5" r="4.5" fill="none" stroke={frame} strokeWidth="0.9" opacity="0.9" /><circle cx="70" cy="14.5" r="1.4" fill={frame} />
           {/* ribbon hanging front */}
           <path d="M100 26 L100 42 L103.5 39 L107 42 L107 26 Z" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="0.5" />
           {playing && <g><circle cx="116" cy="10" r="5.5" fill="#22c55e" className="animate-pulse" /><path d="M114.2 7.4 L118.8 10 L114.2 12.6 Z" fill="#fff" /></g>}
         </svg>
       )}
       {form === 'standing' && (
-        <svg viewBox="0 0 44 96" className="w-8 h-[68px] sm:w-11 sm:h-24 drop-shadow-xl" role="img" aria-label={name}>
+        <svg viewBox="0 0 40 96" className="w-8 h-[68px] sm:w-11 sm:h-24 drop-shadow-xl" role="img" aria-label={name}>
           <defs>
             <linearGradient id={`bk-${bookId}-spine`} x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor={mix(colour, 0, 0.48)} /><stop offset="22%" stopColor={mix(colour, 0, 0.12)} />
@@ -364,11 +357,8 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
               <circle cx="1" cy="1" r="0.7" fill="#fff" opacity="0.1" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000" opacity="0.15" />
             </pattern>
           </defs>
-          <ellipse cx="22" cy="93" rx="18" ry="3" fill="#000" opacity="0.35" />
-          {/* page edge sliver right */}
-          <path d="M34 6 L40 9 L40 86 L34 90 Z" fill="#f4ecd6" stroke="#c9b98f" strokeWidth="0.6" />
-          {Array.from({ length: 14 }, (_, i) => <line key={i} x1="35" y1={12 + i * 5.4} x2="39.6" y2={14.4 + i * 5.4} stroke="#d3c39c" strokeWidth="0.55" />)}
-          {/* spine body */}
+          <ellipse cx="20" cy="93" rx="16" ry="3" fill="#000" opacity="0.35" />
+          {/* spine body (no page edge: paper isn't visible from this angle) */}
           <path d="M8 3 L32 3 Q36 3 36 8 L36 85 Q36 90 31 90 L8 90 Q4 90 4 85 L4 8 Q4 3 8 3 Z" fill={`url(#bk-${bookId}-spine)`} stroke={mix(colour, 0, 0.5)} />
           <path d="M8 3 L32 3 Q36 3 36 8 L36 85 Q36 90 31 90 L8 90 Q4 90 4 85 L4 8 Q4 3 8 3 Z" fill={`url(#bk-${bookId}-spineleather)`} />
           {/* raised bands */}
@@ -379,13 +369,6 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
               <line x1="6" y1={y + 6.4} x2="34" y2={y + 6.4} stroke={frame} strokeWidth="0.9" opacity="0.9" />
             </g>
           ))}
-          {/* medallion + vertical ornament */}
-          <g transform="translate(20 46)">
-            <path d="M0 -13 L4.5 -5 L12 -5 L6 1 L8.5 10 L0 5 L-8.5 10 L-6 1 L-12 -5 L-4.5 -5 Z" fill="none" stroke={frame} strokeWidth="1" opacity="0.95" />
-            <circle r="5.5" fill="none" stroke={frame} strokeWidth="0.8" /><circle r="1.7" fill={frame} />
-          </g>
-          <line x1="20" y1="34" x2="20" y2="37" stroke={frame} strokeWidth="1" />
-          <line x1="20" y1="56" x2="20" y2="62" stroke={frame} strokeWidth="1" />
           {playing && <g><circle cx="20" cy="9" r="5.5" fill="#22c55e" className="animate-pulse" /><path d="M18.2 6.4 L22.8 9 L18.2 11.6 Z" fill="#fff" /></g>}
         </svg>
       )}
