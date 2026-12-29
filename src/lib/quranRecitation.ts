@@ -115,6 +115,11 @@ export const WORD_GLOSS_LANGUAGES: Record<string, string> = {
   // Thai: bundled exact gloss (thai-quran master data, CC BY-SA 4.0),
   // overlaid in fetchVerseWords — Quran.com has no Thai gloss.
   th: "thai",
+  // Ingush (Quran Academy) is partial like Tamil: ~85% of words have an
+  // Ingush gloss, the rest silently fall back to English per word
+  // (language_name "english", e.g. 1:1 "(of) Allah"). Those English
+  // fallbacks are blanked in fetchVerseWords — Ingush shows only
+  // Ingush gloss + Arabic + transliteration, never English fragments.
   inh: "ingush",
 };
 
@@ -237,6 +242,15 @@ export function fetchVerseWords(
         verses.push({ verseNumber: Number(verse.verse_number), words });
       }
       page = data?.pagination?.next_page ?? null;
+    }
+    if (language === "inh") {
+      // Blank the per-word English fallbacks (see WORD_GLOSS_LANGUAGES):
+      // only genuine Ingush gloss text may be shown for Ingush.
+      for (const verse of verses) {
+        for (const word of verse.words) {
+          if (word.glossLanguage !== "ingush") word.translation = "";
+        }
+      }
     }
     if (language === "th") {
       try {

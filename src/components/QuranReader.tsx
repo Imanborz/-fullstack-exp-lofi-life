@@ -785,7 +785,12 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                     <p dir="auto" className="text-sm font-medium">
                       {words.map((w) => (
                         <span key={w.position} className={wordClass(w.position)}>
-                          {w.translation}{" "}
+                          {w.translation ||
+                            (language === "inh" ? (
+                              <span className="text-muted-foreground/50">—</span>
+                            ) : (
+                              ""
+                            ))}{" "}
                         </span>
                       ))}
                     </p>
