@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from '@/contexts/TranslationContext';
-import { AUTHENTICITY_LABEL, HADITH_BOOKS, HADITH_DISCLAIMER, type BookCategory } from '@/lib/hadithBooks';
+import { HADITH_BOOKS, type BookCategory } from '@/lib/hadithBooks';
 import { Book } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -68,14 +68,14 @@ export const BooksMenu = ({ roomId }: { roomId: string }) => {
       {open && (
         <Card className="absolute top-12 right-0 w-80 max-w-[90vw] max-h-[80vh] overflow-y-auto bg-black/85 backdrop-blur-sm border-white/20 text-white p-4">
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-2"><Book className="w-4 h-4" />{t('hadith.books.menu')}</h3>
-          <p className="text-xs leading-relaxed bg-amber-400/10 border border-amber-300/30 rounded-md p-2.5 mb-3">{HADITH_DISCLAIMER}</p>
+          <p className="text-xs leading-relaxed bg-amber-400/10 border border-amber-300/30 rounded-md p-2.5 mb-3">{t('hadith.disclaimer')}</p>
           {GROUPS.map(g => (
             <div key={g.id} className="mb-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-white/60 mb-1">{g.label}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-white/60 mb-1">{t(`hadith.group.${g.id}`)}</p>
               {g.id === 'quran'
                 ? row('quran', "Qur'an", 'القرآن')
                 : HADITH_BOOKS.filter(b => b.category === g.id).map(b =>
-                    row(b.widgetId, b.name, b.arabicName, AUTHENTICITY_LABEL[b.authenticity],
+                    row(b.widgetId, b.name, b.arabicName, t(`hadith.auth.${b.authenticity}`),
                       b.note === 'unavailable' ? t('hadith.unavailable.short') : b.note === 'partial' ? t('hadith.partial.short') : b.note === 'arabicOnly' ? t('hadith.arabic.only.short') : undefined))}
             </div>
           ))}

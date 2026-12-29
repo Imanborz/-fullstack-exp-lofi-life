@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { useTranslation } from '@/contexts/TranslationContext';
 import {
-  AUTHENTICITY_LABEL, HADITH_DISCLAIMER, chapterFor, classifyGrade, hadithBook,
+  chapterFor, classifyGrade, hadithBook,
   loadHadithFavourites, loadHadithPosition, saveHadithFavourites,
   saveHadithPosition, type GradeKind, type HadithBookId,
 } from '@/lib/hadithBooks';
@@ -23,6 +23,9 @@ interface Hadith {
   translation: string;
   narrator: string;
   grades: { name: string; grade: string }[];
+  /** 'variant' = alternate-chain entry whose text sunnah.com merges
+   *  into the previous hadith; same text shown with a note. */
+  note?: 'variant' | 'englishMissing';
 }
 
 const cache = new Map<string, Hadith | null>();
@@ -33,6 +36,27 @@ async function fetchJson(url: string) {
   if (!r.ok) return null;
   return r.json().catch(() => null);
 }
+
+
+const ahmedChapterCache = new Map<string, any[]>();
+/** sunnah.com-derived AhmedBaset rows for one chapter (renumbered
+ *  1..n inside the chapter file). Muslim's Introduction (chapter 0)
+ *  is merged into its chapter-1 file. */
+async function ahmedChapterRows(bookId: HadithBookId, chapterN: number): Promise<any[]> {
+  const book = hadithBook(bookId);
+  if (!book.ahmedPath) return [];
+  const fileN = chapterN === 0 ? 1 : chapterN;
+  const ck = `${bookId}_ahmed_${fileN}`;
+  if (!ahmedChapterCache.has(ck)) {
+    const data = await fetchJson(`https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@v1.2.0/db/by_chapter/${book.ahmedPath}/${fileN}.json`);
+    ahmedChapterCache.set(ck, data?.hadiths ?? []);
+  }
+  return ahmedChapterCache.get(ck)!;
+}
+const ahmedText = (row: any) => ({
+  arabic: row?.arabic || '',
+  translation: [row?.english?.narrator, row?.english?.text].filter(Boolean).join(' '),
+});
 
 /** One hadith by number. Official translations only: if the site language
  *  has no official edition for this book, the official English edition is
@@ -70,6 +94,41 @@ async function fetchHadith(bookId: HadithBookId, num: number, language: string):
         narrator: '',
         grades: Array.isArray(h?.grades) ? h.grades : [],
       };
+      // Gap fill: fawazahmed0 has empty text for some numbers (e.g.
+      // Sahih Muslim 388, arabicnumber 154.02). Fill from the
+      // sunnah.com-derived AhmedBaset chapter file, located via the
+      // fawaz reference {book, hadith-in-book}; alternate-chain
+      // variants (reference points elsewhere / fractional
+      // arabicnumber) show the previous hadith's text with a note,
+      // exactly how sunnah.com merges both chains under one number.
+      const wantEnglish = !edition || language === 'en';
+      if ((!hadith.arabic || (wantEnglish && !hadith.translation)) && book.ahmedPath) {
+        const chapter = chapterFor(book, num);
+        const ref = h?.reference ?? a?.reference;
+        const rows = await ahmedChapterRows(bookId, chapter.n);
+        let row: any = null;
+        if (ref && (ref.book === chapter.n || (chapter.n === 0 && ref.book === 0)) && ref.hadith >= 1) {
+          row = rows[ref.hadith - 1] ?? null;
+        }
+        if (!row && rows.length && num >= chapter.first && num <= chapter.last
+            && String(h?.arabicnumber ?? a?.arabicnumber ?? num) === String(num)) {
+          row = rows[num - chapter.first] ?? null;
+        }
+        if (row) {
+          const filled = ahmedText(row);
+          if (!hadith.arabic) hadith.arabic = filled.arabic;
+          if (wantEnglish && !hadith.translation) hadith.translation = filled.translation;
+        }
+        if (!hadith.arabic && !hadith.translation && num > 1) {
+          const prev = await fetchHadith(bookId, num - 1, language);
+          if (prev.hadith && (prev.hadith.arabic || prev.hadith.translation)) {
+            hadith = { ...prev.hadith, num, grades: hadith.grades, note: 'variant' };
+          }
+        }
+      }
+      if (hadith.arabic && !hadith.translation && book.note !== 'arabicOnly') {
+        hadith.note = hadith.note ?? 'englishMissing';
+      }
     }
   } else {
     // AhmedBaset/hadith-json by chapter (no grading data in this source).
@@ -88,6 +147,7 @@ async function fetchHadith(bookId: HadithBookId, num: number, language: string):
         translation: [h.english?.narrator, h.english?.text].filter(Boolean).join(' '),
         narrator: '',
         grades: [],
+        note: (h.arabic && !(h.english?.text || '').trim()) ? 'englishMissing' as const : undefined,
       })));
     }
     hadith = chapterCache.get(ck)!.find(h => h.num === num) ?? null;
@@ -109,12 +169,13 @@ const GRADE_LABEL: Record<GradeKind, string> = {
  *  every other book shows its data grades, or an honest grey notice —
  *  an ungraded hadith is never presented as sahih. */
 export const GradeBadges = ({ bookId, grades }: { bookId: HadithBookId; grades: { name: string; grade: string }[] }) => {
+  const { t } = useTranslation();
   const book = hadithBook(bookId);
   if (book.authenticity === 'sahihOnly') {
-    return <div className="flex flex-wrap gap-1.5"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${GRADE_STYLE.sahih}`}>Sahih</span></div>;
+    return <div className="flex flex-wrap gap-1.5"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${GRADE_STYLE.sahih}`}>{t('hadith.grade.sahih')}</span></div>;
   }
   if (!grades.length) {
-    return <div className="flex flex-wrap gap-1.5"><span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200">Grading not available - verify before acting upon it</span></div>;
+    return <div className="flex flex-wrap gap-1.5"><span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200">{t('hadith.grade.unavailable')}</span></div>;
   }
   const mawdu = grades.some(g => classifyGrade(g.grade) === 'mawdu');
   return (
@@ -122,10 +183,10 @@ export const GradeBadges = ({ bookId, grades }: { bookId: HadithBookId; grades: 
       <div className="flex flex-wrap gap-1.5">
         {grades.map((g, i) => {
           const kind = classifyGrade(g.grade);
-          return <span key={i} className={`px-2 py-0.5 rounded-full text-xs font-semibold ${GRADE_STYLE[kind]}`}>Graded {GRADE_LABEL[kind]}{kind === 'unknown' ? `: ${g.grade}` : ''} by {g.name}</span>;
+          return <span key={i} className={`px-2 py-0.5 rounded-full text-xs font-semibold ${GRADE_STYLE[kind]}`}>{t('hadith.grade.graded')} {kind === 'unknown' ? g.grade : t(`hadith.grade.${kind}`)} {t('hadith.grade.by')} {g.name}</span>;
         })}
       </div>
-      {mawdu && <p className="text-sm font-semibold text-white bg-red-600 rounded-md p-2.5">Warning: This hadith is graded fabricated (mawdu'). Do not attribute it to the Prophet ﷺ.</p>}
+      {mawdu && <p className="text-sm font-semibold text-white bg-red-600 rounded-md p-2.5">{t('hadith.grade.mawdu.warning')}</p>}
     </div>
   );
 };
@@ -256,13 +317,13 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                     {book.note === 'partial' && <> · {t('hadith.partial.note')}</>}
                     {book.note === 'arabicOnly' && <> · {t('hadith.arabic.only.note')}</>}
                   </p>
-                  <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-700 dark:text-amber-300">{AUTHENTICITY_LABEL[book.authenticity]}</span>
+                  <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-700 dark:text-amber-300">{t(`hadith.auth.${book.authenticity}`)}</span>
                 </div>
                 <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
                   <X className="w-4 h-4" />
                 </Button>
               </div>
-              <p className="text-xs leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-md p-2.5">{HADITH_DISCLAIMER}</p>
+              <p className="text-xs leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-md p-2.5">{t('hadith.disclaimer')}</p>
               <div className="flex items-center gap-2">
                 {starButton(showFavourites, () => setShowFavourites(v => !v), t('hadith.favourites'))}
                 <div className="relative flex-1">
@@ -355,6 +416,11 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
             ) : hadith && (hadith.arabic || hadith.translation) ? (
               <div className="p-6 overflow-y-auto flex-1 min-h-0">
                 <div className="mb-4"><GradeBadges bookId={collection} grades={hadith.grades} /></div>
+                {hadith.note && (
+                  <p className="mb-4 text-xs text-muted-foreground italic">
+                    {t(hadith.note === 'variant' ? 'hadith.variant.note' : 'hadith.english.missing.note')}
+                  </p>
+                )}
                 {hadith.arabic && (
                   <div className="text-right mb-6 leading-relaxed font-arabic" dir="rtl"
                     style={{ fontSize: `${fontSize + 4}px`, lineHeight: 2.2 }}>

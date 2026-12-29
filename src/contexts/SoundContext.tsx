@@ -84,18 +84,10 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [enabled, setEnabledState] = useState(() => loadBool('ambient-enabled', true));
   const [masterVolume, setMasterVolumeState] = useState(() => loadVolume('masterVolume-v2', 75));
   const [isMasterMuted, setMasterMutedState] = useState(() => loadBool('isMasterMuted', false));
-  const [roomVolumes, setRoomVolumes] = useState<RoomVolumes>(() => {
-    const v = loadRoomVolumes();
-    // One-time repair: mumbling/people/birds/crickets saved at old
-    // inaudible defaults (<=30, incl. mumbling's old 0) reset to new
-    // audible defaults; deliberate higher settings are kept.
-    Object.values(v).forEach((room) => {
-      ['mumbling', 'people', 'birds', 'crickets'].forEach((s) => {
-        if (room[s] !== undefined && room[s] <= 30) delete room[s];
-      });
-    });
-    return v;
-  });
+  // Saved per-room volumes load exactly as saved (a previous
+  // "repair" deleted mumbling/people/birds/crickets <=30 on EVERY
+  // load, so deliberate low volumes reset on refresh).
+  const [roomVolumes, setRoomVolumes] = useState<RoomVolumes>(loadRoomVolumes);
   const [alive, setAliveState] = useState<AliveState>(loadAlive);
   const [aliveVolumes, setAliveVolumesState] = useState<AliveVolumes>(loadAliveVolumes);
   const currentRoomRef = React.useRef<string | null>(null);

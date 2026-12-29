@@ -34,6 +34,27 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
     window.clearTimeout(toolbarTimer.current);
     toolbarTimer.current = window.setTimeout(() => setToolbarShown(false), 4000);
   };
+  // Press R (not while typing) = reset THIS room only to defaults:
+  // icon positions/visibility/size/rotation, this room's volumes and
+  // pan. Other rooms and global settings (master, Animals, language)
+  // are untouched. Reload applies the defaults.
+  useEffect(() => {
+    const onResetKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'r' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      try {
+        const suffix = `-${roomId}`;
+        Object.keys(localStorage).filter(k => k.endsWith(suffix)).forEach(k => localStorage.removeItem(k));
+        const vols = JSON.parse(localStorage.getItem('room-sound-volumes-v2') || '{}');
+        if (vols && typeof vols === 'object') { delete vols[roomId]; localStorage.setItem('room-sound-volumes-v2', JSON.stringify(vols)); }
+        sessionStorage.removeItem(`room-pan-${roomId}`);
+      } catch { /* ignore */ }
+      window.location.reload();
+    };
+    document.addEventListener('keydown', onResetKey);
+    return () => document.removeEventListener('keydown', onResetKey);
+  }, [roomId]);
   useEffect(() => {
     const sync = () => setIsFullscreen(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', sync);

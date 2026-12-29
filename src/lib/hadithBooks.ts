@@ -59,13 +59,13 @@ const mk = ([id, name, arabicName, category, slug, ahmedPath, editions, coverNam
 });
 
 export const HADITH_BOOKS: HadithBook[] = [
-  mk(['bukhari', 'Sahih al-Bukhari', 'صحيح البخاري', 'nine', 'bukhari', null, E(['bn', 'en', 'fr', 'id', 'ru', 'ta', 'tr', 'ur']), 'البخاري', '#166534']),
-  mk(['muslim', 'Sahih Muslim', 'صحيح مسلم', 'nine', 'muslim', null, E(['bn', 'en', 'fr', 'id', 'ru', 'ta', 'tr', 'ur']), 'مسلم', '#1e40af']),
-  mk(['nasai', "Sunan an-Nasa'i", 'سنن النسائي', 'nine', 'nasai', null, E(['bn', 'en', 'fr', 'id', 'tr', 'ur']), 'النسائي', '#0f766e']),
-  mk(['abudawud', 'Sunan Abi Dawud', 'سنن أبي داود', 'nine', 'abudawud', null, E(['bn', 'en', 'fr', 'id', 'ru', 'tr', 'ur']), 'أبو داود', '#7c2d12']),
-  mk(['tirmidhi', 'Jami at-Tirmidhi', 'جامع الترمذي', 'nine', 'tirmidhi', null, E(['bn', 'en', 'id', 'tr', 'ur']), 'الترمذي', '#581c87']),
-  mk(['ibnmajah', 'Sunan Ibn Majah', 'سنن ابن ماجه', 'nine', 'ibnmajah', null, E(['bn', 'en', 'fr', 'id', 'tr', 'ur']), 'ابن ماجه', '#831843']),
-  mk(['malik', 'Muwatta Malik', 'موطأ مالك', 'nine', 'malik', null, E(['bn', 'en', 'fr', 'id', 'tr', 'ur']), 'الموطأ', '#713f12']),
+  mk(['bukhari', 'Sahih al-Bukhari', 'صحيح البخاري', 'nine', 'bukhari', 'the_9_books/bukhari', E(['bn', 'en', 'fr', 'id', 'ru', 'ta', 'tr', 'ur']), 'البخاري', '#166534']),
+  mk(['muslim', 'Sahih Muslim', 'صحيح مسلم', 'nine', 'muslim', 'the_9_books/muslim', E(['bn', 'en', 'fr', 'id', 'ru', 'ta', 'tr', 'ur']), 'مسلم', '#1e40af']),
+  mk(['nasai', "Sunan an-Nasa'i", 'سنن النسائي', 'nine', 'nasai', 'the_9_books/nasai', E(['bn', 'en', 'fr', 'id', 'tr', 'ur']), 'النسائي', '#0f766e']),
+  mk(['abudawud', 'Sunan Abi Dawud', 'سنن أبي داود', 'nine', 'abudawud', 'the_9_books/abudawud', E(['bn', 'en', 'fr', 'id', 'ru', 'tr', 'ur']), 'أبو داود', '#7c2d12']),
+  mk(['tirmidhi', 'Jami at-Tirmidhi', 'جامع الترمذي', 'nine', 'tirmidhi', 'the_9_books/tirmidhi', E(['bn', 'en', 'id', 'tr', 'ur']), 'الترمذي', '#581c87']),
+  mk(['ibnmajah', 'Sunan Ibn Majah', 'سنن ابن ماجه', 'nine', 'ibnmajah', 'the_9_books/ibnmajah', E(['bn', 'en', 'fr', 'id', 'tr', 'ur']), 'ابن ماجه', '#831843']),
+  mk(['malik', 'Muwatta Malik', 'موطأ مالك', 'nine', 'malik', 'the_9_books/malik', E(['bn', 'en', 'fr', 'id', 'tr', 'ur']), 'الموطأ', '#713f12']),
   mk(['ahmed', 'Musnad Ahmad', 'مسند أحمد', 'nine', null, 'the_9_books/ahmed', E(['en']), 'المسند', '#164e63', 'partial']),
   mk(['darimi', 'Sunan ad-Darimi', 'سنن الدارمي', 'nine', null, 'the_9_books/darimi', {}, 'الدارمي', '#3f3f46', 'arabicOnly']),
   mk(['ibnkhuzayma', 'Sahih Ibn Khuzayma', 'صحيح ابن خزيمة', 'primary', null, null, {}, 'ابن خزيمة', '#14532d', 'unavailable']),
