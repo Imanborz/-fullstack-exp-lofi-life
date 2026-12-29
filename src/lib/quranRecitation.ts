@@ -170,8 +170,17 @@ export function fetchVerseWords(chapter: number): Promise<VerseWords[]> {
       if (!res.ok) throw new Error(`Words request failed (${res.status})`);
       const data: any = await res.json();
       for (const verse of data?.verses ?? []) {
+        const seenPositions = new Set<number>();
         const words: QuranWord[] = (verse.words ?? [])
           .filter((w: any) => w.char_type_name === "word")
+          // One entry per position, so the recitation highlight can
+          // never light up the same word twice in a line.
+          .filter((w: any) => {
+            const pos = Number(w.position);
+            if (seenPositions.has(pos)) return false;
+            seenPositions.add(pos);
+            return true;
+          })
           .map((w: any) => ({
             position: Number(w.position),
             arabic: String(w.text_uthmani ?? w.text ?? ""),

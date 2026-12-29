@@ -157,10 +157,12 @@ const surahs: Surah[] = [
  * verse translations (only English has true word-by-word data, shown
  * separately above), so the current Arabic word position is mapped
  * proportionally onto the translation's word tokens: Arabic word k of N
- * highlights the token(s) at roughly k/N through the translation.
+ * highlights exactly ONE token at roughly k/N through the translation.
  * This is approximate — word order differs between languages — but it
  * moves in sync and gives readers a place to follow. The translation
- * text itself is the untouched official translation.
+ * text itself is the untouched official translation. When the English
+ * word-by-word gloss is shown, the caller disables this highlight so
+ * the English section never shows two selections at once.
  */
 function HighlightedTranslation({
   text,
@@ -177,27 +179,16 @@ function HighlightedTranslation({
   const parts = text.split(/(\s+)/);
   const tokenCount = parts.filter((p) => p.trim().length > 0).length;
 
-  let highlightStart = -1;
-  let highlightEnd = -1; // inclusive token indices
+  // Exactly one highlighted token at a time — never a multi-word
+  // window (a 1–3 token window wrapping across lines looked like
+  // several separate selections being recited at once).
+  let highlightIndex = -1;
   if (active && currentWord !== null && arabicWordCount > 0 && tokenCount > 0) {
     const wordPos = Math.min(Math.max(currentWord, 1), arabicWordCount);
-    // Window of 1–3 tokens, sized by how many translation tokens each
-    // Arabic word accounts for, so movement is smooth and visible.
-    const windowSize = Math.min(
-      3,
-      Math.max(1, Math.round(tokenCount / arabicWordCount))
+    highlightIndex = Math.min(
+      Math.floor(((wordPos - 0.5) / arabicWordCount) * tokenCount),
+      tokenCount - 1
     );
-    const center = Math.floor(((wordPos - 0.5) / arabicWordCount) * tokenCount);
-    highlightStart = Math.min(
-      Math.max(center - Math.floor(windowSize / 2), 0),
-      Math.max(tokenCount - windowSize, 0)
-    );
-    highlightEnd = Math.min(highlightStart + windowSize - 1, tokenCount - 1);
-    // Last Arabic word: make sure the highlight reaches the final token.
-    if (wordPos === arabicWordCount) {
-      highlightEnd = tokenCount - 1;
-      highlightStart = Math.min(highlightStart, highlightEnd);
-    }
   }
 
   let tokenIndex = -1;
@@ -206,8 +197,7 @@ function HighlightedTranslation({
       {parts.map((part, i) => {
         if (!part.trim()) return <span key={i}>{part}</span>;
         tokenIndex += 1;
-        const highlighted =
-          tokenIndex >= highlightStart && tokenIndex <= highlightEnd;
+        const highlighted = tokenIndex === highlightIndex;
         return (
           <span
             key={i}
@@ -799,9 +789,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   )}
                   <p
                     dir="auto"
-                    className={`text-base leading-relaxed text-foreground rounded px-1 -mx-1 transition-colors ${
-                      active ? "bg-accent/10 font-medium" : ""
-                    }`}
+                    className="text-base leading-relaxed text-foreground"
                   >
                     <HighlightedTranslation
                       text={v.translation}
@@ -810,7 +798,13 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                         v.arabic.split(/\s+/).filter(Boolean).length
                       }
                       currentWord={quranAudio.currentWord}
-                      active={active}
+                      // English already highlights the exact word in the
+                      // word-by-word gloss above — highlighting the
+                      // official translation too showed two English
+                      // selections at once. Other languages have no
+                      // gloss, so their single proportional highlight
+                      // stays.
+                      active={active && !(words && language === 'en')}
                     />
                   </p>
                   <p className="text-xs text-muted-foreground/70 mt-1">
