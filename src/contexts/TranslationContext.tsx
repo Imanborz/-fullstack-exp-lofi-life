@@ -38,6 +38,8 @@ const translations = {
 
     // Room interface
     'room.back': 'Back to Rooms',
+    'room.fullscreen': 'Full screen',
+    'room.exit.fullscreen': 'Exit full screen',
     'room.quran.click': 'Click the Qur\'an to begin reading',
     'room.audio.warning': '⚠️ Audio files not included - add your own to /public/sounds/',
 
@@ -508,6 +510,8 @@ const translations = {
 
     // Room interface
     'room.back': 'Вернуться к Комнатам',
+    'room.fullscreen': 'Во весь экран',
+    'room.exit.fullscreen': 'Выйти из полноэкранного режима',
     'room.quran.click': 'Нажмите на Коран, чтобы начать чтение',
     'room.audio.warning': '⚠️ Аудиофайлы не включены - добавьте свои в /public/sounds/',
 
@@ -758,6 +762,8 @@ const translations = {
 
     // Room interface
     'room.back': 'Terug naar Kamers',
+    'room.fullscreen': 'Volledig scherm',
+    'room.exit.fullscreen': 'Volledig scherm verlaten',
     'room.quran.click': 'Klik op de Koran om te beginnen met lezen',
     'room.audio.warning': '⚠️ Audiobestanden niet inbegrepen - voeg uw eigen toe aan /public/sounds/',
 
@@ -899,6 +905,8 @@ const translations = {
     // Complete French room translations and remaining content
 
     'room.back': 'Retour aux Salles',
+    'room.fullscreen': 'Plein écran',
+    'room.exit.fullscreen': 'Quitter le plein écran',
     'room.quran.click': 'Cliquez sur le Coran pour commencer à lire',
     'room.audio.warning': '⚠️ Fichiers audio non inclus - ajoutez les vôtres dans /public/sounds/',
 
@@ -1045,6 +1053,8 @@ const translations = {
 
     // Navigation
     'navigation.back': 'Zurück',
+    'room.fullscreen': 'Vollbild',
+    'room.exit.fullscreen': 'Vollbild beenden',
   }
 };
 
@@ -1088,7 +1098,7 @@ export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ childre
     const rank = (key: string) =>
       key.startsWith('filter.') || key.startsWith('region.') ? 0
       : key.startsWith('room.') && key.endsWith('.name') ? 1
-      : key.startsWith('sound.') || key.startsWith('alive.') || key.startsWith('nav.') || key.startsWith('clock.') || key.startsWith('book.') || key.startsWith('calendar.shape') || key.startsWith('calendar.colour') || key.startsWith('mat.') || key.startsWith('dhikr.') || key.startsWith('prayers.') || key.startsWith('controls.') || key.startsWith('widget.') || key.startsWith('component.') ? 2 : 3;
+      : key.startsWith('room.fullscreen') || key.startsWith('room.exit.fullscreen') || key.startsWith('sound.') || key.startsWith('alive.') || key.startsWith('nav.') || key.startsWith('clock.') || key.startsWith('book.') || key.startsWith('calendar.shape') || key.startsWith('calendar.colour') || key.startsWith('mat.') || key.startsWith('dhikr.') || key.startsWith('prayers.') || key.startsWith('controls.') || key.startsWith('widget.') || key.startsWith('component.') ? 2 : 3;
     // Only keys WITHOUT a hand-written dictionary entry are sent to
     // MT — dictionary strings are never machine-translated, so a
     // stale MT cache entry can never override them.

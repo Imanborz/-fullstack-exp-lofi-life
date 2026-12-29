@@ -419,3 +419,13 @@
 .group[data-controls="show"] .widget-ctl,
 .group:has(.widget-popover) .widget-ctl { opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .widget-ctl { transition: none; } }
+
+/* Room toolbar: visible normally; in fullscreen invisible until hover/focus/touch-reveal */
+.room-toolbar { opacity: 1; transition: opacity .25s ease; pointer-events: none; }
+.room-toolbar > * { pointer-events: auto; }
+.room-toolbar[data-fullscreen="true"] { opacity: 0; }
+.room-toolbar[data-fullscreen="true"]:hover,
+.room-toolbar[data-fullscreen="true"]:focus-within,
+.room-toolbar[data-fullscreen="true"][data-show="true"] { opacity: 1; }
+.room-root:fullscreen { width: 100%; height: 100%; background: #000; }
+@media (prefers-reduced-motion: reduce) { .room-toolbar { transition: none; } }

@@ -61,7 +61,7 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
   };
 
   return (
-    <div className="fixed top-4 sm:top-6 right-[180px] sm:right-[190px] z-40">
+    <div className="relative z-40">
       <Button
         variant="secondary"
         size="sm"

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/contexts/TranslationContext";
 import { useSound } from "@/contexts/SoundContext";
 import { roomById } from "@/lib/rooms";
-import { ArrowLeft, Moon, SlidersHorizontal, Star, Sun, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Maximize, Minimize, Moon, SlidersHorizontal, Star, Sun, Volume2, VolumeX } from "lucide-react";
 import { InteractiveComponents } from "./InteractiveComponents";
 import { InteractiveControlsMenu } from "./InteractiveControlsMenu";
 import { RoomEffects } from "./RoomEffects";
@@ -23,6 +23,45 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
   const [showAlive, setShowAlive] = useState(false);
   const { isFavourite, toggle } = useFavourites();
   const bgRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  // Touch reveal for the (fullscreen-only) hidden toolbar
+  const [toolbarShown, setToolbarShown] = useState(false);
+  const toolbarTimer = useRef<number | undefined>(undefined);
+  const revealToolbar = () => {
+    setToolbarShown(true);
+    window.clearTimeout(toolbarTimer.current);
+    toolbarTimer.current = window.setTimeout(() => setToolbarShown(false), 4000);
+  };
+  useEffect(() => {
+    const sync = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+      document.removeEventListener('keydown', onKey);
+      window.clearTimeout(toolbarTimer.current);
+    };
+  }, []);
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else {
+        const el = rootRef.current as (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> }) | null;
+        if (el?.requestFullscreen) await el.requestFullscreen();
+        else await el?.webkitRequestFullscreen?.();
+      }
+    } catch { /* fullscreen unsupported/blocked (e.g. iPhone Safari) */ }
+  };
+  const handleBack = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    onBack();
+  };
   const room = roomById(roomId);
   // Scene pan: only by click+drag on empty room (no hover parallax).
   // Widgets are anchored to the scene, so they receive this offset and
@@ -54,6 +93,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId]);
   const onPanDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') revealToolbar();
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     panDrag.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, panX: pan.x, panY: pan.y };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -101,7 +141,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
   }
 
   return (
-    <div className="min-h-screen relative overflow-hidden">
+    <div ref={rootRef} className="room-root min-h-screen relative overflow-hidden bg-black">
       {/* 16:9 cover stage: exactly replicates bg-cover cropping of the
           16:9 room image at any viewport aspect, and the effects overlay
           lives inside it so positioned FX (fireplace video) stay glued
@@ -127,17 +167,31 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
         <RoomEffects effects={room.effects} roomId={room.id} />
       </div>
 
-      <div className="absolute top-4 sm:top-6 left-4 sm:left-6 right-4 sm:right-6 flex justify-between items-start gap-4 z-10">
-        <Button onClick={onBack} variant="secondary" size="sm"
-          className="bg-card/80 hover:bg-card text-card-foreground">
-          <ArrowLeft className="w-4 h-4 mr-2" />{t("room.back")}
-        </Button>
-        <div className="flex gap-2">
+      <div className="room-toolbar absolute top-4 sm:top-6 left-4 sm:left-6 right-4 sm:right-6 flex justify-between items-start gap-4 z-10"
+        data-fullscreen={isFullscreen} data-show={toolbarShown}
+        onTouchStartCapture={(e) => {
+          // In fullscreen the toolbar is hidden: first tap only reveals it
+          if (isFullscreen && !toolbarShown) { e.preventDefault(); e.stopPropagation(); revealToolbar(); }
+          else if (isFullscreen) revealToolbar();
+        }}>
+        <div className="flex gap-3">
+          <Button onClick={handleBack} variant="secondary" size="sm"
+            className="bg-card/80 hover:bg-card text-card-foreground">
+            <ArrowLeft className="w-4 h-4 mr-2" />{t("room.back")}
+          </Button>
+          <Button onClick={toggleFullscreen} variant="secondary" size="sm"
+            className="bg-card/80 hover:bg-card text-card-foreground"
+            aria-label={t(isFullscreen ? 'room.exit.fullscreen' : 'room.fullscreen')}>
+            {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+          </Button>
+        </div>
+        <div className="flex gap-3">
           <Button variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground"
             onClick={() => { const v = !enabled; setEnabled(v); if (v) setTimeout(() => startRoomSounds(roomId), 0); }}>
             {enabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </Button>
+          <InteractiveControlsMenu roomId={roomId} />
           <Button variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground" onClick={() => setShowMixer(true)}>
             <SlidersHorizontal className="w-4 h-4" />
@@ -159,7 +213,6 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
         </div>
       </div>
 
-      <InteractiveControlsMenu roomId={roomId} />
       <InteractiveComponents roomId={roomId} pan={pan} />
 
       <SoundControls roomId={roomId} isVisible={showMixer} onClose={() => setShowMixer(false)} />

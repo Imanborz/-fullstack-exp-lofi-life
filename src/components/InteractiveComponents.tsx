@@ -1318,6 +1318,32 @@ const loadComponentState = (key: string, fallback: ComponentState): ComponentSta
 export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: InteractiveComponentsProps) => {
   const panRef = useRef(pan);
   panRef.current = pan;
+  // Icons follow screen size (e.g. fullscreen): stored positions/scales are
+  // in mount-viewport coordinates; display scales them proportionally to
+  // the current viewport, so placement + size track the room and saved
+  // values are never corrupted by a temporary fullscreen size.
+  const baseSizeRef = useRef({ w: window.innerWidth, h: window.innerHeight });
+  const [viewRatio, setViewRatio] = useState({ x: 1, y: 1 });
+  const viewRatioRef = useRef(viewRatio);
+  viewRatioRef.current = viewRatio;
+  useEffect(() => {
+    const update = () => setViewRatio({
+      x: window.innerWidth / baseSizeRef.current.w,
+      y: window.innerHeight / baseSizeRef.current.h,
+    });
+    window.addEventListener('resize', update);
+    document.addEventListener('fullscreenchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      document.removeEventListener('fullscreenchange', update);
+    };
+  }, []);
+  const viewScale = Math.min(2, Math.max(0.5, Math.sqrt(viewRatio.x * viewRatio.y)));
+  const disp = (st: ComponentState): ComponentState => ({
+    ...st,
+    position: { x: st.position.x * viewRatio.x + pan.x, y: st.position.y * viewRatio.y + pan.y },
+    scale: st.scale * viewScale,
+  });
   const { t, language } = useTranslation();
   const quranAudio = useQuranAudio();
   const [dragState, setDragState] = useState<string | null>(null);
@@ -1479,7 +1505,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       const r = resizeRef.current; if (!r) return;
       const delta = ((clientX - r.startX) + (clientY - r.startY)) / 2;
       const setter = setterFor(r.id);
-      if (setter) setter(prev => ({ ...prev, scale: clampScale(r.startScale + delta / 90) }));
+      if (setter) setter(prev => ({ ...prev, scale: clampScale(r.startScale + delta / (90 * Math.sqrt(viewRatioRef.current.x * viewRatioRef.current.y))) }));
     };
     const onMove = (e: MouseEvent) => apply(e.clientX, e.clientY);
     const onTouchMove = (e: TouchEvent) => { e.preventDefault(); apply(e.touches[0].clientX, e.touches[0].clientY); };
@@ -1562,8 +1588,8 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     };
     // Constrain on screen, store scene-relative (minus pan)
     const constrainedPosition = {
-      x: Math.max(0, Math.min(window.innerWidth - 50, screenPosition.x)) - panRef.current.x,
-      y: Math.max(0, Math.min(window.innerHeight - 50, screenPosition.y)) - panRef.current.y
+      x: (Math.max(0, Math.min(window.innerWidth - 50, screenPosition.x)) - panRef.current.x) / viewRatioRef.current.x,
+      y: (Math.max(0, Math.min(window.innerHeight - 50, screenPosition.y)) - panRef.current.y) / viewRatioRef.current.y
     };
 
     // We need to read dragState from the closure, but since this is only
@@ -1595,8 +1621,8 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       y: touch.clientY - dragOffsetRef.current.y
     };
     const constrainedPosition = {
-      x: Math.max(0, Math.min(window.innerWidth - 50, screenPosition.x)) - panRef.current.x,
-      y: Math.max(0, Math.min(window.innerHeight - 50, screenPosition.y)) - panRef.current.y
+      x: (Math.max(0, Math.min(window.innerWidth - 50, screenPosition.x)) - panRef.current.x) / viewRatioRef.current.x,
+      y: (Math.max(0, Math.min(window.innerHeight - 50, screenPosition.y)) - panRef.current.y) / viewRatioRef.current.y
     };
 
     const setterMap: Record<string, React.Dispatch<React.SetStateAction<ComponentState>>> = {
@@ -1660,8 +1686,8 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       {/* Clock Widget — isolated component with its own timer */}
       {clock.visible && (
         <ClockWidget
-          position={{ x: clock.position.x + pan.x, y: clock.position.y + pan.y }}
-          scale={clock.scale}
+          position={disp(clock).position}
+          scale={disp(clock).scale}
           rotation={clock.rotation}
           isDragging={dragState === 'clock'}
           onMouseDown={(e) => handleMouseDown(e, 'clock', clock.position)}
@@ -1677,7 +1703,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       {/* Calendar Component */}
       {calendar.visible && (
         <CalendarWidget
-          state={{ ...calendar, position: { x: calendar.position.x + pan.x, y: calendar.position.y + pan.y } }} isDragging={dragState === 'calendar'}
+          state={disp(calendar)} isDragging={dragState === 'calendar'}
           onOpen={() => { if (!hasDragged) setShowCalendar(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'calendar', calendar.position)}
           onTouchStart={(e) => handleTouchStart(e, 'calendar', calendar.position)}
@@ -1688,7 +1714,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       {/* Prayer Mat Component */}
       {prayerMat.visible && (
         <PrayerMatWidget tooltip={t('component.prayers.tooltip')}
-          state={{ ...prayerMat, position: { x: prayerMat.position.x + pan.x, y: prayerMat.position.y + pan.y } }} isDragging={dragState === 'prayerMat'}
+          state={disp(prayerMat)} isDragging={dragState === 'prayerMat'}
           onOpen={() => { if (!hasDragged) setShowPrayerTimes(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'prayerMat', prayerMat.position)}
           onTouchStart={(e) => handleTouchStart(e, 'prayerMat', prayerMat.position)}
@@ -1699,7 +1725,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       {/* Books: Qur'an / Bukhari / Muslim */}
       {quran.visible && (
         <BookWidget bookId="quran" name="القرآن" tooltip={t('component.quran.tooltip')} defaultColour="#92400e"
-          state={{ ...quran, position: { x: quran.position.x + pan.x, y: quran.position.y + pan.y } }} isDragging={dragState === 'quran'} playing={quranAudio.isPlaying}
+          state={disp(quran)} isDragging={dragState === 'quran'} playing={quranAudio.isPlaying}
           onOpen={() => { if (!hasDragged) setShowQuran(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'quran', quran.position)}
           onTouchStart={(e) => handleTouchStart(e, 'quran', quran.position)}
@@ -1708,7 +1734,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       )}
       {bukhariBook.visible && (
         <BookWidget bookId="bukhari" name="البخاري" tooltip={t('component.bukhari.tooltip')} defaultColour="#166534"
-          state={{ ...bukhariBook, position: { x: bukhariBook.position.x + pan.x, y: bukhariBook.position.y + pan.y } }} isDragging={dragState === 'bukhariBook'}
+          state={disp(bukhariBook)} isDragging={dragState === 'bukhariBook'}
           onOpen={() => { if (!hasDragged) setShowBukhariHadith(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'bukhariBook', bukhariBook.position)}
           onTouchStart={(e) => handleTouchStart(e, 'bukhariBook', bukhariBook.position)}
@@ -1717,7 +1743,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       )}
       {muslimBook.visible && (
         <BookWidget bookId="muslim" name="مسلم" tooltip={t('component.muslim.tooltip')} defaultColour="#1e40af"
-          state={{ ...muslimBook, position: { x: muslimBook.position.x + pan.x, y: muslimBook.position.y + pan.y } }} isDragging={dragState === 'muslimBook'}
+          state={disp(muslimBook)} isDragging={dragState === 'muslimBook'}
           onOpen={() => { if (!hasDragged) setShowMuslimHadith(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'muslimBook', muslimBook.position)}
           onTouchStart={(e) => handleTouchStart(e, 'muslimBook', muslimBook.position)}
@@ -1728,7 +1754,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       {/* Sound Controls Component */}
       {soundControls.visible && (
         <SoundWidget
-          state={{ ...soundControls, position: { x: soundControls.position.x + pan.x, y: soundControls.position.y + pan.y } }} isDragging={dragState === 'soundControls'}
+          state={disp(soundControls)} isDragging={dragState === 'soundControls'}
           onOpen={() => { if (!hasDragged) setShowSoundControls(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'soundControls', soundControls.position)}
           onTouchStart={(e) => handleTouchStart(e, 'soundControls', soundControls.position)}
@@ -1739,7 +1765,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
       {/* Dhikr Counter Component */}
       {dhikr.visible && (
         <DhikrWidget
-          state={{ ...dhikr, position: { x: dhikr.position.x + pan.x, y: dhikr.position.y + pan.y } }} isDragging={dragState === 'dhikr'}
+          state={disp(dhikr)} isDragging={dragState === 'dhikr'}
           isOpen={showDhikr} onOpen={() => { if (!hasDragged) setShowDhikr(true); }} onClose={() => setShowDhikr(false)}
           onMouseDown={(e) => handleMouseDown(e, 'dhikr', dhikr.position)}
           onTouchStart={(e) => handleTouchStart(e, 'dhikr', dhikr.position)}
