@@ -10,6 +10,7 @@ import {
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, Star, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { BookWindow } from './BookWindow';
 
 interface HadithReaderProps {
   isVisible: boolean;
@@ -301,12 +302,12 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   );
 
   return (
-    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-[80] flex items-center justify-center p-4">
-      <Card className="w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+    <BookWindow storageKey={`book-window-${collection}-v1`}>
+      <Card className="w-full h-full flex flex-col overflow-hidden shadow-2xl">
         {view === 'topics' ? (
           <>
             {/* Topics header: star (favourites) left of search-by-number */}
-            <div className="p-4 border-b border-border shrink-0 space-y-3">
+            <div data-window-drag className="p-4 border-b border-border shrink-0 space-y-3 cursor-grab active:cursor-grabbing select-none">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-xl font-bold text-foreground">
@@ -387,7 +388,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
         ) : (
           <>
             {/* Reader header: go back | title + chapter + Hadith X of Y | star */}
-            <div className="flex items-center gap-2 p-4 border-b border-border shrink-0">
+            <div data-window-drag className="flex items-center gap-2 p-4 border-b border-border shrink-0 cursor-grab active:cursor-grabbing select-none">
               <Button variant="ghost" size="sm" onClick={() => setView('topics')}
                 className="text-muted-foreground hover:text-foreground shrink-0">
                 <ArrowLeft className="w-4 h-4 mr-1" />
@@ -484,6 +485,6 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
           </>
         )}
       </Card>
-    </div>
+    </BookWindow>
   );
 };

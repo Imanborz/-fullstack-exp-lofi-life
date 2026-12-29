@@ -14,6 +14,7 @@ import { useTranslation } from "@/contexts/TranslationContext";
 import { fetchSurahVerses, loadCachedSurah, VerseDTO } from "@/lib/quranApi";
 import { fetchVerseWords, RECITERS, VerseWords } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
+import { BookWindow } from "./BookWindow";
 import { getLanguage } from "@/lib/languages";
 import { Loader2, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -389,10 +390,11 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   if (!isVisible) return null;
 
   return (
-    <Card className="fixed inset-2 sm:inset-4 z-[80] p-3 sm:p-4 space-y-3 sm:space-y-4 bg-card/95 backdrop-blur border border-border overflow-hidden flex flex-col">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+    <BookWindow storageKey="book-window-quran-v1">
+    <Card className="h-full w-full p-3 sm:p-4 space-y-3 sm:space-y-4 bg-card/95 backdrop-blur border border-border overflow-hidden flex flex-col shadow-2xl">
+      <div data-window-drag className="flex items-center justify-between gap-2 flex-wrap cursor-grab active:cursor-grabbing select-none shrink-0">
         <Select value={selectedSurah} onValueChange={setSelectedSurah}>
-          <SelectTrigger className="w-[240px]">
+          <SelectTrigger className="w-[240px] max-w-full min-w-[140px] flex-1">
             <SelectValue placeholder={t('quran.select.surah.placeholder')} />
           </SelectTrigger>
           <SelectContent className="max-h-60">
@@ -410,7 +412,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           value={String(quranAudio.reciterId)}
           onValueChange={(v) => quranAudio.setReciter(Number(v))}
         >
-          <SelectTrigger className="w-[200px]" title={t('quran.reciter')}>
+          <SelectTrigger className="w-[200px] max-w-full min-w-[140px] flex-1" title={t('quran.reciter')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -469,7 +471,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
         <div className="text-sm text-red-500">{t('quran.error')}: {quranAudio.error}</div>
       )}
 
-      <div className="max-h-[65vh] overflow-y-auto space-y-3">
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-3">
         {verses.map((v, idx) => {
           const active = idx === currentDisplayVerse && isCurrentSurahLoaded;
           const words = verseWords?.[idx]?.words;
@@ -554,7 +556,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
         )}
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 shrink-0">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
             <Switch checked={showTransliteration} onCheckedChange={setShowTransliteration} />
@@ -572,5 +574,6 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
         </div>
       </div>
     </Card>
+    </BookWindow>
   );
 }
