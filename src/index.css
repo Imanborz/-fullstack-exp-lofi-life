@@ -410,3 +410,12 @@
   .room-fx *, .room-fx { animation: none !important; }
   .fx-rain, .fx-snow, .fx-mote, .fx-lightning, .fx-fire-video { display: none !important; }
 }
+
+/* Widget corner buttons + resize handles: hidden until hover/focus/touch */
+.widget-ctl { opacity: 0; pointer-events: none; transition: opacity .22s ease; }
+.group:hover .widget-ctl,
+.group:focus-within .widget-ctl,
+.group:active .widget-ctl,
+.group[data-controls="show"] .widget-ctl,
+.group:has(.widget-popover) .widget-ctl { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .widget-ctl { transition: none; } }

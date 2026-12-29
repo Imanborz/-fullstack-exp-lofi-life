@@ -8,6 +8,17 @@ import { PrayerTimes } from './PrayerTimes';
 import QuranReader from './QuranReader';
 import { SoundControls } from './SoundControls';
 
+// Reveal widget corner controls on touch (no hover): show ~4s, reset on each touch
+const revealControls = (el: HTMLElement | null) => {
+  const root = el?.closest('.group') as (HTMLElement & { _ctlTimer?: number }) | null;
+  if (!root) return;
+  root.dataset.controls = 'show';
+  window.clearTimeout(root._ctlTimer);
+  root._ctlTimer = window.setTimeout(() => { delete root.dataset.controls; }, 4000);
+};
+// Mouse click focus would keep controls visible via :focus-within after mouse leaves
+const blurIfMouse = (e: React.MouseEvent) => { if (e.detail > 0) (e.currentTarget as HTMLElement).blur(); };
+
 // Isolated Clock widget — its 1s timer only re-renders this component, not the entire tree
 type ClockColour = 'black' | 'transparent' | 'white' | 'gold';
 const CLOCK_STYLES: Record<ClockColour, { bg: string; fg: string; border: string }> = {
@@ -46,8 +57,9 @@ const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTo
     try { localStorage.setItem('clock-colour-v1', c); } catch { /* ignore */ }
   };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const style = CLOCK_STYLES[colour];
-  const btn = "absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
+  const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
   const sec = time.getSeconds(), min = time.getMinutes() + sec / 60, hr = (time.getHours() % 12) + min / 60;
   const hand = (angle: number, len: number, width: number, opacity = 1) => {
     const rad = (angle - 90) * Math.PI / 180;
@@ -55,22 +67,22 @@ const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTo
   };
   return (
     <div
-      className="absolute cursor-move z-30 select-none"
+      className="group absolute cursor-move z-30 select-none"
       style={{ left: position.x, top: position.y, transform: `scale(${scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
-      onTouchStart={onTouchStart}
+      onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
     >
       <button type="button" aria-label={t(round ? 'clock.square' : 'clock.round')} title={t(round ? 'clock.square' : 'clock.round')}
-        className={`${btn} -top-2 -left-2`} onMouseDown={stop} onTouchStart={stop} onClick={(e) => { stop(e); toggleRound(); }}>
+        className={`${btn} -top-2 -left-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); toggleRound(); }}>
         {round ? <Square className="w-3 h-3" /> : <Circle className="w-3 h-3" />}
       </button>
       <button type="button" aria-label={t('clock.colour')} title={t('clock.colour')}
-        className={`${btn} -top-2 -right-2`} onMouseDown={stop} onTouchStart={stop} onClick={(e) => { stop(e); setShowColours(v => !v); }}>
+        className={`${btn} -top-2 -right-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div className="absolute -right-2 top-5 z-40 flex gap-1 bg-black/70 backdrop-blur-sm rounded-full px-1.5 py-1 border border-white/20"
-          onMouseDown={stop} onTouchStart={stop} onClick={stop}>
+        <div className="widget-popover absolute -right-2 top-5 z-40 flex gap-1 bg-black/70 backdrop-blur-sm rounded-full px-1.5 py-1 border border-white/20"
+          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           {(Object.keys(CLOCK_STYLES) as ClockColour[]).map(c => (
             <button key={c} type="button" aria-label={t(`clock.colour.${c}`)} title={t(`clock.colour.${c}`)}
               onClick={() => pickColour(c)}
@@ -124,8 +136,9 @@ const ResizeHandle = ({ onMouseDown, onTouchStart }: {
   const { t } = useTranslation();
   return (
     <div role="button" aria-label={t('widget.resize')} title={t('widget.resize')}
-      className="absolute -bottom-2 -right-2 z-40 w-6 h-6 cursor-nwse-resize flex items-end justify-end"
-      style={{ touchAction: 'none' }} onMouseDown={onMouseDown} onTouchStart={onTouchStart} onClick={e => e.stopPropagation()}>
+      className="widget-ctl absolute -bottom-2 -right-2 z-40 w-6 h-6 cursor-nwse-resize flex items-end justify-end"
+      style={{ touchAction: 'none' }} onMouseDown={onMouseDown}
+      onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={e => e.stopPropagation()}>
       <svg viewBox="0 0 16 16" className="w-4 h-4 drop-shadow" aria-hidden="true">
         <path d="M14 6 L6 14 M14 10 L10 14" stroke="rgba(255,255,255,0.9)" strokeWidth="1.8" strokeLinecap="round" fill="none" />
         <path d="M14 6 L6 14 M14 10 L10 14" stroke="rgba(0,0,0,0.45)" strokeWidth="0.7" strokeLinecap="round" fill="none" transform="translate(0.6,0.6)" />
@@ -181,29 +194,31 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
   };
   const pickColour = (c: string) => { setColour(c); save(form, c); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const dark = luminance(colour) < 0.55;
   const text = dark ? mix(colour, 255, 0.82) : mix(colour, 0, 0.55);
   const frame = dark ? mix(colour, 255, 0.45) : mix(colour, 0, 0.3);
   const cover = `linear-gradient(135deg, ${mix(colour, 255, 0.18)}, ${colour} 55%, ${mix(colour, 0, 0.28)})`;
-  const btn = "absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
+  const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
   const formPos = form === 'original' ? '-top-2 -left-2' : form === 'flat' ? 'top-1/2 -translate-y-1/2 -left-3' : '-top-3 left-1/2 -translate-x-1/2';
   const colourPos = form === 'original' ? '-top-2 -right-2' : form === 'flat' ? 'top-1/2 -translate-y-1/2 -right-3' : '-bottom-3 left-1/2 -translate-x-1/2';
   const formLabel = t(form === 'original' ? 'book.form.flat' : form === 'flat' ? 'book.form.standing' : 'book.form.original');
   return (
-    <div className="absolute cursor-move z-30 select-none"
+    <div className="group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
-      onMouseDown={onMouseDown} onTouchStart={onTouchStart} onClick={onOpen}>
+      onMouseDown={onMouseDown}
+      onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
       <button type="button" aria-label={formLabel} title={formLabel} className={`${btn} ${formPos}`}
-        onMouseDown={stop} onTouchStart={stop} onClick={(e) => { stop(e); cycleForm(); }}>
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleForm(); }}>
         {form === 'original' ? <Layers className="w-3 h-3" /> : form === 'flat' ? <Book className="w-3 h-3" /> : <BookOpen className="w-3 h-3" />}
       </button>
       <button type="button" aria-label={t('book.colour')} title={t('book.colour')} className={`${btn} ${colourPos}`}
-        onMouseDown={stop} onTouchStart={stop} onClick={(e) => { stop(e); setShowColours(v => !v); }}>
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
-          onMouseDown={stop} onTouchStart={stop} onClick={stop}>
+        <div className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <div className="flex flex-wrap gap-1.5 justify-center">
             {BOOK_PRESETS.map(c => (
               <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
@@ -256,7 +271,7 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
         </div>
       )}
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
-      <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap opacity-0 hover:opacity-100 transition-opacity pointer-events-none">
+      <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
         {tooltip}
       </div>
     </div>
@@ -576,7 +591,7 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
       {/* Calendar Component */}
       {calendar.visible && (
         <div
-          className="absolute cursor-move z-30 select-none"
+          className="group absolute cursor-move z-30 select-none"
           style={{
             left: calendar.position.x,
             top: calendar.position.y,
@@ -584,7 +599,7 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
             touchAction: 'none'
           }}
           onMouseDown={(e) => handleMouseDown(e, 'calendar', calendar.position)}
-          onTouchStart={(e) => handleTouchStart(e, 'calendar', calendar.position)}
+          onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); handleTouchStart(e, 'calendar', calendar.position); }}
           onClick={() => { if (!hasDragged) setShowCalendar(true); }}
         >
           <div className="w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-red-600 to-red-800 rounded-lg shadow-lg border border-red-900 hover:shadow-xl transition-shadow">
@@ -598,7 +613,7 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
             </div>
             <ResizeHandle onMouseDown={resizeMouseDown('calendar', calendar.scale)} onTouchStart={resizeTouchStart('calendar', calendar.scale)} />
             {/* Tooltip */}
-            <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap opacity-0 hover:opacity-100 transition-opacity">
+            <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
               {t('component.calendar.tooltip')}
             </div>
           </div>
@@ -608,7 +623,7 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
       {/* Prayer Mat Component */}
       {prayerMat.visible && (
         <div
-          className="absolute cursor-move z-30 select-none"
+          className="group absolute cursor-move z-30 select-none"
           style={{
             left: prayerMat.position.x,
             top: prayerMat.position.y,
@@ -616,7 +631,7 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
             touchAction: 'none'
           }}
           onMouseDown={(e) => handleMouseDown(e, 'prayerMat', prayerMat.position)}
-          onTouchStart={(e) => handleTouchStart(e, 'prayerMat', prayerMat.position)}
+          onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); handleTouchStart(e, 'prayerMat', prayerMat.position); }}
           onClick={() => { if (!hasDragged) setShowPrayerTimes(true); }}
         >
           <div className="w-16 h-14 sm:w-28 sm:h-20 bg-gradient-to-br from-emerald-700 via-emerald-600 to-emerald-800 rounded-lg shadow-lg border-2 border-emerald-900 relative overflow-hidden hover:shadow-xl transition-shadow">
@@ -634,7 +649,7 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
             </div>
             <ResizeHandle onMouseDown={resizeMouseDown('prayerMat', prayerMat.scale)} onTouchStart={resizeTouchStart('prayerMat', prayerMat.scale)} />
             {/* Tooltip */}
-            <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap opacity-0 hover:opacity-100 transition-opacity">
+            <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
               {t('component.prayers.tooltip')}
             </div>
           </div>
@@ -670,7 +685,7 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
       {/* Sound Controls Component */}
       {soundControls.visible && (
         <div
-          className="absolute cursor-move z-30 select-none"
+          className="group absolute cursor-move z-30 select-none"
           style={{
             left: soundControls.position.x,
             top: soundControls.position.y,
@@ -678,7 +693,7 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
             touchAction: 'none'
           }}
           onMouseDown={(e) => handleMouseDown(e, 'soundControls', soundControls.position)}
-          onTouchStart={(e) => handleTouchStart(e, 'soundControls', soundControls.position)}
+          onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); handleTouchStart(e, 'soundControls', soundControls.position); }}
           onClick={() => { if (!hasDragged) setShowSoundControls(true); }}
         >
           <div className="w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg shadow-lg border border-purple-900 hover:shadow-xl transition-shadow">
@@ -690,7 +705,7 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
             </div>
             <ResizeHandle onMouseDown={resizeMouseDown('soundControls', soundControls.scale)} onTouchStart={resizeTouchStart('soundControls', soundControls.scale)} />
             {/* Tooltip */}
-            <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap opacity-0 hover:opacity-100 transition-opacity">
+            <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
               {t('component.sound.tooltip')}
             </div>
           </div>
