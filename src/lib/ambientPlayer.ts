@@ -15,6 +15,10 @@ export const SOUND_LABELS: Record<string, string> = {
   people: 'People mumbling', traffic: 'Traffic',
   basketball: 'Basketball game', tennis: 'Tennis match',
   badminton: 'Badminton hall', lake: 'Lake water',
+  'bus-cozy': 'Cozy bus', 'bus-noisy': 'Noisy bus',
+  'plane-cabin': 'Plane cabin', 'plane-flying': 'Flying plane', 'plane-quiet': 'Quiet plane',
+  'tram-cozy': 'Cozy tram', 'tram-full': 'Full tram', 'tram-silent': 'Silent tram',
+  'train-empty': 'Empty train', 'train-cozy': 'Cozy train',
 };
 
 export interface RoomSoundContext {
@@ -32,6 +36,9 @@ const SOUND_TRIM: Record<string, number> = {
   city: 0.75, pages: 0.9, kitchen: 0.8, forest: 0.8, pool: 0.75,
   cooking: 0.8, dishes: 0.8, match: 0.75, people: 0.75, traffic: 0.7,
   basketball: 0.75, tennis: 0.75, badminton: 0.75, lake: 0.8,
+  'bus-cozy': 0.75, 'bus-noisy': 0.7, 'plane-cabin': 0.75, 'plane-flying': 0.7,
+  'plane-quiet': 0.75, 'tram-cozy': 0.75, 'tram-full': 0.7, 'tram-silent': 0.75,
+  'train-empty': 0.75, 'train-cozy': 0.75,
 };
 const trimFor = (id: string) => SOUND_TRIM[id] ?? 0.8;
 
@@ -47,7 +54,7 @@ const trimFor = (id: string) => SOUND_TRIM[id] ?? 0.8;
 const HEAVY_WIND_ROOMS = new Set([
   'thunderstorm-room', 'beach-hut', 'surf', 'boat-deck', 'dubai-wind',
   'desert-camp', 'sahara-dunes', 'antarctica-aurora', 'iceland-northern-lights',
-  'grand-canyon',
+  'grand-canyon', 'sailing-boat', 'pirate-ship',
 ]);
 // Heavy-rain rooms only: combo recording occupies the wind-rain slot
 // instead of separate rain + wind sliders. Snowy rooms must NOT use it
@@ -128,6 +135,16 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
     case 'birds': return [{ file: 'birds-1', kind: 'loop' }];
     case 'waves': return [{ file: 'waves-1', kind: 'loop' }];
     case 'train': return [{ file: 'train-long', kind: 'loop' }];
+    case 'bus-cozy': return [{ file: 'bus-cozy', kind: 'loop' }];
+    case 'bus-noisy': return [{ file: 'bus-noisy', kind: 'loop' }];
+    case 'plane-cabin': return [{ file: 'plane-cabin', kind: 'loop' }];
+    case 'plane-flying': return [{ file: 'plane-flying', kind: 'loop' }];
+    case 'plane-quiet': return [{ file: 'plane-quiet', kind: 'loop' }];
+    case 'tram-cozy': return [{ file: 'tram-cozy', kind: 'loop' }];
+    case 'tram-full': return [{ file: 'tram-full', kind: 'loop' }];
+    case 'tram-silent': return [{ file: 'tram-silent', kind: 'loop' }];
+    case 'train-empty': return [{ file: 'train-empty', kind: 'loop' }];
+    case 'train-cozy': return [{ file: 'train-cozy', kind: 'loop' }];
     case 'kitchen': return [{ file: 'cooking', kind: 'loop' }]; // legacy id
     case 'crickets': return [{ file: 'crickets-1', kind: 'loop' }];
     case 'forest': return [{ file: 'forest-1', kind: 'loop' }];

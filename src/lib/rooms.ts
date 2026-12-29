@@ -1,9 +1,10 @@
 // Generated room catalog (147+ approved lofi rooms). Images in public/rooms.
-export type RoomCategory = 'chilling'|'sports'|'mechanics'|'outside'|'cities'|'worlds';
+export type RoomCategory = 'chilling'|'sports'|'mechanics'|'transport'|'outside'|'cities'|'worlds';
 export type EffectTag = 'rain'|'snow'|'wind'|'fog'|'aurora'|'fireplace'|'steam'|'twinkle'|'lightning'|'waves';
 export interface RoomDef { id:string; name:string; category:RoomCategory; region:string|null; image:string; thumb:string; effects:EffectTag[]; sounds:string[]; }
 export const ROOM_CATEGORIES: {id:RoomCategory; label:string}[] = [
  {id:'chilling',label:'Chilling'},{id:'sports',label:'Sports'},{id:'mechanics',label:'Mechanics'},
+ {id:'transport',label:'Transport'},
  {id:'outside',label:'Outside'},{id:'cities',label:'Cities'},{id:'worlds',label:'Worlds'}];
 export const ROOMS: RoomDef[] = [
  {
@@ -2649,6 +2650,260 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "birds"
+  ]
+ },
+ {
+  "id": "driving-car",
+  "name": "Driving Car",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-car-driver.webp",
+  "thumb": "/rooms/transport/thumbs/pov-car-driver.webp",
+  "effects": [
+   "steam"
+  ],
+  "sounds": [
+   "traffic",
+   "wind"
+  ]
+ },
+ {
+  "id": "riding-car",
+  "name": "Riding Car",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-car-passenger.webp",
+  "thumb": "/rooms/transport/thumbs/pov-car-passenger.webp",
+  "effects": [
+   "steam"
+  ],
+  "sounds": [
+   "traffic",
+   "wind"
+  ]
+ },
+ {
+  "id": "noisy-train",
+  "name": "Noisy Train",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-train-opposite.webp",
+  "thumb": "/rooms/transport/thumbs/pov-train-opposite.webp",
+  "effects": [
+   "steam"
+  ],
+  "sounds": [
+   "train"
+  ]
+ },
+ {
+  "id": "empty-train",
+  "name": "Empty Train",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-train-window.webp",
+  "thumb": "/rooms/transport/thumbs/pov-train-window.webp",
+  "effects": [
+   "steam"
+  ],
+  "sounds": [
+   "train-empty"
+  ]
+ },
+ {
+  "id": "cozy-train",
+  "name": "Cozy Train",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/empty-train-wagon.webp",
+  "thumb": "/rooms/transport/thumbs/empty-train-wagon.webp",
+  "effects": [
+   "steam"
+  ],
+  "sounds": [
+   "train-cozy"
+  ]
+ },
+ {
+  "id": "cozy-bus",
+  "name": "Cozy Bus",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-bus-window.webp",
+  "thumb": "/rooms/transport/thumbs/pov-bus-window.webp",
+  "effects": [
+   "rain"
+  ],
+  "sounds": [
+   "bus-cozy",
+   "rain"
+  ]
+ },
+ {
+  "id": "noisy-bus",
+  "name": "Noisy Bus",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/empty-bus.webp",
+  "thumb": "/rooms/transport/thumbs/empty-bus.webp",
+  "effects": [
+   "rain"
+  ],
+  "sounds": [
+   "bus-noisy",
+   "rain"
+  ]
+ },
+ {
+  "id": "cozy-tram",
+  "name": "Cozy Tram",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-tram-opposite.webp",
+  "thumb": "/rooms/transport/thumbs/pov-tram-opposite.webp",
+  "effects": [
+   "steam"
+  ],
+  "sounds": [
+   "tram-cozy"
+  ]
+ },
+ {
+  "id": "full-tram",
+  "name": "Full Tram",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-tram-window.webp",
+  "thumb": "/rooms/transport/thumbs/pov-tram-window.webp",
+  "effects": [
+   "rain"
+  ],
+  "sounds": [
+   "tram-full",
+   "rain"
+  ]
+ },
+ {
+  "id": "silent-tram",
+  "name": "Silent Tram",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/empty-tram.webp",
+  "thumb": "/rooms/transport/thumbs/empty-tram.webp",
+  "effects": [
+   "steam"
+  ],
+  "sounds": [
+   "tram-silent"
+  ]
+ },
+ {
+  "id": "cozy-boat",
+  "name": "Cozy Boat",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-boat-window.webp",
+  "thumb": "/rooms/transport/thumbs/pov-boat-window.webp",
+  "effects": [
+   "waves",
+   "steam"
+  ],
+  "sounds": [
+   "waves",
+   "wind"
+  ]
+ },
+ {
+  "id": "sailing-boat",
+  "name": "Sailing Boat",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-boat-helm.webp",
+  "thumb": "/rooms/transport/thumbs/pov-boat-helm.webp",
+  "effects": [
+   "waves",
+   "wind"
+  ],
+  "sounds": [
+   "waves",
+   "wind"
+  ]
+ },
+ {
+  "id": "pirate-ship",
+  "name": "Pirate Ship",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-pirate-mast.webp",
+  "thumb": "/rooms/transport/thumbs/pov-pirate-mast.webp",
+  "effects": [
+   "waves",
+   "wind",
+   "twinkle"
+  ],
+  "sounds": [
+   "waves",
+   "wind"
+  ]
+ },
+ {
+  "id": "cruise-lounge",
+  "name": "Cruise Lounge",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/empty-boat-lounge.webp",
+  "thumb": "/rooms/transport/thumbs/empty-boat-lounge.webp",
+  "effects": [
+   "waves",
+   "steam"
+  ],
+  "sounds": [
+   "waves",
+   "wind"
+  ]
+ },
+ {
+  "id": "plane-cabin",
+  "name": "Plane Cabin",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-airplane-window.webp",
+  "thumb": "/rooms/transport/thumbs/pov-airplane-window.webp",
+  "effects": [
+   "steam",
+   "twinkle"
+  ],
+  "sounds": [
+   "plane-cabin"
+  ]
+ },
+ {
+  "id": "flying-plane",
+  "name": "Flying Plane",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/pov-airplane-cockpit.webp",
+  "thumb": "/rooms/transport/thumbs/pov-airplane-cockpit.webp",
+  "effects": [
+   "steam"
+  ],
+  "sounds": [
+   "plane-flying",
+   "wind"
+  ]
+ },
+ {
+  "id": "quiet-plane",
+  "name": "Quiet Plane",
+  "category": "transport",
+  "region": null,
+  "image": "/rooms/transport/empty-airplane-cabin.webp",
+  "thumb": "/rooms/transport/thumbs/empty-airplane-cabin.webp",
+  "effects": [
+   "steam"
+  ],
+  "sounds": [
+   "plane-quiet"
   ]
  }
 ];

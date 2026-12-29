@@ -49,6 +49,17 @@ true peak -3 dB) for use as quiet room ambience. No synthesized sounds are used.
 | `pool-long.mp3` (300s) | Pool, splashes, water, backyard ambience | https://freesound.org/people/TRP/sounds/717570/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam |
 | `lake-1.mp3` (300s) | AMBIENCE-EXTERIOR_HOTEL-POOL_4824_01 | https://freesound.org/people/pblzr/sounds/785940/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam; lake/waterfall reserve |
 
+| `bus-cozy.mp3` (300s) | bus ride brooklyn bus annoucements stops passengers.wav | https://freesound.org/people/lwdickens/sounds/268997/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam |
+| `bus-noisy.mp3` (300s) | Bus in Rio de Janeiro | https://freesound.org/people/felix.blume/sounds/410433/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
+| `plane-cabin.mp3` (300s) | airplane int cabin light calm movement settling preparing for takeoff Montreal, Canada | https://freesound.org/people/kyles/sounds/453710/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam |
+| `plane-quiet.mp3` (300s) | airplane int cabin light calm movement settling preparing for takeoff Montreal, Canada | https://freesound.org/people/kyles/sounds/453710/ | CC0 1.0 | long segment from 90s (variant offset), no ping-pong, fade seam |
+| `plane-flying.mp3` (300s) | Plane takeoff | https://freesound.org/people/BonnyOrbit/sounds/334039/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
+| `tram-cozy.mp3` (300s) | Tram4 | https://freesound.org/people/supersnd/sounds/641019/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
+| `tram-silent.mp3` (300s) | Tram4 | https://freesound.org/people/supersnd/sounds/641019/ | CC0 1.0 | long segment from 420s (variant offset), no ping-pong, fade seam |
+| `tram-full.mp3` (300s) | Tram ride in Wrocław / Poland | https://freesound.org/people/jacekksiazek/sounds/397800/ | CC0 1.0 | long segment from 45s, no ping-pong, fade seam |
+| `train-empty.mp3` (300s) | trainride inside recording | https://freesound.org/people/gecop/sounds/525057/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
+| `train-cozy.mp3` (300s) | Subway Train Ambience, Brooklyn to Manhattan | https://freesound.org/people/gravity_proof/sounds/569165/ | CC0 1.0 | long segment from 420s (variant offset), no ping-pong, fade seam |
+
 Preview MP3s were downloaded from the Freesound CDN URLs listed in the
 candidate research file; originals remain at the source pages above.
 
@@ -57,6 +68,6 @@ reversed (A->B, B->A), so both the midpoint and the loop point are
 sample-continuous with no abrupt restart. Sounds where reversal would be
 audibly unnatural (birdsong, crowd/cafe chatter) instead use a 10s
 equal-power crossfade loop. Long activity recordings (kitchen, sports,
-cafe, traffic, train, city, pool/lake; 2026-12-29) are 5-minute natural
+cafe, traffic, train, city, pool/lake, transport bus/plane/tram/train; 2026-12-29) are 5-minute natural
 segments with only a gentle fade at the loop seam — never ping-pong;
 ping-pong is kept only for natural sounds (wind, rain/water, fire). One-shots (pages, thunder, ball) are unchanged.
