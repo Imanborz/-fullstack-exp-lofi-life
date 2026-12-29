@@ -137,6 +137,9 @@ const translations = {
     'component.bukhari.tooltip': 'Sahih Al-Bukhari',
     'component.muslim.tooltip': 'Sahih Muslim',
     'component.sound.tooltip': 'Sound Controls',
+    'widget.resize': 'Drag corner to resize',
+    'clock.round': 'Round clock', 'clock.square': 'Square clock', 'clock.colour': 'Clock colour',
+    'clock.colour.black': 'Black', 'clock.colour.transparent': 'Transparent', 'clock.colour.white': 'White', 'clock.colour.gold': 'Gold',
 
     // Room filters
     'filter.all': 'All',
@@ -628,6 +631,9 @@ const translations = {
     'component.bukhari.tooltip': 'Сахих аль-Бухари',
     'component.muslim.tooltip': 'Сахих Муслим',
     'component.sound.tooltip': 'Настройки звука',
+    'widget.resize': 'Тяните угол, чтобы изменить размер',
+    'clock.round': 'Круглые часы', 'clock.square': 'Квадратные часы', 'clock.colour': 'Цвет часов',
+    'clock.colour.black': 'Чёрный', 'clock.colour.transparent': 'Прозрачный', 'clock.colour.white': 'Белый', 'clock.colour.gold': 'Золотой',
 
     // Room filters
     'filter.all': 'Все', 'filter.favourites': 'Избранное', 'filter.cantchoose': 'Не могу выбрать', 'filter.favourites.empty': 'Пока нет избранных комнат — нажмите звезду на комнате.',
@@ -686,6 +692,9 @@ const translations = {
   },
   nl: {
     'room.chechnya.name': 'Tsjetsjenië', 'room.dagestan.name': 'Dagestan', 'room.egypt.name': 'Egypte', 'room.georgia.name': 'Georgië', 'room.ingushetia.name': 'Ingoesjetië',
+    'widget.resize': 'Sleep de hoek om te vergroten of verkleinen',
+    'clock.round': 'Ronde klok', 'clock.square': 'Vierkante klok', 'clock.colour': 'Klokkleur',
+    'clock.colour.black': 'Zwart', 'clock.colour.transparent': 'Transparant', 'clock.colour.white': 'Wit', 'clock.colour.gold': 'Goud',
     'filter.all': 'Alle', 'filter.favourites': 'Favorieten', 'filter.cantchoose': 'Kan niet kiezen', 'filter.favourites.empty': 'Nog geen favoriete kamers — tik op de ster bij een kamer.', 'filter.chilling': 'Ontspannen', 'filter.sports': 'Sport',
     'sound.cooking': 'Koken', 'sound.dishes': 'Afwassen', 'sound.match': 'Wedstrijd', 'sound.people': 'Mensenstemmen', 'sound.mumbling': 'Familiestemmen', 'sound.traffic': 'Verkeer', 'sound.basketball': 'Basketbalwedstrijd', 'sound.tennis': 'Tenniswedstrijd', 'sound.badminton': 'Badmintonhal', 'sound.lake': 'Meerwater',
     'sound.bus-cozy': 'Gezellige bus', 'sound.bus-noisy': 'Luidruchtige bus', 'sound.plane-cabin': 'Vliegtuigcabine', 'sound.plane-flying': 'Vliegend vliegtuig', 'sound.plane-quiet': 'Rustig vliegtuig', 'sound.tram-cozy': 'Gezellige tram', 'sound.tram-full': 'Volle tram', 'sound.tram-silent': 'Stille tram', 'sound.train-empty': 'Lege trein', 'sound.train-cozy': 'Gezellige trein',
@@ -820,6 +829,9 @@ const translations = {
   },
   fr: {
     'room.chechnya.name': 'Tchétchénie', 'room.dagestan.name': 'Daghestan', 'room.egypt.name': 'Égypte', 'room.georgia.name': 'Géorgie', 'room.ingushetia.name': 'Ingouchie',
+    'widget.resize': 'Glisser le coin pour redimensionner',
+    'clock.round': 'Horloge ronde', 'clock.square': 'Horloge carrée', 'clock.colour': "Couleur de l'horloge",
+    'clock.colour.black': 'Noir', 'clock.colour.transparent': 'Transparent', 'clock.colour.white': 'Blanc', 'clock.colour.gold': 'Or',
     'filter.all': 'Tous', 'filter.favourites': 'Favoris', 'filter.cantchoose': 'Je ne sais pas choisir', 'filter.favourites.empty': 'Aucune salle favorite — touchez l\'étoile sur une salle.', 'filter.chilling': 'Détente', 'filter.sports': 'Sports',
     'sound.cooking': 'Cuisine', 'sound.dishes': 'Vaisselle', 'sound.match': 'Match', 'sound.people': 'Voix de gens', 'sound.mumbling': 'Voix de famille', 'sound.traffic': 'Circulation', 'sound.basketball': 'Match de basket', 'sound.tennis': 'Match de tennis', 'sound.badminton': 'Salle de badminton', 'sound.lake': "Eau du lac",
     'sound.bus-cozy': 'Bus cosy', 'sound.bus-noisy': 'Bus bruyant', 'sound.plane-cabin': "Cabine d'avion", 'sound.plane-flying': 'Avion en vol', 'sound.plane-quiet': 'Avion calme', 'sound.tram-cozy': 'Tram cosy', 'sound.tram-full': 'Tram plein', 'sound.tram-silent': 'Tram silencieux', 'sound.train-empty': 'Train vide', 'sound.train-cozy': 'Train cosy',
@@ -918,6 +930,9 @@ const translations = {
   },
   de: {
     'room.chechnya.name': 'Tschetschenien', 'room.dagestan.name': 'Dagestan', 'room.egypt.name': 'Ägypten', 'room.georgia.name': 'Georgien', 'room.ingushetia.name': 'Inguschetien',
+    'widget.resize': 'Ecke ziehen, um die Größe zu ändern',
+    'clock.round': 'Runde Uhr', 'clock.square': 'Eckige Uhr', 'clock.colour': 'Uhrfarbe',
+    'clock.colour.black': 'Schwarz', 'clock.colour.transparent': 'Transparent', 'clock.colour.white': 'Weiß', 'clock.colour.gold': 'Gold',
     'filter.all': 'Alle', 'filter.favourites': 'Favoriten', 'filter.cantchoose': 'Kann nicht wählen', 'filter.favourites.empty': 'Noch keine Lieblingsräume — tippe auf den Stern bei einem Raum.', 'filter.chilling': 'Entspannen', 'filter.sports': 'Sport',
     'sound.cooking': 'Kochen', 'sound.dishes': 'Geschirr', 'sound.match': 'Spiel', 'sound.people': 'Menschenstimmen', 'sound.mumbling': 'Familienstimmen', 'sound.traffic': 'Verkehr', 'sound.basketball': 'Basketballspiel', 'sound.tennis': 'Tennismatch', 'sound.badminton': 'Badmintonhalle', 'sound.lake': 'Seewasser',
     'sound.bus-cozy': 'Gemütlicher Bus', 'sound.bus-noisy': 'Lauter Bus', 'sound.plane-cabin': 'Flugzeugkabine', 'sound.plane-flying': 'Fliegendes Flugzeug', 'sound.plane-quiet': 'Ruhiges Flugzeug', 'sound.tram-cozy': 'Gemütliche Tram', 'sound.tram-full': 'Volle Tram', 'sound.tram-silent': 'Stille Tram', 'sound.train-empty': 'Leerer Zug', 'sound.train-cozy': 'Gemütlicher Zug',
@@ -1034,7 +1049,7 @@ export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ childre
     const rank = (key: string) =>
       key.startsWith('filter.') || key.startsWith('region.') ? 0
       : key.startsWith('room.') && key.endsWith('.name') ? 1
-      : key.startsWith('sound.') || key.startsWith('alive.') || key.startsWith('nav.') ? 2 : 3;
+      : key.startsWith('sound.') || key.startsWith('alive.') || key.startsWith('nav.') || key.startsWith('clock.') || key.startsWith('widget.') || key.startsWith('component.') ? 2 : 3;
     // Only keys WITHOUT a hand-written dictionary entry are sent to
     // MT — dictionary strings are never machine-translated, so a
     // stale MT cache entry can never override them.
