@@ -435,6 +435,7 @@ const translations = {
     'hadith.none': 'No hadith available.',
     'hadith.no.official.translation': 'No official translation in this language yet — showing the official English translation. Hadith are never machine-translated.',
     'hadith.disclaimer': "All collections on this site are Sunni. Only Sahih al-Bukhari and Sahih Muslim contain sahih hadith only. The other collections contain a mix of sahih, hasan, and da'if hadith. Please check the grading of each hadith before acting upon it.",
+    'hadith.disclaimer.languageApology': "I'm sorry if your language doesn't yet have the word-for-word follow feature or the correct translations. Some books or hadith may not have reliable sources or translations in your native language that I know of, so if you can help me improve anything in your language with reliable sources, please contact me below. If not, my sincere apologies.",
     'hadith.auth.sahihOnly': 'Sahih only', 'hadith.auth.mixed': "Mixed: Sahih, Hasan & Da'if", 'hadith.auth.selection': 'Selection from earlier collections',
     'hadith.grade.sahih': 'Sahih', 'hadith.grade.hasan': 'Hasan', 'hadith.grade.daif': "Da'if", 'hadith.grade.mawdu': "Mawdu'", 'hadith.grade.graded': 'Graded', 'hadith.grade.by': 'by',
     'hadith.grade.unavailable': 'Grading not available - verify before acting upon it',

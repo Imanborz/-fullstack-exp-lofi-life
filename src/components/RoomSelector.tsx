@@ -118,7 +118,10 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
             {t('main.subtitle')}
           </p>
           <div className="flex justify-center mt-6"><ThemeSelector /></div>
-          <p className="mt-6 mx-auto max-w-2xl text-sm leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-lg p-3 text-foreground">{t('hadith.disclaimer')}</p>
+          <div className="mt-6 mx-auto max-w-2xl space-y-3 text-sm leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-lg p-3 text-foreground">
+            <p>{t('hadith.disclaimer')}</p>
+            <p>{t('hadith.disclaimer.languageApology')}</p>
+          </div>
         </div>
 
         <div className="flex flex-wrap justify-center items-center gap-1 sm:gap-2 mb-3 sm:mb-4">
