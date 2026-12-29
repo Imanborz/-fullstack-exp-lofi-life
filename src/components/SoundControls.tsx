@@ -9,6 +9,18 @@ import { useTranslation } from '@/contexts/TranslationContext';
 import { SOUND_LABELS } from '@/lib/ambientPlayer';
 import { roomById } from '@/lib/rooms';
 import { BookOpen, Volume2, VolumeX } from 'lucide-react';
+import { useState } from 'react';
+import { ALIVE_LABELS, ALIVE_OPTIONS } from '@/lib/alive';
+
+// Spiderweb icon (lucide has no spiderweb): radial spokes + web arcs.
+const SpiderwebIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+    strokeLinecap="round" className={className} aria-hidden="true">
+    <path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1" />
+    <path d="M12 6.5 15.9 8.1 17.5 12 15.9 15.9 12 17.5 8.1 15.9 6.5 12 8.1 8.1Z" />
+    <path d="M12 9.6 13.7 10.3 14.4 12 13.7 13.7 12 14.4 10.3 13.7 9.6 12 10.3 10.3Z" />
+  </svg>
+);
 
 interface SoundControlsProps {
   roomId: string;
@@ -24,7 +36,9 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
   const {
     enabled, setEnabled, masterVolume, setMasterVolume,
     isMasterMuted, setMasterMuted, volumesFor, setRoomSoundVolume, startRoomSounds,
+    alive, setAlive,
   } = useSound();
+  const [showAlive, setShowAlive] = useState(false);
   const { volume: quranVolume, setVolume: setQuranVolume } = useQuranAudio();
   const volumes = volumesFor(roomId);
 
@@ -61,8 +75,34 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
 
         <div className="flex items-center justify-between mb-3">
           <span className="text-sm font-medium text-gray-900">{t('sound.ambient.sounds')}</span>
-          <Switch checked={enabled} onCheckedChange={(v) => { setEnabled(v); if (v) setTimeout(() => startRoomSounds(roomId), 0); }} />
+          <span className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" className={`p-1 h-7 w-7 ${showAlive ? 'bg-gray-200' : ''}`}
+              aria-label={t('alive.title') !== 'alive.title' ? t('alive.title') : 'Alive'}
+              title={t('alive.title') !== 'alive.title' ? t('alive.title') : 'Alive'}
+              onClick={() => setShowAlive((v) => !v)}>
+              <SpiderwebIcon className="w-4.5 h-4.5 w-[18px] h-[18px]" />
+            </Button>
+            <Switch checked={enabled} onCheckedChange={(v) => { setEnabled(v); if (v) setTimeout(() => startRoomSounds(roomId), 0); }} />
+          </span>
         </div>
+
+        {showAlive && (
+          <div className="mb-3 rounded-md border border-gray-200 p-2">
+            <p className="text-sm font-medium text-gray-900 mb-2">
+              {t('alive.title') !== 'alive.title' ? t('alive.title') : 'Alive'}
+            </p>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+              {ALIVE_OPTIONS.map((id) => (
+                <label key={id} className="flex items-center gap-2 text-sm text-gray-900 cursor-pointer py-0.5">
+                  <input type="checkbox" checked={alive[id]}
+                    onChange={(e) => setAlive(id, e.target.checked)}
+                    className="h-4 w-4 accent-emerald-700" />
+                  {t(`alive.${id}`) !== `alive.${id}` ? t(`alive.${id}`) : ALIVE_LABELS[id]}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="space-y-3">
           {row(t('sound.quran'), quranVolume, setQuranVolume, <BookOpen className="w-4 h-4" />)}
