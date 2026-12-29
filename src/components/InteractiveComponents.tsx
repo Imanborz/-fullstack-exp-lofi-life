@@ -1,6 +1,6 @@
 import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Circle, Palette, Play, Square, Volume2 } from 'lucide-react';
+import { Book, BookOpen, Circle, Layers, Palette, Play, Square, Volume2 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
 import { IslamicCalendar } from './IslamicCalendar';
@@ -145,6 +145,123 @@ interface ComponentState {
   scale: number;
 }
 const clampScale = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.min(2.5, Math.max(0.5, v)) : 1;
+
+
+// --- Book widget: original / flat (stackable) / standing spine, colour picker ---
+type BookForm = 'original' | 'flat' | 'standing';
+const BOOK_PRESETS = ['#7c4a21','#166534','#b91c1c','#1e40af','#ea580c','#7e22ce','#eab308','#111111','#f5f5f4'];
+const hexRgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const mix = (hex: string, target: number, amt: number) => {
+  const [r, g, b] = hexRgb(hex);
+  const c = (v: number) => Math.round(v + (target - v) * amt);
+  return `rgb(${c(r)},${c(g)},${c(b)})`;
+};
+const luminance = (hex: string) => { const [r, g, b] = hexRgb(hex); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+
+const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, playing, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
+  bookId: string; name: string; tooltip: string; defaultColour: string;
+  state: ComponentState; isDragging: boolean; playing?: boolean;
+  onOpen: () => void;
+  onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
+  onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
+}) => {
+  const { t } = useTranslation();
+  const key = `book-style-${bookId}-v1`;
+  const [form, setForm] = useState<BookForm>(() => {
+    try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return v.form === 'flat' || v.form === 'standing' ? v.form : 'original'; } catch { return 'original'; }
+  });
+  const [colour, setColour] = useState<string>(() => {
+    try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : defaultColour; } catch { return defaultColour; }
+  });
+  const [showColours, setShowColours] = useState(false);
+  const save = (f: BookForm, c: string) => { try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c })); } catch { /* ignore */ } };
+  const cycleForm = () => {
+    const next: BookForm = form === 'original' ? 'flat' : form === 'flat' ? 'standing' : 'original';
+    setForm(next); setShowColours(false); save(next, colour);
+  };
+  const pickColour = (c: string) => { setColour(c); save(form, c); };
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const dark = luminance(colour) < 0.55;
+  const text = dark ? mix(colour, 255, 0.82) : mix(colour, 0, 0.55);
+  const frame = dark ? mix(colour, 255, 0.45) : mix(colour, 0, 0.3);
+  const cover = `linear-gradient(135deg, ${mix(colour, 255, 0.18)}, ${colour} 55%, ${mix(colour, 0, 0.28)})`;
+  const btn = "absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
+  const formPos = form === 'original' ? '-top-2 -left-2' : form === 'flat' ? 'top-1/2 -translate-y-1/2 -left-3' : '-top-3 left-1/2 -translate-x-1/2';
+  const colourPos = form === 'original' ? '-top-2 -right-2' : form === 'flat' ? 'top-1/2 -translate-y-1/2 -right-3' : '-bottom-3 left-1/2 -translate-x-1/2';
+  const formLabel = t(form === 'original' ? 'book.form.flat' : form === 'flat' ? 'book.form.standing' : 'book.form.original');
+  return (
+    <div className="absolute cursor-move z-30 select-none"
+      style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
+      onMouseDown={onMouseDown} onTouchStart={onTouchStart} onClick={onOpen}>
+      <button type="button" aria-label={formLabel} title={formLabel} className={`${btn} ${formPos}`}
+        onMouseDown={stop} onTouchStart={stop} onClick={(e) => { stop(e); cycleForm(); }}>
+        {form === 'original' ? <Layers className="w-3 h-3" /> : form === 'flat' ? <Book className="w-3 h-3" /> : <BookOpen className="w-3 h-3" />}
+      </button>
+      <button type="button" aria-label={t('book.colour')} title={t('book.colour')} className={`${btn} ${colourPos}`}
+        onMouseDown={stop} onTouchStart={stop} onClick={(e) => { stop(e); setShowColours(v => !v); }}>
+        <Palette className="w-3 h-3" />
+      </button>
+      {showColours && (
+        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+          onMouseDown={stop} onTouchStart={stop} onClick={stop}>
+          <div className="flex flex-wrap gap-1.5 justify-center">
+            {BOOK_PRESETS.map(c => (
+              <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
+                className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
+            ))}
+            <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
+              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }} title={t('book.colour.custom')}>
+              <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
+                className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('book.colour.custom')} />
+            </label>
+          </div>
+        </div>
+      )}
+      {form === 'original' && (
+        <div className="relative">
+          <div className="w-14 h-16 sm:w-20 sm:h-24 rounded-lg shadow-lg relative overflow-hidden hover:shadow-xl transition-shadow"
+            style={{ background: cover, border: `1px solid ${mix(colour, 0, 0.45)}` }}>
+            <div className="absolute left-0 top-0 bottom-0 w-0.5 sm:w-1" style={{ background: mix(colour, 0, 0.45) }} />
+            <div className="absolute inset-2 rounded" style={{ border: `1px solid ${frame}`, opacity: 0.75 }}>
+              <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-[10px] sm:text-sm font-bold text-center" style={{ color: text }}>{name}</div>
+            </div>
+            <div className="absolute top-2 left-1/2 transform -translate-x-1/2 w-8 h-0.5 opacity-80" style={{ background: frame }} />
+            <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 w-8 h-0.5 opacity-80" style={{ background: frame }} />
+            {playing && (
+              <div className="absolute top-1 right-1 bg-green-500 rounded-full p-1 animate-pulse">
+                <Play className="w-2 h-2 sm:w-3 sm:h-3 text-white fill-white" />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {form === 'flat' && (
+        <div className="relative w-24 h-9 sm:w-32 sm:h-11 rounded-md shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
+          style={{ background: cover, border: `1px solid ${mix(colour, 0, 0.45)}` }}>
+          <div className="absolute left-0 right-0 top-0 h-1.5 sm:h-2" style={{ background: mix(colour, 0, 0.3) }} />
+          <div className="absolute left-1.5 right-1.5 top-2.5 sm:top-3 bottom-1 rounded-sm bg-[#f7f0dc]"
+            style={{ backgroundImage: 'repeating-linear-gradient(to bottom, #f7f0dc 0 2px, #d8cdb2 2px 3px)' }} />
+          <div className="absolute left-0 right-0 bottom-0 h-1" style={{ background: mix(colour, 0, 0.35) }} />
+          {playing && <div className="absolute top-0.5 right-1 bg-green-500 rounded-full p-0.5 animate-pulse"><Play className="w-2 h-2 text-white fill-white" /></div>}
+        </div>
+      )}
+      {form === 'standing' && (
+        <div className="relative w-8 h-16 sm:w-11 sm:h-24 rounded-sm shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
+          style={{ background: `linear-gradient(to right, ${mix(colour, 0, 0.35)}, ${colour} 30%, ${mix(colour, 255, 0.2)} 55%, ${colour} 80%, ${mix(colour, 0, 0.4)})`, border: `1px solid ${mix(colour, 0, 0.45)}` }}>
+          {[18, 30, 68, 80].map(p => (
+            <div key={p} className="absolute left-1 right-1 h-0.5 opacity-80" style={{ top: `${p}%`, background: frame }} />
+          ))}
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 sm:w-5 sm:h-5 rounded-full opacity-70" style={{ border: `1px solid ${frame}` }} />
+          {playing && <div className="absolute top-1 left-1/2 -translate-x-1/2 bg-green-500 rounded-full p-0.5 animate-pulse"><Play className="w-2 h-2 text-white fill-white" /></div>}
+        </div>
+      )}
+      <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
+      <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap opacity-0 hover:opacity-100 transition-opacity pointer-events-none">
+        {tooltip}
+      </div>
+    </div>
+  );
+};
 
 interface InteractiveComponentsProps {
   roomId: string;
@@ -524,127 +641,30 @@ export const InteractiveComponents = ({ roomId }: InteractiveComponentsProps) =>
         </div>
       )}
 
-      {/* Quran Component */}
+      {/* Books: Qur'an / Bukhari / Muslim */}
       {quran.visible && (
-        <div
-          className="absolute cursor-move z-30 select-none"
-          style={{
-            left: quran.position.x,
-            top: quran.position.y,
-            transform: `scale(${quran.scale * (dragState === 'quran' ? 1.05 : 1)})`, transformOrigin: 'top left',
-            touchAction: 'none'
-          }}
+        <BookWidget bookId="quran" name="القرآن" tooltip={t('component.quran.tooltip')} defaultColour="#92400e"
+          state={quran} isDragging={dragState === 'quran'} playing={quranAudio.isPlaying}
+          onOpen={() => { if (!hasDragged) setShowQuran(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'quran', quran.position)}
           onTouchStart={(e) => handleTouchStart(e, 'quran', quran.position)}
-          onClick={() => { if (!hasDragged) setShowQuran(true); }}
-        >
-          <div className="relative">
-            <div className="w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-amber-800 via-amber-700 to-amber-900 rounded-lg shadow-lg border border-amber-950 relative overflow-hidden hover:shadow-xl transition-shadow">
-              {/* Book spine effect */}
-              <div className="absolute left-0 top-0 bottom-0 w-0.5 sm:w-1 bg-amber-950"></div>
-              {/* Cover design */}
-              <div className="absolute inset-2 border border-amber-400 rounded opacity-60">
-                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-amber-200 text-[10px] sm:text-sm font-bold">
-                  القرآن
-                </div>
-              </div>
-              {/* Decorative elements */}
-              <div className="absolute top-2 left-1/2 transform -translate-x-1/2 w-8 h-0.5 bg-amber-300 opacity-80"></div>
-              <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 w-8 h-0.5 bg-amber-300 opacity-80"></div>
-              {/* Playing indicator */}
-              {quranAudio.isPlaying && (
-                <div className="absolute top-1 right-1 bg-green-500 rounded-full p-1 animate-pulse">
-                  <Play className="w-2 h-2 sm:w-3 sm:h-3 text-white fill-white" />
-                </div>
-              )}
-            </div>
-            {/* Pages effect */}
-            <div className="absolute top-0.5 right-0.5 w-18 h-22 bg-cream-100 rounded-r-lg border-r border-t border-b border-amber-200 opacity-30"></div>
-            <ResizeHandle onMouseDown={resizeMouseDown('quran', quran.scale)} onTouchStart={resizeTouchStart('quran', quran.scale)} />
-            {/* Tooltip */}
-            <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap opacity-0 hover:opacity-100 transition-opacity">
-              {t('component.quran.tooltip')}
-            </div>
-          </div>
-        </div>
+          onResizeMouseDown={resizeMouseDown('quran', quran.scale)} onResizeTouchStart={resizeTouchStart('quran', quran.scale)} />
       )}
-
-      {/* Bukhari Hadith Book Component */}
       {bukhariBook.visible && (
-        <div
-          className="absolute cursor-move z-30 select-none"
-          style={{
-            left: bukhariBook.position.x,
-            top: bukhariBook.position.y,
-            transform: `scale(${bukhariBook.scale * (dragState === 'bukhariBook' ? 1.05 : 1)})`, transformOrigin: 'top left',
-            touchAction: 'none'
-          }}
+        <BookWidget bookId="bukhari" name="البخاري" tooltip={t('component.bukhari.tooltip')} defaultColour="#166534"
+          state={bukhariBook} isDragging={dragState === 'bukhariBook'}
+          onOpen={() => { if (!hasDragged) setShowBukhariHadith(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'bukhariBook', bukhariBook.position)}
           onTouchStart={(e) => handleTouchStart(e, 'bukhariBook', bukhariBook.position)}
-          onClick={() => { if (!hasDragged) setShowBukhariHadith(true); }}
-        >
-          <div className="relative">
-            <div className="w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-green-800 via-green-700 to-green-900 rounded-lg shadow-lg border border-green-950 relative overflow-hidden hover:shadow-xl transition-shadow">
-              {/* Book spine effect */}
-              <div className="absolute left-0 top-0 bottom-0 w-0.5 sm:w-1 bg-green-950"></div>
-              {/* Cover design */}
-              <div className="absolute inset-2 border border-green-400 rounded opacity-60">
-                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-green-200 text-[10px] sm:text-sm font-bold text-center">
-                  البخاري
-                </div>
-              </div>
-              {/* Decorative elements */}
-              <div className="absolute top-2 left-1/2 transform -translate-x-1/2 w-8 h-0.5 bg-green-300 opacity-80"></div>
-              <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 w-8 h-0.5 bg-green-300 opacity-80"></div>
-            </div>
-            {/* Pages effect */}
-            <div className="absolute top-0.5 right-0.5 w-18 h-22 bg-cream-100 rounded-r-lg border-r border-t border-b border-green-200 opacity-30"></div>
-            <ResizeHandle onMouseDown={resizeMouseDown('bukhariBook', bukhariBook.scale)} onTouchStart={resizeTouchStart('bukhariBook', bukhariBook.scale)} />
-            {/* Tooltip */}
-            <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap opacity-0 hover:opacity-100 transition-opacity">
-              {t('component.bukhari.tooltip')}
-            </div>
-          </div>
-        </div>
+          onResizeMouseDown={resizeMouseDown('bukhariBook', bukhariBook.scale)} onResizeTouchStart={resizeTouchStart('bukhariBook', bukhariBook.scale)} />
       )}
-
-      {/* Muslim Hadith Book Component */}
       {muslimBook.visible && (
-        <div
-          className="absolute cursor-move z-30 select-none"
-          style={{
-            left: muslimBook.position.x,
-            top: muslimBook.position.y,
-            transform: `scale(${muslimBook.scale * (dragState === 'muslimBook' ? 1.05 : 1)})`, transformOrigin: 'top left',
-            touchAction: 'none'
-          }}
+        <BookWidget bookId="muslim" name="مسلم" tooltip={t('component.muslim.tooltip')} defaultColour="#1e40af"
+          state={muslimBook} isDragging={dragState === 'muslimBook'}
+          onOpen={() => { if (!hasDragged) setShowMuslimHadith(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'muslimBook', muslimBook.position)}
           onTouchStart={(e) => handleTouchStart(e, 'muslimBook', muslimBook.position)}
-          onClick={() => { if (!hasDragged) setShowMuslimHadith(true); }}
-        >
-          <div className="relative">
-            <div className="w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-blue-800 via-blue-700 to-blue-900 rounded-lg shadow-lg border border-blue-950 relative overflow-hidden hover:shadow-xl transition-shadow">
-              {/* Book spine effect */}
-              <div className="absolute left-0 top-0 bottom-0 w-0.5 sm:w-1 bg-blue-950"></div>
-              {/* Cover design */}
-              <div className="absolute inset-2 border border-blue-400 rounded opacity-60">
-                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-blue-200 text-[10px] sm:text-sm font-bold text-center">
-                  مسلم
-                </div>
-              </div>
-              {/* Decorative elements */}
-              <div className="absolute top-2 left-1/2 transform -translate-x-1/2 w-8 h-0.5 bg-blue-300 opacity-80"></div>
-              <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 w-8 h-0.5 bg-blue-300 opacity-80"></div>
-            </div>
-            {/* Pages effect */}
-            <div className="absolute top-0.5 right-0.5 w-18 h-22 bg-cream-100 rounded-r-lg border-r border-t border-b border-blue-200 opacity-30"></div>
-            <ResizeHandle onMouseDown={resizeMouseDown('muslimBook', muslimBook.scale)} onTouchStart={resizeTouchStart('muslimBook', muslimBook.scale)} />
-            {/* Tooltip */}
-            <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap opacity-0 hover:opacity-100 transition-opacity">
-              {t('component.muslim.tooltip')}
-            </div>
-          </div>
-        </div>
+          onResizeMouseDown={resizeMouseDown('muslimBook', muslimBook.scale)} onResizeTouchStart={resizeTouchStart('muslimBook', muslimBook.scale)} />
       )}
 
       {/* Sound Controls Component */}

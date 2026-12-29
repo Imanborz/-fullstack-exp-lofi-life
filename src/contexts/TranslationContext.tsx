@@ -138,6 +138,7 @@ const translations = {
     'component.muslim.tooltip': 'Sahih Muslim',
     'component.sound.tooltip': 'Sound Controls',
     'widget.resize': 'Drag corner to resize',
+    'book.form.flat': 'Lay book flat', 'book.form.standing': 'Stand book up', 'book.form.original': 'Original book', 'book.colour': 'Book colour', 'book.colour.custom': 'Choose any colour',
     'clock.round': 'Round clock', 'clock.square': 'Square clock', 'clock.colour': 'Clock colour',
     'clock.colour.black': 'Black', 'clock.colour.transparent': 'Transparent', 'clock.colour.white': 'White', 'clock.colour.gold': 'Gold',
 
@@ -632,6 +633,7 @@ const translations = {
     'component.muslim.tooltip': 'Сахих Муслим',
     'component.sound.tooltip': 'Настройки звука',
     'widget.resize': 'Тяните угол, чтобы изменить размер',
+    'book.form.flat': 'Положить книгу плашмя', 'book.form.standing': 'Поставить книгу', 'book.form.original': 'Обычная книга', 'book.colour': 'Цвет книги', 'book.colour.custom': 'Выбрать любой цвет',
     'clock.round': 'Круглые часы', 'clock.square': 'Квадратные часы', 'clock.colour': 'Цвет часов',
     'clock.colour.black': 'Чёрный', 'clock.colour.transparent': 'Прозрачный', 'clock.colour.white': 'Белый', 'clock.colour.gold': 'Золотой',
 
@@ -693,6 +695,7 @@ const translations = {
   nl: {
     'room.chechnya.name': 'Tsjetsjenië', 'room.dagestan.name': 'Dagestan', 'room.egypt.name': 'Egypte', 'room.georgia.name': 'Georgië', 'room.ingushetia.name': 'Ingoesjetië',
     'widget.resize': 'Sleep de hoek om te vergroten of verkleinen',
+    'book.form.flat': 'Boek plat leggen', 'book.form.standing': 'Boek rechtop zetten', 'book.form.original': 'Origineel boek', 'book.colour': 'Boekkleur', 'book.colour.custom': 'Kies een kleur',
     'clock.round': 'Ronde klok', 'clock.square': 'Vierkante klok', 'clock.colour': 'Klokkleur',
     'clock.colour.black': 'Zwart', 'clock.colour.transparent': 'Transparant', 'clock.colour.white': 'Wit', 'clock.colour.gold': 'Goud',
     'filter.all': 'Alle', 'filter.favourites': 'Favorieten', 'filter.cantchoose': 'Kan niet kiezen', 'filter.favourites.empty': 'Nog geen favoriete kamers — tik op de ster bij een kamer.', 'filter.chilling': 'Ontspannen', 'filter.sports': 'Sport',
@@ -830,6 +833,7 @@ const translations = {
   fr: {
     'room.chechnya.name': 'Tchétchénie', 'room.dagestan.name': 'Daghestan', 'room.egypt.name': 'Égypte', 'room.georgia.name': 'Géorgie', 'room.ingushetia.name': 'Ingouchie',
     'widget.resize': 'Glisser le coin pour redimensionner',
+    'book.form.flat': 'Poser le livre à plat', 'book.form.standing': 'Mettre le livre debout', 'book.form.original': 'Livre original', 'book.colour': 'Couleur du livre', 'book.colour.custom': 'Choisir une couleur',
     'clock.round': 'Horloge ronde', 'clock.square': 'Horloge carrée', 'clock.colour': "Couleur de l'horloge",
     'clock.colour.black': 'Noir', 'clock.colour.transparent': 'Transparent', 'clock.colour.white': 'Blanc', 'clock.colour.gold': 'Or',
     'filter.all': 'Tous', 'filter.favourites': 'Favoris', 'filter.cantchoose': 'Je ne sais pas choisir', 'filter.favourites.empty': 'Aucune salle favorite — touchez l\'étoile sur une salle.', 'filter.chilling': 'Détente', 'filter.sports': 'Sports',
@@ -931,6 +935,7 @@ const translations = {
   de: {
     'room.chechnya.name': 'Tschetschenien', 'room.dagestan.name': 'Dagestan', 'room.egypt.name': 'Ägypten', 'room.georgia.name': 'Georgien', 'room.ingushetia.name': 'Inguschetien',
     'widget.resize': 'Ecke ziehen, um die Größe zu ändern',
+    'book.form.flat': 'Buch flach hinlegen', 'book.form.standing': 'Buch aufstellen', 'book.form.original': 'Originalbuch', 'book.colour': 'Buchfarbe', 'book.colour.custom': 'Farbe wählen',
     'clock.round': 'Runde Uhr', 'clock.square': 'Eckige Uhr', 'clock.colour': 'Uhrfarbe',
     'clock.colour.black': 'Schwarz', 'clock.colour.transparent': 'Transparent', 'clock.colour.white': 'Weiß', 'clock.colour.gold': 'Gold',
     'filter.all': 'Alle', 'filter.favourites': 'Favoriten', 'filter.cantchoose': 'Kann nicht wählen', 'filter.favourites.empty': 'Noch keine Lieblingsräume — tippe auf den Stern bei einem Raum.', 'filter.chilling': 'Entspannen', 'filter.sports': 'Sport',
@@ -1049,7 +1054,7 @@ export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ childre
     const rank = (key: string) =>
       key.startsWith('filter.') || key.startsWith('region.') ? 0
       : key.startsWith('room.') && key.endsWith('.name') ? 1
-      : key.startsWith('sound.') || key.startsWith('alive.') || key.startsWith('nav.') || key.startsWith('clock.') || key.startsWith('widget.') || key.startsWith('component.') ? 2 : 3;
+      : key.startsWith('sound.') || key.startsWith('alive.') || key.startsWith('nav.') || key.startsWith('clock.') || key.startsWith('book.') || key.startsWith('widget.') || key.startsWith('component.') ? 2 : 3;
     // Only keys WITHOUT a hand-written dictionary entry are sent to
     // MT — dictionary strings are never machine-translated, so a
     // stale MT cache entry can never override them.
