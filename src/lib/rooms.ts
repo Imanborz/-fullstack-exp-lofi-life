@@ -2664,7 +2664,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "car-driving",
-   "wind"
+   "wind",
+   "car-redlight"
   ]
  },
  {

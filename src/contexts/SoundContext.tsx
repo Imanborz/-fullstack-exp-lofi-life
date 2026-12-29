@@ -12,7 +12,7 @@ export const DEFAULT_SOUND_VOLUMES: Record<string, number> = {
   basketball: 30, tennis: 30, badminton: 30, lake: 30,
   'bus-cozy': 30, 'bus-noisy': 25, 'plane-cabin': 30, 'plane-flying': 25, 'plane-quiet': 30,
   'tram-cozy': 30, 'tram-full': 25, 'tram-silent': 30, 'train-empty': 30, 'train-cozy': 30,
-  'boat-cozy': 30, 'boat-sailing': 30, 'boat-pirate': 30, 'boat-cruise': 30, 'car-driving': 30,
+  'boat-cozy': 30, 'boat-sailing': 30, 'boat-pirate': 30, 'boat-cruise': 30, 'car-driving': 30, 'car-redlight': 25,
 };
 // Thunderstorm/storm rooms are the one place harder noise is intended.
 const STORM_SOUND_VOLUMES: Record<string, number> = {
