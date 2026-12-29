@@ -6,6 +6,8 @@
 //   7 = Mishary Rashid Alafasy (default)
 //   2 = Abdul Basit Abdul Samad (Murattal)
 
+import { RELATED_GLOSS_LANGUAGES } from "./quranAlignment";
+
 export interface Reciter {
   id: number;
   name: string;
@@ -183,8 +185,13 @@ export function fetchVerseWords(
   chapter: number,
   language: string = "en"
 ): Promise<VerseWords[]> {
-  // Languages without a gloss all return English — share one cache entry.
-  const glossLang = WORD_GLOSS_LANGUAGES[language] ? language : "en";
+  // Exact gloss where Quran.com has one; otherwise a closely related
+  // language's gloss (Malay~Indonesian, Turkic~Turkish, Iranic~Persian,
+  // Nepali~Hindi) for highlight weighting/anchors only — never shown
+  // as the chosen language; otherwise English.
+  const glossLang = WORD_GLOSS_LANGUAGES[language]
+    ? language
+    : RELATED_GLOSS_LANGUAGES[language] ?? "en";
   const key = `${chapter}:${glossLang}`;
   const cached = wordsCache.get(key);
   if (cached) return cached;
