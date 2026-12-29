@@ -1,6 +1,6 @@
 import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Book, BookOpen, Circle, Layers, Palette, Play, Square, Volume2 } from 'lucide-react';
+import { Book, BookOpen, Circle, Layers, Palette, Play, RotateCw, Square, Volume2 } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
 import { IslamicCalendar } from './IslamicCalendar';
@@ -30,14 +30,18 @@ const CLOCK_STYLES: Record<ClockColour, { bg: string; fg: string; sub: string; b
 type ClockFormat = 'square-text' | 'round-analog' | 'round-digital' | 'square-digital';
 const CLOCK_CYCLE: ClockFormat[] = ['square-text', 'round-analog', 'round-digital', 'square-digital'];
 
-const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
+const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart, onRotateMouseDown, onRotateTouchStart, onRotateReset }: {
   position: Position;
   scale: number;
+  rotation: number;
   isDragging: boolean;
   onMouseDown: (e: React.MouseEvent) => void;
   onTouchStart: (e: React.TouchEvent) => void;
   onResizeMouseDown: (e: React.MouseEvent) => void;
   onResizeTouchStart: (e: React.TouchEvent) => void;
+  onRotateMouseDown: (e: React.MouseEvent) => void;
+  onRotateTouchStart: (e: React.TouchEvent) => void;
+  onRotateReset: () => void;
 }) => {
   const { t, language } = useTranslation();
   const [time, setTime] = useState(new Date());
@@ -76,6 +80,7 @@ const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTo
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
     >
+     <div className="relative" style={{ transform: `rotate(${rotation}deg)`, transformOrigin: 'center center' }}>
       <button type="button" aria-label={t(`clock.format.${nextFormat}`)} title={t(`clock.format.${nextFormat}`)}
         className={`${btn} -top-2 -left-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleFormat(); }}>
         {nextFormat.startsWith('round') ? <Circle className="w-3 h-3" /> : <Square className="w-3 h-3" />}
@@ -140,7 +145,9 @@ const ClockWidget = React.memo(({ position, scale, isDragging, onMouseDown, onTo
           </div>
         </div>
       )}
+      <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
+     </div>
     </div>
   );
 });
@@ -165,6 +172,25 @@ const ResizeHandle = ({ onMouseDown, onTouchStart }: {
   );
 };
 
+// Bottom-left drag handle to rotate a widget freely (mouse + touch), double-click resets
+const RotateHandle = ({ onMouseDown, onTouchStart, onReset }: {
+  onMouseDown: (e: React.MouseEvent) => void;
+  onTouchStart: (e: React.TouchEvent) => void;
+  onReset: () => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <div role="button" aria-label={t('widget.rotate')} title={t('widget.rotate')}
+      className="widget-ctl absolute -bottom-2 -left-2 z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-grab active:cursor-grabbing"
+      style={{ touchAction: 'none' }} onMouseDown={onMouseDown}
+      onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
+      onClick={e => e.stopPropagation()}
+      onDoubleClick={(e) => { e.stopPropagation(); e.preventDefault(); onReset(); }}>
+      <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+    </div>
+  );
+};
+
 interface Position {
   x: number;
   y: number;
@@ -174,8 +200,11 @@ interface ComponentState {
   position: Position;
   visible: boolean;
   scale: number;
+  rotation: number; // degrees, -180..180
 }
 const clampScale = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.min(2.5, Math.max(0.5, v)) : 1;
+const normalizeRotation = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+  ? ((v + 180) % 360 + 360) % 360 - 180 : 0;
 
 
 // --- Book widget: original / flat (stackable) / standing spine, colour picker ---
@@ -189,12 +218,14 @@ const mix = (hex: string, target: number, amt: number) => {
 };
 const luminance = (hex: string) => { const [r, g, b] = hexRgb(hex); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
 
-const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, playing, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
+const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, playing, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart, onRotateMouseDown, onRotateTouchStart, onRotateReset }: {
   bookId: string; name: string; tooltip: string; defaultColour: string;
   state: ComponentState; isDragging: boolean; playing?: boolean;
   onOpen: () => void;
   onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
   onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
+  onRotateMouseDown: (e: React.MouseEvent) => void; onRotateTouchStart: (e: React.TouchEvent) => void;
+  onRotateReset: () => void;
 }) => {
   const { t } = useTranslation();
   const key = `book-style-${bookId}-v1`;
@@ -226,6 +257,7 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
+     <div className="relative" style={{ transform: `rotate(${state.rotation}deg)`, transformOrigin: 'center center' }}>
       <button type="button" aria-label={formLabel} title={formLabel} className={`${btn} ${formPos}`}
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleForm(); }}>
         {form === 'original' ? <Layers className="w-3 h-3" /> : form === 'flat' ? <Book className="w-3 h-3" /> : <BookOpen className="w-3 h-3" />}
@@ -288,10 +320,12 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
           {playing && <div className="absolute top-1 left-1/2 -translate-x-1/2 bg-green-500 rounded-full p-0.5 animate-pulse"><Play className="w-2 h-2 text-white fill-white" /></div>}
         </div>
       )}
+      <RotateHandle onMouseDown={onRotateMouseDown} onTouchStart={onRotateTouchStart} onReset={onRotateReset} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
       <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
         {tooltip}
       </div>
+     </div>
     </div>
   );
 };
@@ -311,7 +345,7 @@ const loadComponentState = (key: string, fallback: ComponentState): ComponentSta
     const v = JSON.parse(raw);
     const x = v?.position?.x, y = v?.position?.y;
     if (typeof x !== 'number' || !Number.isFinite(x) || typeof y !== 'number' || !Number.isFinite(y)) return fallback;
-    return { position: { x, y }, visible: typeof v.visible === 'boolean' ? v.visible : fallback.visible, scale: clampScale(v.scale) };
+    return { position: { x, y }, visible: typeof v.visible === 'boolean' ? v.visible : fallback.visible, scale: clampScale(v.scale), rotation: normalizeRotation(v.rotation) };
   } catch { return fallback; }
 };
 
@@ -342,7 +376,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     const isMobile = window.innerWidth < 640;
     return loadComponentState(`clock-${roomId}`, {
       position: isMobile ? { x: 10, y: 80 } : { x: 30, y: 30 },
-      visible: true, scale: 1
+      visible: true, scale: 1, rotation: 0
     });
   });
 
@@ -350,7 +384,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     const isMobile = window.innerWidth < 640;
     return loadComponentState(`calendar-${roomId}`, {
       position: isMobile ? { x: 80, y: 80 } : { x: 170, y: 30 },
-      visible: true, scale: 1
+      visible: true, scale: 1, rotation: 0
     });
   });
 
@@ -358,7 +392,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     const isMobile = window.innerWidth < 640;
     return loadComponentState(`prayerMat-${roomId}`, {
       position: isMobile ? { x: 165, y: 80 } : { x: 300, y: 30 },
-      visible: true, scale: 1
+      visible: true, scale: 1, rotation: 0
     });
   });
 
@@ -366,7 +400,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     const isMobile = window.innerWidth < 640;
     return loadComponentState(`quran-${roomId}`, {
       position: isMobile ? { x: 10, y: 170 } : { x: 30, y: 160 },
-      visible: true, scale: 1
+      visible: true, scale: 1, rotation: 0
     });
   });
 
@@ -374,7 +408,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     const isMobile = window.innerWidth < 640;
     return loadComponentState(`bukhariBook-${roomId}`, {
       position: isMobile ? { x: 80, y: 170 } : { x: 170, y: 160 },
-      visible: true, scale: 1
+      visible: true, scale: 1, rotation: 0
     });
   });
 
@@ -382,7 +416,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     const isMobile = window.innerWidth < 640;
     return loadComponentState(`muslimBook-${roomId}`, {
       position: isMobile ? { x: 150, y: 170 } : { x: 300, y: 160 },
-      visible: true, scale: 1
+      visible: true, scale: 1, rotation: 0
     });
   });
 
@@ -390,7 +424,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     const isMobile = window.innerWidth < 640;
     return loadComponentState(`soundControls-${roomId}`, {
       position: isMobile ? { x: 250, y: 80 } : { x: 430, y: 30 },
-      visible: true, scale: 1
+      visible: true, scale: 1, rotation: 0
     });
   });
 
@@ -487,6 +521,57 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resizeId, saveAllPositions]);
+
+  // --- Bottom-left drag rotation (persisted per room/widget via ComponentState.rotation) ---
+  const [rotateId, setRotateId] = useState<string | null>(null);
+  const rotateRef = useRef<{ id: string; cx: number; cy: number; startAngle: number; startRotation: number } | null>(null);
+  const startRotate = (id: string, el: HTMLElement, clientX: number, clientY: number, currentRotation: number) => {
+    // Centre of the (unrotated, scaled) widget box = pivot of the inner rotated layer
+    const root = el.closest('.group') as HTMLElement | null;
+    const rect = (root ?? el).getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    rotateRef.current = { id, cx, cy, startAngle: Math.atan2(clientY - cy, clientX - cx), startRotation: currentRotation };
+    setHasDragged(true); // suppress click-to-open after rotating
+    setRotateId(id);
+  };
+  const rotateMouseDown = (id: string, currentRotation: number) => (e: React.MouseEvent) => {
+    e.stopPropagation(); e.preventDefault();
+    startRotate(id, e.currentTarget as HTMLElement, e.clientX, e.clientY, currentRotation);
+  };
+  const rotateTouchStart = (id: string, currentRotation: number) => (e: React.TouchEvent) => {
+    e.stopPropagation(); e.preventDefault();
+    startRotate(id, e.currentTarget as HTMLElement, e.touches[0].clientX, e.touches[0].clientY, currentRotation);
+  };
+  const rotateReset = (id: string) => () => {
+    const setter = setterFor(id);
+    if (setter) setter(prev => ({ ...prev, rotation: 0 }));
+  };
+
+  useEffect(() => {
+    if (!rotateId) return;
+    const apply = (clientX: number, clientY: number) => {
+      const r = rotateRef.current; if (!r) return;
+      const delta = (Math.atan2(clientY - r.cy, clientX - r.cx) - r.startAngle) * 180 / Math.PI;
+      let rotation = normalizeRotation(r.startRotation + delta);
+      if (Math.abs(rotation) < 3) rotation = 0; // gentle snap upright
+      const setter = setterFor(r.id);
+      if (setter) setter(prev => ({ ...prev, rotation }));
+    };
+    const onMove = (e: MouseEvent) => apply(e.clientX, e.clientY);
+    const onTouchMove = (e: TouchEvent) => { e.preventDefault(); apply(e.touches[0].clientX, e.touches[0].clientY); };
+    const onEnd = () => { rotateRef.current = null; setRotateId(null); saveAllPositions(); };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onEnd);
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onEnd);
+    return () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onEnd);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onEnd);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rotateId, saveAllPositions]);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     // If mouse moved more than 5px, consider it a drag (not a click)
@@ -602,11 +687,15 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
         <ClockWidget
           position={{ x: clock.position.x + pan.x, y: clock.position.y + pan.y }}
           scale={clock.scale}
+          rotation={clock.rotation}
           isDragging={dragState === 'clock'}
           onMouseDown={(e) => handleMouseDown(e, 'clock', clock.position)}
           onTouchStart={(e) => handleTouchStart(e, 'clock', clock.position)}
           onResizeMouseDown={resizeMouseDown('clock', clock.scale)}
           onResizeTouchStart={resizeTouchStart('clock', clock.scale)}
+          onRotateMouseDown={rotateMouseDown('clock', clock.rotation)}
+          onRotateTouchStart={rotateTouchStart('clock', clock.rotation)}
+          onRotateReset={rotateReset('clock')}
         />
       )}
 
@@ -624,7 +713,8 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); handleTouchStart(e, 'calendar', calendar.position); }}
           onClick={() => { if (!hasDragged) setShowCalendar(true); }}
         >
-          <div className="w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-red-600 to-red-800 rounded-lg shadow-lg border border-red-900 hover:shadow-xl transition-shadow">
+          <div className="relative w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-red-600 to-red-800 rounded-lg shadow-lg border border-red-900 hover:shadow-xl transition-shadow"
+            style={{ transform: `rotate(${calendar.rotation}deg)`, transformOrigin: 'center center' }}>
             <div className="h-4 sm:h-5 bg-red-900 rounded-t-lg flex items-center justify-center">
               <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-red-300 rounded-full"></div>
             </div>
@@ -633,6 +723,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
               <div className="text-base sm:text-xl font-bold leading-none">{calendarTime.getDate()}</div>
               <div className="text-[10px] sm:text-xs">{calendarTime.getFullYear()}</div>
             </div>
+            <RotateHandle onMouseDown={rotateMouseDown('calendar', calendar.rotation)} onTouchStart={rotateTouchStart('calendar', calendar.rotation)} onReset={rotateReset('calendar')} />
             <ResizeHandle onMouseDown={resizeMouseDown('calendar', calendar.scale)} onTouchStart={resizeTouchStart('calendar', calendar.scale)} />
             {/* Tooltip */}
             <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
@@ -656,6 +747,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); handleTouchStart(e, 'prayerMat', prayerMat.position); }}
           onClick={() => { if (!hasDragged) setShowPrayerTimes(true); }}
         >
+         <div className="relative" style={{ transform: `rotate(${prayerMat.rotation}deg)`, transformOrigin: 'center center' }}>
           <div className="w-16 h-14 sm:w-28 sm:h-20 bg-gradient-to-br from-emerald-700 via-emerald-600 to-emerald-800 rounded-lg shadow-lg border-2 border-emerald-900 relative overflow-hidden hover:shadow-xl transition-shadow">
             {/* Prayer mat pattern */}
             <div className="absolute inset-1 border border-emerald-400 rounded">
@@ -669,12 +761,14 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
               <div className="absolute bottom-0 left-0 w-2 h-2 sm:w-3 sm:h-3 border-r border-t border-emerald-300 opacity-60"></div>
               <div className="absolute bottom-0 right-0 w-2 h-2 sm:w-3 sm:h-3 border-l border-t border-emerald-300 opacity-60"></div>
             </div>
-            <ResizeHandle onMouseDown={resizeMouseDown('prayerMat', prayerMat.scale)} onTouchStart={resizeTouchStart('prayerMat', prayerMat.scale)} />
-            {/* Tooltip */}
-            <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
-              {t('component.prayers.tooltip')}
-            </div>
           </div>
+          <RotateHandle onMouseDown={rotateMouseDown('prayerMat', prayerMat.rotation)} onTouchStart={rotateTouchStart('prayerMat', prayerMat.rotation)} onReset={rotateReset('prayerMat')} />
+          <ResizeHandle onMouseDown={resizeMouseDown('prayerMat', prayerMat.scale)} onTouchStart={resizeTouchStart('prayerMat', prayerMat.scale)} />
+          {/* Tooltip */}
+          <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>
+            {t('component.prayers.tooltip')}
+          </div>
+         </div>
         </div>
       )}
 
@@ -685,7 +779,8 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onOpen={() => { if (!hasDragged) setShowQuran(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'quran', quran.position)}
           onTouchStart={(e) => handleTouchStart(e, 'quran', quran.position)}
-          onResizeMouseDown={resizeMouseDown('quran', quran.scale)} onResizeTouchStart={resizeTouchStart('quran', quran.scale)} />
+          onResizeMouseDown={resizeMouseDown('quran', quran.scale)} onResizeTouchStart={resizeTouchStart('quran', quran.scale)}
+          onRotateMouseDown={rotateMouseDown('quran', quran.rotation)} onRotateTouchStart={rotateTouchStart('quran', quran.rotation)} onRotateReset={rotateReset('quran')} />
       )}
       {bukhariBook.visible && (
         <BookWidget bookId="bukhari" name="البخاري" tooltip={t('component.bukhari.tooltip')} defaultColour="#166534"
@@ -693,7 +788,8 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onOpen={() => { if (!hasDragged) setShowBukhariHadith(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'bukhariBook', bukhariBook.position)}
           onTouchStart={(e) => handleTouchStart(e, 'bukhariBook', bukhariBook.position)}
-          onResizeMouseDown={resizeMouseDown('bukhariBook', bukhariBook.scale)} onResizeTouchStart={resizeTouchStart('bukhariBook', bukhariBook.scale)} />
+          onResizeMouseDown={resizeMouseDown('bukhariBook', bukhariBook.scale)} onResizeTouchStart={resizeTouchStart('bukhariBook', bukhariBook.scale)}
+          onRotateMouseDown={rotateMouseDown('bukhariBook', bukhariBook.rotation)} onRotateTouchStart={rotateTouchStart('bukhariBook', bukhariBook.rotation)} onRotateReset={rotateReset('bukhariBook')} />
       )}
       {muslimBook.visible && (
         <BookWidget bookId="muslim" name="مسلم" tooltip={t('component.muslim.tooltip')} defaultColour="#1e40af"
@@ -701,7 +797,8 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onOpen={() => { if (!hasDragged) setShowMuslimHadith(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'muslimBook', muslimBook.position)}
           onTouchStart={(e) => handleTouchStart(e, 'muslimBook', muslimBook.position)}
-          onResizeMouseDown={resizeMouseDown('muslimBook', muslimBook.scale)} onResizeTouchStart={resizeTouchStart('muslimBook', muslimBook.scale)} />
+          onResizeMouseDown={resizeMouseDown('muslimBook', muslimBook.scale)} onResizeTouchStart={resizeTouchStart('muslimBook', muslimBook.scale)}
+          onRotateMouseDown={rotateMouseDown('muslimBook', muslimBook.rotation)} onRotateTouchStart={rotateTouchStart('muslimBook', muslimBook.rotation)} onRotateReset={rotateReset('muslimBook')} />
       )}
 
       {/* Sound Controls Component */}
@@ -718,13 +815,15 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); handleTouchStart(e, 'soundControls', soundControls.position); }}
           onClick={() => { if (!hasDragged) setShowSoundControls(true); }}
         >
-          <div className="w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg shadow-lg border border-purple-900 hover:shadow-xl transition-shadow">
+          <div className="relative w-14 h-16 sm:w-20 sm:h-24 bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg shadow-lg border border-purple-900 hover:shadow-xl transition-shadow"
+            style={{ transform: `rotate(${soundControls.rotation}deg)`, transformOrigin: 'center center' }}>
             <div className="h-4 sm:h-5 bg-purple-900 rounded-t-lg flex items-center justify-center">
               <Volume2 className="w-3 h-3 sm:w-4 sm:h-4 text-purple-300" />
             </div>
             <div className="p-1 sm:p-2 text-white text-center flex flex-col items-center justify-center" style={{ height: 'calc(100% - 16px)' }}>
               <div className="text-[8px] sm:text-[10px] font-bold leading-tight">{t('sound.controls')}</div>
             </div>
+            <RotateHandle onMouseDown={rotateMouseDown('soundControls', soundControls.rotation)} onTouchStart={rotateTouchStart('soundControls', soundControls.rotation)} onReset={rotateReset('soundControls')} />
             <ResizeHandle onMouseDown={resizeMouseDown('soundControls', soundControls.scale)} onTouchStart={resizeTouchStart('soundControls', soundControls.scale)} />
             {/* Tooltip */}
             <div className="widget-ctl absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap" style={{ pointerEvents: 'none' }}>

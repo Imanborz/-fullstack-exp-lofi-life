@@ -138,6 +138,7 @@ const translations = {
     'component.muslim.tooltip': 'Sahih Muslim',
     'component.sound.tooltip': 'Sound Controls',
     'widget.resize': 'Drag corner to resize',
+    'widget.rotate': 'Drag to rotate, double-click to reset',
     'book.form.flat': 'Lay book flat', 'book.form.standing': 'Stand book up', 'book.form.original': 'Original book', 'book.colour': 'Book colour', 'book.colour.custom': 'Choose any colour',
     'clock.round': 'Round clock', 'clock.format.square-text': 'Square clock with text', 'clock.format.round-analog': 'Round analog clock', 'clock.format.round-digital': 'Round digital clock', 'clock.format.square-digital': 'Square digital clock', 'clock.square': 'Square clock', 'clock.colour': 'Clock colour',
     'clock.colour.black': 'Black', 'clock.colour.transparent': 'Transparent', 'clock.colour.white': 'White', 'clock.colour.gold': 'Gold',
@@ -633,6 +634,7 @@ const translations = {
     'component.muslim.tooltip': 'Сахих Муслим',
     'component.sound.tooltip': 'Настройки звука',
     'widget.resize': 'Тяните угол, чтобы изменить размер',
+    'widget.rotate': 'Тяните, чтобы повернуть, двойной щелчок — сброс',
     'book.form.flat': 'Положить книгу плашмя', 'book.form.standing': 'Поставить книгу', 'book.form.original': 'Обычная книга', 'book.colour': 'Цвет книги', 'book.colour.custom': 'Выбрать любой цвет',
     'clock.round': 'Круглые часы', 'clock.format.square-text': 'Квадратные часы с текстом', 'clock.format.round-analog': 'Круглые аналоговые часы', 'clock.format.round-digital': 'Круглые цифровые часы', 'clock.format.square-digital': 'Квадратные цифровые часы', 'clock.square': 'Квадратные часы', 'clock.colour': 'Цвет часов',
     'clock.colour.black': 'Чёрный', 'clock.colour.transparent': 'Прозрачный', 'clock.colour.white': 'Белый', 'clock.colour.gold': 'Золотой',
@@ -695,6 +697,7 @@ const translations = {
   nl: {
     'room.chechnya.name': 'Tsjetsjenië', 'room.dagestan.name': 'Dagestan', 'room.egypt.name': 'Egypte', 'room.georgia.name': 'Georgië', 'room.ingushetia.name': 'Ingoesjetië',
     'widget.resize': 'Sleep de hoek om te vergroten of verkleinen',
+    'widget.rotate': 'Sleep om te draaien, dubbelklik om te resetten',
     'book.form.flat': 'Boek plat leggen', 'book.form.standing': 'Boek rechtop zetten', 'book.form.original': 'Origineel boek', 'book.colour': 'Boekkleur', 'book.colour.custom': 'Kies een kleur',
     'clock.round': 'Ronde klok', 'clock.format.square-text': 'Vierkante klok met tekst', 'clock.format.round-analog': 'Ronde analoge klok', 'clock.format.round-digital': 'Ronde digitale klok', 'clock.format.square-digital': 'Vierkante digitale klok', 'clock.square': 'Vierkante klok', 'clock.colour': 'Klokkleur',
     'clock.colour.black': 'Zwart', 'clock.colour.transparent': 'Transparant', 'clock.colour.white': 'Wit', 'clock.colour.gold': 'Goud',
@@ -833,6 +836,7 @@ const translations = {
   fr: {
     'room.chechnya.name': 'Tchétchénie', 'room.dagestan.name': 'Daghestan', 'room.egypt.name': 'Égypte', 'room.georgia.name': 'Géorgie', 'room.ingushetia.name': 'Ingouchie',
     'widget.resize': 'Glisser le coin pour redimensionner',
+    'widget.rotate': 'Glisser pour pivoter, double-clic pour réinitialiser',
     'book.form.flat': 'Poser le livre à plat', 'book.form.standing': 'Mettre le livre debout', 'book.form.original': 'Livre original', 'book.colour': 'Couleur du livre', 'book.colour.custom': 'Choisir une couleur',
     'clock.round': 'Horloge ronde', 'clock.format.square-text': 'Horloge carrée avec texte', 'clock.format.round-analog': 'Horloge ronde analogique', 'clock.format.round-digital': 'Horloge ronde digitale', 'clock.format.square-digital': 'Horloge carrée digitale', 'clock.square': 'Horloge carrée', 'clock.colour': "Couleur de l'horloge",
     'clock.colour.black': 'Noir', 'clock.colour.transparent': 'Transparent', 'clock.colour.white': 'Blanc', 'clock.colour.gold': 'Or',
@@ -935,6 +939,7 @@ const translations = {
   de: {
     'room.chechnya.name': 'Tschetschenien', 'room.dagestan.name': 'Dagestan', 'room.egypt.name': 'Ägypten', 'room.georgia.name': 'Georgien', 'room.ingushetia.name': 'Inguschetien',
     'widget.resize': 'Ecke ziehen, um die Größe zu ändern',
+    'widget.rotate': 'Ziehen zum Drehen, Doppelklick zum Zurücksetzen',
     'book.form.flat': 'Buch flach hinlegen', 'book.form.standing': 'Buch aufstellen', 'book.form.original': 'Originalbuch', 'book.colour': 'Buchfarbe', 'book.colour.custom': 'Farbe wählen',
     'clock.round': 'Runde Uhr', 'clock.format.square-text': 'Eckige Uhr mit Text', 'clock.format.round-analog': 'Runde Analoguhr', 'clock.format.round-digital': 'Runde Digitaluhr', 'clock.format.square-digital': 'Eckige Digitaluhr', 'clock.square': 'Eckige Uhr', 'clock.colour': 'Uhrfarbe',
     'clock.colour.black': 'Schwarz', 'clock.colour.transparent': 'Transparent', 'clock.colour.white': 'Weiß', 'clock.colour.gold': 'Gold',
