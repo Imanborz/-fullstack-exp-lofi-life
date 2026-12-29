@@ -4,9 +4,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useTranslation } from '@/contexts/TranslationContext';
 import { ROOMS, ROOM_CATEGORIES, type RoomCategory } from '@/lib/rooms';
-import { ChevronLeft, ChevronRight, Moon, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Moon, Search, Shuffle, X } from "lucide-react";
 import { useFavourites } from '@/lib/favourites';
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 interface RoomSelectorProps { onSelectRoom: (roomId: string) => void; }
@@ -38,6 +38,20 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
   const [region, setRegion] = useState<string>(saved?.region || 'All regions');
   const [query, setQuery] = useState<string>(saved?.query || '');
   const [page, setPage] = useState<number>(saved?.page || 0);
+  const [searchOpen, setSearchOpen] = useState<boolean>(Boolean(saved?.query));
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const openRandomRoom = () => {
+    const room = ROOMS[Math.floor(Math.random() * ROOMS.length)];
+    if (room) onSelectRoom(room.id);
+  };
+
+  const toggleSearch = () => {
+    setSearchOpen((open) => {
+      if (!open) requestAnimationFrame(() => searchRef.current?.focus());
+      return !open;
+    });
+  };
 
   const filtered = useMemo(() => ROOMS.filter((r) =>
     (filter === 'all' || (filter === 'favourites' ? favourites.includes(r.id) : r.category === filter)) &&
@@ -106,6 +120,16 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
             <Moon className={`w-3.5 h-3.5 mr-1 ${favourites.length ? 'fill-amber-400 text-amber-400' : ''}`} />
             {t('filter.favourites')} ({favourites.length})
           </Button>
+          <Button onClick={openRandomRoom} variant="outline"
+            size="sm" className="px-2 py-1 text-xs sm:px-4 sm:py-2 sm:text-sm">
+            <Shuffle className="w-3.5 h-3.5 mr-1" />
+            {t('filter.cantchoose')}
+          </Button>
+          <Button onClick={toggleSearch} variant={searchOpen || query ? 'default' : 'outline'}
+            size="sm" aria-label={t('filter.search.rooms')} title={t('filter.search.rooms')}
+            className="px-2 py-1 text-xs sm:px-3 sm:py-2 sm:text-sm">
+            <Search className="w-3.5 h-3.5" />
+          </Button>
           {ROOM_CATEGORIES.map((c) => (
             <Button key={c.id} onClick={() => pick(c.id)}
               variant={filter === c.id ? 'default' : 'outline'} size="sm"
@@ -125,11 +149,21 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
           </div>
         )}
 
-        <div className="relative max-w-sm mx-auto mb-4 sm:mb-8">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }}
-            placeholder={t('filter.search.rooms')} className="pl-9" />
-        </div>
+        {searchOpen && (
+          <div className="relative max-w-sm mx-auto mb-4 sm:mb-8">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input ref={searchRef} value={query}
+              onChange={(e) => { setQuery(e.target.value); setPage(0); }}
+              placeholder={t('filter.search.rooms')} className="pl-9 pr-9" />
+            {query && (
+              <button aria-label="Clear" title="Clear"
+                onClick={() => { setQuery(''); setPage(0); searchRef.current?.focus(); }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:text-foreground">
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-6 lg:gap-8">
           {current.map((room) => (
