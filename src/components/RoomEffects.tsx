@@ -23,6 +23,23 @@ const FIREPLACE_POS: Record<string, { x: number; y: number; w: number }> = {
   'campfire-night': { x: 50.1, y: 78.5, w: 4 },        // pit 43–55, top 69
   'forest-cabin': { x: 12.6, y: 74, w: 5.25 },       // 4.5–19, top 50
   'mountain-lodge': { x: 13.0, y: 68, w: 5.75 },     // 3.5–20, top 45
+  // Cities v2 (2026-12-29): measured firebox bounds, twin span inside
+  // opening, right-shifted, tips below opening top; composite-verified.
+  'amsterdam': { x: 67.6, y: 66.7, w: 1.58 },      // glass stove 65.2-69.6 top59
+  'andorra-la-vella': { x: 39.1, y: 51.0, w: 2.09 }, // glass stove 35.9-41.7 top43.3
+  'dublin': { x: 83.2, y: 74, w: 4.68 },           // 76-89 top52
+  'kabul': { x: 69.6, y: 66, w: 1.08 },            // stove 68-71 top60
+  'london-rain': { x: 29.4, y: 62, w: 5.4 },       // 21-36 top44
+  'moscow-snow': { x: 18.5, y: 72, w: 3.1 },       // tiled stove 13.8-22.4 top59.2
+  'oslo': { x: 25.6, y: 53.5, w: 4.25 },           // 19-30.8 top42.2
+  'ottawa': { x: 12.9, y: 66.5, w: 2.3 },          // wood stove 9.4-15.8 top57
+  'paris': { x: 26.3, y: 71.5, w: 5.15 },          // 18.3-32.6 top52
+  'sarajevo': { x: 92.8, y: 65.9, w: 1.69 },       // stove 90.2-94.9 top57.1
+  'skopje': { x: 87.4, y: 64.6, w: 1.84 },         // stove 84.6-89.7 top55.6
+  'tallinn': { x: 76.6, y: 66.8, w: 2.12 },        // stove 73.4-79.3 top57.1
+  'thimphu': { x: 67.0, y: 67.5, w: 0.97 },        // stove 65.6-68.3 top62.2
+  'ulaanbaatar': { x: 46.8, y: 62.8, w: 0.97 },    // stove 45.4-48.1 top57.5
+  'vilnius': { x: 15.0, y: 59.8, w: 1.84 },        // stove 12.2-17.3 top48.8
 };
 const DEFAULT_FIRE = { x: 50, y: 82, w: 5.5 };
 

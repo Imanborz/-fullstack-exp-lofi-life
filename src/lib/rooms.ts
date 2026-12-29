@@ -823,8 +823,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -840,9 +841,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "traffic"
   ]
  },
  {
@@ -854,13 +854,16 @@ export const ROOMS: RoomDef[] = [
   "thumb": "/rooms/cities/thumbs/amsterdam.webp",
   "effects": [
    "twinkle",
-   "steam"
+   "steam",
+   "rain",
+   "fireplace"
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "rain",
+   "fireplace",
+   "birds"
   ]
  },
  {
@@ -871,15 +874,15 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/andorra-la-vella.webp",
   "thumb": "/rooms/cities/thumbs/andorra-la-vella.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow",
+   "fireplace"
   ],
   "sounds": [
    "wind",
    "people",
-   "traffic",
-   "birds"
+   "fireplace"
   ]
  },
  {
@@ -890,14 +893,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/ankara.webp",
   "thumb": "/rooms/cities/thumbs/ankara.webp",
   "effects": [
-   "snow",
    "twinkle",
    "steam"
   ],
   "sounds": [
    "wind",
    "city",
-   "birds"
+   "birds",
+   "traffic"
   ]
  },
  {
@@ -913,8 +916,6 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
    "wind"
   ]
  },
@@ -926,15 +927,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/astana.webp",
   "thumb": "/rooms/cities/thumbs/astana.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow"
   ],
   "sounds": [
    "wind",
    "people",
-   "traffic",
-   "birds"
+   "traffic"
   ]
  },
  {
@@ -950,9 +950,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -968,8 +968,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -987,8 +988,8 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "people",
-   "traffic",
-   "birds"
+   "birds",
+   "traffic"
   ]
  },
  {
@@ -999,14 +1000,13 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/bandar-seri-begawan.webp",
   "thumb": "/rooms/cities/thumbs/bandar-seri-begawan.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "rain"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
+   "rain",
    "birds"
   ]
  },
@@ -1023,9 +1023,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -1041,9 +1041,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -1054,14 +1054,13 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/beirut.webp",
   "thumb": "/rooms/cities/thumbs/beirut.webp",
   "effects": [
-   "rain",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "city",
-   "birds"
+   "birds",
+   "traffic"
   ]
  },
  {
@@ -1077,8 +1076,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -1094,8 +1094,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -1106,14 +1106,11 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/bern.webp",
   "thumb": "/rooms/cities/thumbs/bern.webp",
   "effects": [
-   "rain",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
    "birds"
   ]
  },
@@ -1130,8 +1127,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -1142,14 +1140,12 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/bratislava.webp",
   "thumb": "/rooms/cities/thumbs/bratislava.webp",
   "effects": [
-   "snow",
    "twinkle",
    "steam"
   ],
   "sounds": [
    "wind",
    "people",
-   "traffic",
    "birds"
   ]
  },
@@ -1162,13 +1158,14 @@ export const ROOMS: RoomDef[] = [
   "thumb": "/rooms/cities/thumbs/brussels.webp",
   "effects": [
    "twinkle",
-   "steam"
+   "steam",
+   "rain"
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "rain",
+   "traffic"
   ]
  },
  {
@@ -1179,15 +1176,13 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/bucharest.webp",
   "thumb": "/rooms/cities/thumbs/bucharest.webp",
   "effects": [
-   "rain",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
-   "birds"
+   "birds",
+   "traffic"
   ]
  },
  {
@@ -1203,8 +1198,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "traffic"
   ]
  },
  {
@@ -1220,8 +1215,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -1237,9 +1233,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -1273,9 +1268,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -1286,14 +1280,12 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/colombo.webp",
   "thumb": "/rooms/cities/thumbs/colombo.webp",
   "effects": [
-   "rain",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "city",
-   "birds"
+   "rain"
   ]
  },
  {
@@ -1304,15 +1296,13 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/copenhagen.webp",
   "thumb": "/rooms/cities/thumbs/copenhagen.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "snow"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
-   "birds"
+   "wind"
   ]
  },
  {
@@ -1346,9 +1336,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -1359,15 +1348,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/dhaka.webp",
   "thumb": "/rooms/cities/thumbs/dhaka.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "rain"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
-   "birds"
+   "rain",
+   "traffic"
   ]
  },
  {
@@ -1383,9 +1371,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "traffic"
   ]
  },
  {
@@ -1403,7 +1390,7 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "city",
-   "birds"
+   "traffic"
   ]
  },
  {
@@ -1414,14 +1401,16 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/dublin.webp",
   "thumb": "/rooms/cities/thumbs/dublin.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "rain",
+   "fireplace"
   ],
   "sounds": [
-   "rain",
    "city",
-   "birds"
+   "rain",
+   "fireplace",
+   "traffic"
   ]
  },
  {
@@ -1437,8 +1426,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -1485,12 +1474,10 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/hanoi.webp",
   "thumb": "/rooms/cities/thumbs/hanoi.webp",
   "effects": [
-   "rain",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "city",
    "birds"
   ]
@@ -1503,15 +1490,13 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/helsinki.webp",
   "thumb": "/rooms/cities/thumbs/helsinki.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow"
   ],
   "sounds": [
    "wind",
-   "people",
-   "traffic",
-   "birds"
+   "people"
   ]
  },
  {
@@ -1522,14 +1507,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/hong-kong.webp",
   "thumb": "/rooms/cities/thumbs/hong-kong.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "rain"
   ],
   "sounds": [
-   "rain",
    "city",
-   "birds"
+   "rain",
+   "traffic"
   ]
  },
  {
@@ -1540,13 +1525,11 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/honolulu.webp",
   "thumb": "/rooms/cities/thumbs/honolulu.webp",
   "effects": [
-   "rain",
    "waves",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "waves",
    "city",
    "birds"
@@ -1582,9 +1565,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -1600,9 +1582,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -1613,15 +1595,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/jakarta.webp",
   "thumb": "/rooms/cities/thumbs/jakarta.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "rain"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
-   "birds"
+   "rain",
+   "traffic"
   ]
  },
  {
@@ -1632,14 +1613,15 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/kabul.webp",
   "thumb": "/rooms/cities/thumbs/kabul.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow",
+   "fireplace"
   ],
   "sounds": [
    "wind",
    "city",
-   "birds"
+   "fireplace"
   ]
  },
  {
@@ -1655,8 +1637,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -1667,15 +1649,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/kuala-lumpur.webp",
   "thumb": "/rooms/cities/thumbs/kuala-lumpur.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "rain"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
-   "birds"
+   "rain",
+   "traffic"
   ]
  },
  {
@@ -1693,7 +1674,7 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "city",
-   "birds"
+   "traffic"
   ]
  },
  {
@@ -1709,8 +1690,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -1721,15 +1703,13 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/lisbon.webp",
   "thumb": "/rooms/cities/thumbs/lisbon.webp",
   "effects": [
-   "rain",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
-   "birds"
+   "birds",
+   "traffic"
   ]
  },
  {
@@ -1747,7 +1727,6 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "people",
-   "traffic",
    "birds"
   ]
  },
@@ -1759,14 +1738,16 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/london-rain.webp",
   "thumb": "/rooms/cities/thumbs/london-rain.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "rain",
+   "fireplace"
   ],
   "sounds": [
-   "rain",
    "city",
-   "birds"
+   "rain",
+   "fireplace",
+   "traffic"
   ]
  },
  {
@@ -1784,7 +1765,6 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "people",
-   "traffic",
    "birds"
   ]
  },
@@ -1801,8 +1781,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -1813,13 +1794,11 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/male.webp",
   "thumb": "/rooms/cities/thumbs/male.webp",
   "effects": [
-   "rain",
    "waves",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "waves",
    "city",
    "birds"
@@ -1838,8 +1817,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "traffic"
   ]
  },
  {
@@ -1855,8 +1834,6 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
    "wind"
   ]
  },
@@ -1873,9 +1850,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -1886,14 +1862,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/minsk.webp",
   "thumb": "/rooms/cities/thumbs/minsk.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow"
   ],
   "sounds": [
    "wind",
    "city",
-   "birds"
+   "traffic"
   ]
  },
  {
@@ -1909,9 +1885,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -1922,15 +1897,15 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/moscow-snow.webp",
   "thumb": "/rooms/cities/thumbs/moscow-snow.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow",
+   "fireplace"
   ],
   "sounds": [
    "wind",
    "people",
-   "traffic",
-   "birds"
+   "fireplace"
   ]
  },
  {
@@ -1946,8 +1921,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -1965,7 +1940,6 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "people",
-   "traffic",
    "birds"
   ]
  },
@@ -1977,14 +1951,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/new-york-snow.webp",
   "thumb": "/rooms/cities/thumbs/new-york-snow.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow"
   ],
   "sounds": [
    "wind",
    "city",
-   "birds"
+   "traffic"
   ]
  },
  {
@@ -2000,9 +1974,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -2014,12 +1987,14 @@ export const ROOMS: RoomDef[] = [
   "thumb": "/rooms/cities/thumbs/oslo.webp",
   "effects": [
    "twinkle",
-   "steam"
+   "steam",
+   "snow",
+   "fireplace"
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "fireplace"
   ]
  },
  {
@@ -2030,14 +2005,15 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/ottawa.webp",
   "thumb": "/rooms/cities/thumbs/ottawa.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow",
+   "fireplace"
   ],
   "sounds": [
    "wind",
    "city",
-   "birds"
+   "fireplace"
   ]
  },
  {
@@ -2049,13 +2025,15 @@ export const ROOMS: RoomDef[] = [
   "thumb": "/rooms/cities/thumbs/paris.webp",
   "effects": [
    "twinkle",
-   "steam"
+   "steam",
+   "fireplace"
   ],
   "sounds": [
    "people",
-   "traffic",
+   "wind",
+   "fireplace",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -2066,15 +2044,12 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/phnom-penh.webp",
   "thumb": "/rooms/cities/thumbs/phnom-penh.webp",
   "effects": [
-   "rain",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
-   "birds"
+   "rain"
   ]
  },
  {
@@ -2092,7 +2067,6 @@ export const ROOMS: RoomDef[] = [
   "sounds": [
    "wind",
    "people",
-   "traffic",
    "birds"
   ]
  },
@@ -2110,8 +2084,7 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "wind",
-   "city",
-   "birds"
+   "city"
   ]
  },
  {
@@ -2128,8 +2101,7 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "wind",
-   "city",
-   "birds"
+   "city"
   ]
  },
  {
@@ -2140,16 +2112,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/reykjavik.webp",
   "thumb": "/rooms/cities/thumbs/reykjavik.webp",
   "effects": [
-   "snow",
    "aurora",
    "twinkle",
-   "steam"
+   "steam",
+   "snow"
   ],
   "sounds": [
    "wind",
-   "people",
-   "traffic",
-   "birds"
+   "people"
   ]
  },
  {
@@ -2160,14 +2130,12 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/riga.webp",
   "thumb": "/rooms/cities/thumbs/riga.webp",
   "effects": [
-   "snow",
    "twinkle",
    "steam"
   ],
   "sounds": [
    "wind",
    "people",
-   "traffic",
    "birds"
   ]
  },
@@ -2184,9 +2152,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "traffic"
   ]
  },
  {
@@ -2202,9 +2169,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -2220,9 +2186,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -2233,15 +2198,15 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/sarajevo.webp",
   "thumb": "/rooms/cities/thumbs/sarajevo.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow",
+   "fireplace"
   ],
   "sounds": [
    "wind",
    "people",
-   "traffic",
-   "birds"
+   "fireplace"
   ]
  },
  {
@@ -2252,14 +2217,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/seoul-rain.webp",
   "thumb": "/rooms/cities/thumbs/seoul-rain.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "rain"
   ],
   "sounds": [
-   "rain",
    "city",
-   "birds"
+   "rain",
+   "traffic"
   ]
  },
  {
@@ -2271,13 +2236,14 @@ export const ROOMS: RoomDef[] = [
   "thumb": "/rooms/cities/thumbs/skopje.webp",
   "effects": [
    "twinkle",
-   "steam"
+   "steam",
+   "fireplace"
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "fireplace",
+   "birds"
   ]
  },
  {
@@ -2288,7 +2254,6 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/sofia.webp",
   "thumb": "/rooms/cities/thumbs/sofia.webp",
   "effects": [
-   "snow",
    "twinkle",
    "steam"
   ],
@@ -2306,14 +2271,13 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/stockholm.webp",
   "thumb": "/rooms/cities/thumbs/stockholm.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow"
   ],
   "sounds": [
    "wind",
-   "city",
-   "birds"
+   "city"
   ]
  },
  {
@@ -2324,14 +2288,14 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/taipei.webp",
   "thumb": "/rooms/cities/thumbs/taipei.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "rain"
   ],
   "sounds": [
-   "rain",
    "city",
-   "birds"
+   "rain",
+   "traffic"
   ]
  },
  {
@@ -2342,15 +2306,15 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/tallinn.webp",
   "thumb": "/rooms/cities/thumbs/tallinn.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "snow",
+   "fireplace"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
-   "birds"
+   "wind",
+   "fireplace"
   ]
  },
  {
@@ -2366,8 +2330,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -2384,9 +2348,7 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "wind",
-   "people",
-   "traffic",
-   "birds"
+   "people"
   ]
  },
  {
@@ -2397,14 +2359,12 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/tehran.webp",
   "thumb": "/rooms/cities/thumbs/tehran.webp",
   "effects": [
-   "snow",
    "twinkle",
    "steam"
   ],
   "sounds": [
    "wind",
    "people",
-   "traffic",
    "birds"
   ]
  },
@@ -2417,13 +2377,14 @@ export const ROOMS: RoomDef[] = [
   "thumb": "/rooms/cities/thumbs/thimphu.webp",
   "effects": [
    "twinkle",
-   "steam"
+   "steam",
+   "fireplace"
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "fireplace",
+   "birds"
   ]
  },
  {
@@ -2439,8 +2400,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -2456,9 +2417,9 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
+   "wind",
    "birds",
-   "wind"
+   "traffic"
   ]
  },
  {
@@ -2469,14 +2430,15 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/ulaanbaatar.webp",
   "thumb": "/rooms/cities/thumbs/ulaanbaatar.webp",
   "effects": [
-   "snow",
    "twinkle",
-   "steam"
+   "steam",
+   "snow",
+   "fireplace"
   ],
   "sounds": [
    "wind",
    "city",
-   "birds"
+   "fireplace"
   ]
  },
  {
@@ -2492,8 +2454,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -2504,15 +2466,13 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/vienna.webp",
   "thumb": "/rooms/cities/thumbs/vienna.webp",
   "effects": [
-   "snow",
    "twinkle",
    "steam"
   ],
   "sounds": [
    "wind",
    "people",
-   "traffic",
-   "birds"
+   "traffic"
   ]
  },
  {
@@ -2528,7 +2488,6 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
    "wind"
   ]
  },
@@ -2540,15 +2499,15 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/vilnius.webp",
   "thumb": "/rooms/cities/thumbs/vilnius.webp",
   "effects": [
-   "rain",
    "twinkle",
-   "steam"
+   "steam",
+   "snow",
+   "fireplace"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
-   "birds"
+   "wind",
+   "fireplace"
   ]
  },
  {
@@ -2559,14 +2518,11 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/warsaw.webp",
   "thumb": "/rooms/cities/thumbs/warsaw.webp",
   "effects": [
-   "rain",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
    "birds"
   ]
  },
@@ -2583,8 +2539,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "city",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -2595,14 +2551,11 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/yangon.webp",
   "thumb": "/rooms/cities/thumbs/yangon.webp",
   "effects": [
-   "rain",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
-   "city",
-   "birds"
+   "city"
   ]
  },
  {
@@ -2618,9 +2571,8 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "people",
-   "traffic",
-   "birds",
-   "wind"
+   "wind",
+   "birds"
   ]
  },
  {
@@ -2631,14 +2583,11 @@ export const ROOMS: RoomDef[] = [
   "image": "/rooms/cities/zagreb.webp",
   "thumb": "/rooms/cities/thumbs/zagreb.webp",
   "effects": [
-   "rain",
    "twinkle",
    "steam"
   ],
   "sounds": [
-   "rain",
    "people",
-   "traffic",
    "birds"
   ]
  },
