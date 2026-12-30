@@ -41,9 +41,38 @@ const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections }
 }) => {
   const { t } = useTranslation();
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  // One click/tap on the screen behind the window closes it. Don't
+  // rely on Radix's outside dismissal alone (it defers touch to the
+  // click event, which the room can swallow, so closing took two
+  // clicks): close on the first outside pointerdown, in the capture
+  // phase before anything else can eat it, and swallow the click
+  // that follows so it can't land on the icon underneath and reopen
+  // this window (or open the icon) straight away.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-widget-settings]')) return;
+      onOpenChange(false);
+      const swallowClick = (ev: Event) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        cleanup();
+      };
+      const cleanup = () => {
+        document.removeEventListener('click', swallowClick, true);
+        window.clearTimeout(timer);
+      };
+      const timer = window.setTimeout(cleanup, 600);
+      document.addEventListener('click', swallowClick, true);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [open, onOpenChange]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl max-h-[92dvh] overflow-x-hidden overflow-y-auto bg-neutral-900 p-4 gap-3 text-white border-white/20"
+      <DialogContent data-widget-settings="" className="w-[calc(100vw-1rem)] max-w-2xl max-h-[92dvh] overflow-x-hidden overflow-y-auto bg-neutral-900 p-4 gap-3 text-white border-white/20"
         onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
         <DialogHeader>
           <DialogTitle className="text-center text-base font-bold leading-tight">{t('widget.settings')}</DialogTitle>
