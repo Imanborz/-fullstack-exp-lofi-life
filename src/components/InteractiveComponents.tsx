@@ -1917,9 +1917,11 @@ const DHIKR_MATERIAL_PATTERNS: Record<DhikrMaterial, DhikrPattern> = {
   shiny: 'plain', woody: 'wood', marble: 'marble', stone: 'dots', combo: 'plain',
 };
 // Tail extras: feathers with end balls, plain strings, balls only,
-// feathers without balls, or no extras at all.
-type DhikrExtras = 'feather' | 'strings' | 'balls' | 'feather-no-balls' | 'none';
-const DHIKR_EXTRAS: DhikrExtras[] = ['feather', 'strings', 'balls', 'feather-no-balls', 'none'];
+// feathers without balls, a long tassel of hanging strings (the
+// blue bundle in Iman's photo), or no extras at all. The existing
+// feather options stay; the tassel is an extra choice beside them.
+type DhikrExtras = 'feather' | 'strings' | 'balls' | 'feather-no-balls' | 'tassel' | 'none';
+const DHIKR_EXTRAS: DhikrExtras[] = ['feather', 'strings', 'balls', 'feather-no-balls', 'tassel', 'none'];
 type DhikrHolder = 'gold' | 'silver';
 // Digital counter styles from Iman's photos: diamond/pearl frame,
 // coloured rim+buttons with black inside, one-colour with different
@@ -2088,6 +2090,10 @@ const dhikrLengthenTail = (nodes: PoseNode[], extras: DhikrExtras): PoseNode[] =
   } else if (extras === 'strings') {
     stretch(DHIKR_CAP, DHIKR_END1, 34, { x: -0.5, y: 1 });
     stretch(DHIKR_CAP, DHIKR_END2, 34, { x: 0.5, y: 1 });
+  } else if (extras === 'tassel') {
+    // One long bundle: the first leaf node becomes the tassel tip,
+    // hanging far below the cap/pendant like the photo.
+    stretch(DHIKR_CAP, DHIKR_LEAF1, 58, { x: 0, y: 1 });
   }
   return out;
 };
@@ -2209,7 +2215,12 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   };
   const pickExtras = (ex: DhikrExtras) => {
     const nextPose = dhikrLengthenTail(pose, ex);
-    setExtras(ex); setPose(nextPose); saveAll({ extras: ex, pose: nextPose });
+    // The tassel in Iman's photo is royal blue: if the feathers /
+    // strings / tassel colour is still the untouched default green,
+    // start the tassel blue. The colour stays changeable in B.
+    const fc = ex === 'tassel' && featherColour === '#15803d' ? '#1d4ed8' : featherColour;
+    if (fc !== featherColour) setFeatherColour(fc);
+    setExtras(ex); setPose(nextPose); saveAll({ extras: ex, pose: nextPose, featherColour: fc });
   };
   const pickExtraColour = (c: string) => {
     if (design === 'beads') { setBeadsExtra(c); saveAll({ beadsExtra: c }); }
@@ -2229,8 +2240,9 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   const pickTasselColour = (c: string) => { setTasselColour(c); saveAll({ tasselColour: c }); };
   const pickPosePreset = (kind: DhikrPoseKind) => {
     const next = dhikrDefaultPose(kind);
-    setPose(next.nodes); setPoseLoop(next.loop);
-    saveAll({ pose: next.nodes, poseLoop: next.loop });
+    const nodes = dhikrLengthenTail(next.nodes, extras);
+    setPose(nodes); setPoseLoop(next.loop);
+    saveAll({ pose: nodes, poseLoop: next.loop });
   };
   const saveCount = (n: number, r: number) => {
     try { localStorage.setItem('dhikr-count-v1', JSON.stringify({ count: n, record: r })); } catch { /* ignore */ }
@@ -2514,6 +2526,62 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
           stroke={mix(featherColour, 0, 0.35)} strokeWidth="0.6" fill="none" />
       </g>
     );
+    // Long tassel of hanging strings (Iman's photo): an ornate
+    // gold/silver pendant at the cap, a knot under it, then a dense
+    // bundle of long strands fanning down to the draggable tip
+    // (first leaf node). Strand colour is the feathers / strings /
+    // tassel colour from B, so it can be changed like the feathers.
+    const tassel = () => {
+      const tip = pose[DHIKR_LEAF1];
+      const dx = tip.x - cap.x, dy = tip.y - cap.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len, px = -uy, py = ux;
+      const knot = { x: cap.x + ux * 15, y: cap.y + uy * 15 };
+      const at = (along: number, side: number) => ({
+        x: cap.x + ux * along + px * side, y: cap.y + uy * along + py * side,
+      });
+      const edgeL = at(len - 3, -16), edgeR = at(len - 3, 16), midTip = at(len + 2, 0);
+      const dark = holder === 'gold' ? '#7c4a03' : '#565d68';
+      return (
+        <g key="tassel">
+          {/* dense bundle under the individual strands */}
+          <path d={`M${knot.x - px * 3.4} ${knot.y - py * 3.4} Q${at(len * 0.55, -13).x} ${at(len * 0.55, -13).y} ${edgeL.x} ${edgeL.y} Q${midTip.x} ${midTip.y} ${edgeR.x} ${edgeR.y} Q${at(len * 0.55, 13).x} ${at(len * 0.55, 13).y} ${knot.x + px * 3.4} ${knot.y + py * 3.4} Z`}
+            fill={`url(#dh-${variant}-feather)`} stroke={mix(featherColour, 0, 0.4)} strokeWidth="0.8" />
+          {/* long individual strings, fanning out as they hang */}
+          {Array.from({ length: 19 }, (_, k) => {
+            const f = k / 18 * 2 - 1;
+            const start = at(16, f * 2.6);
+            const ctrl = at(len * 0.55, f * 11);
+            const end = at(len - 2 + Math.abs(f) * -2.5, f * 15.5);
+            return (
+              <path key={k} d={`M${start.x} ${start.y} Q${ctrl.x} ${ctrl.y} ${end.x} ${end.y}`}
+                fill="none" strokeLinecap="round"
+                stroke={k % 3 === 0 ? mix(featherColour, 255, 0.3) : k % 3 === 1 ? featherColour : mix(featherColour, 0, 0.3)}
+                strokeWidth={k % 2 ? 1.7 : 2.1} opacity="0.95" />
+            );
+          })}
+          {/* knot wrapping the bundle under the pendant */}
+          <g transform={`rotate(${angleTo(cap, tip) - 90} ${knot.x} ${knot.y})`}>
+            <rect x={knot.x - 4.6} y={knot.y - 3.4} width="9.2" height="7" rx="3"
+              fill={mix(featherColour, 0, 0.18)} stroke={mix(featherColour, 0, 0.45)} strokeWidth="0.8" />
+            <path d={`M${knot.x - 4.6} ${knot.y - 0.6} L${knot.x + 4.6} ${knot.y - 0.6} M${knot.x - 4.6} ${knot.y + 1.6} L${knot.x + 4.6} ${knot.y + 1.6}`}
+              stroke={mix(featherColour, 255, 0.35)} strokeWidth="0.9" opacity="0.8" />
+          </g>
+          {/* ornate pendant (holder metal) above the knot */}
+          <g transform={`rotate(${angleTo(cap, tip) - 90} ${cap.x} ${cap.y})`}>
+            <path d={`M${cap.x} ${cap.y - 7} C${cap.x + 8.5} ${cap.y - 2} ${cap.x + 9} ${cap.y + 8} ${cap.x} ${cap.y + 17} C${cap.x - 9} ${cap.y + 8} ${cap.x - 8.5} ${cap.y - 2} ${cap.x} ${cap.y - 7} Z`}
+              fill={`url(#dh-${variant}-metal)`} stroke={dark} strokeWidth="0.9" />
+            <path d={`M${cap.x} ${cap.y - 3.5} C${cap.x + 5} ${cap.y} ${cap.x + 5.4} ${cap.y + 7} ${cap.x} ${cap.y + 13} C${cap.x - 5.4} ${cap.y + 7} ${cap.x - 5} ${cap.y} ${cap.x} ${cap.y - 3.5} Z`}
+              fill="none" stroke={dark} strokeWidth="0.9" opacity="0.75" />
+            <circle cx={cap.x - 3.4} cy={cap.y + 3} r="1.7" fill="none" stroke={dark} strokeWidth="0.8" opacity="0.8" />
+            <circle cx={cap.x + 3.4} cy={cap.y + 3} r="1.7" fill="none" stroke={dark} strokeWidth="0.8" opacity="0.8" />
+            <path d={`M${cap.x} ${cap.y + 5} L${cap.x + 2.4} ${cap.y + 8.4} L${cap.x} ${cap.y + 11.8} L${cap.x - 2.4} ${cap.y + 8.4} Z`}
+              fill="none" stroke={dark} strokeWidth="0.9" opacity="0.85" />
+            <circle cx={cap.x} cy={cap.y - 7} r="2" fill={`url(#dh-${variant}-metal)`} stroke={dark} strokeWidth="0.7" />
+          </g>
+        </g>
+      );
+    };
     return (
       <svg viewBox="0 0 190 160" role="img" aria-label={t('dhikr.tooltip')}
         className={editor ? 'block h-auto w-full' : 'w-28 h-[94px] sm:w-36 sm:h-[121px] drop-shadow-lg'}
@@ -2526,7 +2594,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         <path d={stringPath(beads, poseLoop)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
         <path d={stringPath([beads[0], imam, ...(extras === 'none' ? [] : [cap])], false)} fill="none" stroke={`url(#dh-${variant}-metal)`} strokeWidth="2" />
         <path d={stringPath([beads[DHIKR_BEADS - 1], imam], false)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
-        {extras !== 'none' && [DHIKR_END1, DHIKR_END2].map(endIdx => (
+        {extras !== 'none' && extras !== 'tassel' && [DHIKR_END1, DHIKR_END2].map(endIdx => (
           <path key={endIdx}
             d={stringPath(extras === 'feather-no-balls' ? [cap, pose[endIdx + 2]]
               : extras === 'balls' || extras === 'strings' ? [cap, pose[endIdx]]
@@ -2549,7 +2617,8 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
             fill="none" stroke={patternColour} strokeWidth="1.1" opacity="0.75" />
           <ellipse cx={imam.x - 2} cy={imam.y - 4.5} rx="1.8" ry="3" fill="#fff" opacity="0.85" transform={`rotate(-18 ${imam.x - 2} ${imam.y - 4.5})`} />
         </g>
-        {extras !== 'none' && (
+        {extras === 'tassel' && tassel()}
+        {extras !== 'none' && extras !== 'tassel' && (
         <g transform={`rotate(${angleTo(imam, cap) - 90} ${cap.x} ${cap.y})`}>
           <path d={`M${cap.x - 7} ${cap.y - 6} L${cap.x + 7} ${cap.y - 6} L${cap.x + 4.6} ${cap.y + 6} L${cap.x - 4.6} ${cap.y + 6} Z`}
             fill={`url(#dh-${variant}-metal)`} stroke="#565d68" strokeWidth="0.8" />
@@ -2568,6 +2637,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
           if (extras === 'none' && i >= DHIKR_CAP) return null;
           if ((extras === 'strings' || extras === 'balls') && i >= DHIKR_LEAF1) return null;
           if (extras === 'feather-no-balls' && (i === DHIKR_END1 || i === DHIKR_END2)) return null;
+          if (extras === 'tassel' && (i === DHIKR_END1 || i === DHIKR_END2 || i === DHIKR_LEAF2)) return null;
           return (
           <circle key={`hit-${i}`} cx={pt.x} cy={pt.y} r="8.5" fill="transparent"
             tabIndex={0} role="button"
