@@ -228,24 +228,16 @@ export const QuranAudioProvider = ({
           }
         };
 
-        // Always wait for the NEW file's metadata after changing src:
-        // readyState can still describe the previous reciter's file,
-        // and seeking/playing before metadata made the switched-to
-        // reciter start at the wrong place (or not at all), so its
-        // word highlighting never lined up.
-        let settled = false;
-        const onMeta = () => {
-          if (settled) return;
-          settled = true;
-          audio.removeEventListener("loadedmetadata", onMeta);
-          audio.removeEventListener("canplay", onMeta);
+        if (audio.readyState >= 1) {
           seekAndMaybePlay();
-        };
-        audio.addEventListener("loadedmetadata", onMeta);
-        audio.addEventListener("canplay", onMeta);
-        audio.load();
-        // Fallback if metadata events never fire (cached file).
-        window.setTimeout(onMeta, 3000);
+        } else {
+          const onMeta = () => {
+            audio.removeEventListener("loadedmetadata", onMeta);
+            seekAndMaybePlay();
+          };
+          audio.addEventListener("loadedmetadata", onMeta);
+          audio.load();
+        }
       } catch (e) {
         if (token !== loadTokenRef.current) return;
         setIsLoading(false);

@@ -670,9 +670,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
       <div data-book-scroll className="flex-1 min-h-0 overflow-y-auto space-y-3">
         {verses.map((v, idx) => {
           const active = idx === currentDisplayVerse && isCurrentSurahLoaded;
-          const words =
-            verseWords?.find((w) => w.verseNumber === idx + 1)?.words ??
-            verseWords?.[idx]?.words;
+          const words = verseWords?.[idx]?.words;
           const wordClass = (position: number) =>
             active && quranAudio.currentWord === position
               ? "bg-accent text-accent-foreground rounded px-0.5 transition-colors"
@@ -693,17 +691,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                         {w.arabic}{" "}
                       </span>
                     ))
-                  : // Fallback if word data failed to load: split the
-                    // plain Arabic so word highlighting still works in
-                    // every language and for every reciter.
-                    v.arabic
-                      .split(/\s+/)
-                      .filter(Boolean)
-                      .map((word, i) => (
-                        <span key={i} className={wordClass(i + 1)}>
-                          {word}{" "}
-                        </span>
-                      ))}
+                  : v.arabic}
               </p>
               {showTransliteration && (words || v.transliteration) && (
                 <div className="mt-3 pt-2 border-t border-border/30">
@@ -717,14 +705,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                             {w.transliteration}{" "}
                           </span>
                         ))
-                      : (v.transliteration ?? "")
-                          .split(/\s+/)
-                          .filter(Boolean)
-                          .map((word, i) => (
-                            <span key={i} className={wordClass(i + 1)}>
-                              {word}{" "}
-                            </span>
-                          ))}
+                      : v.transliteration}
                   </p>
                 </div>
               )}
