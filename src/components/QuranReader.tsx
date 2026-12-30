@@ -402,6 +402,25 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
     setFavourites(next);
     try { localStorage.setItem('quran-favourites-v1', JSON.stringify(next)); } catch { /* ignore */ }
   };
+  const isVerseLooping = (verse: number) =>
+    quranAudio.loopVerse?.surah === Number(selectedSurah) &&
+    quranAudio.loopVerse?.verseIndex === verse;
+  // Loop button beside each verse star: repeats that verse until
+  // pressed again. Pressing it starts that verse playing; pressing
+  // again only stops the repeating, playback carries on naturally.
+  const toggleVerseLoop = (verse: number) => {
+    if (isVerseLooping(verse)) {
+      quranAudio.setLoopVerse(null);
+      return;
+    }
+    quranAudio.setLoopVerse({ surah: Number(selectedSurah), verseIndex: verse });
+    setReadingVerse(verse);
+    if (isCurrentSurahLoaded) {
+      quranAudio.seekToVerse(verse, true);
+    } else if (verses.length) {
+      quranAudio.playSurah(Number(selectedSurah), verses, verse);
+    }
+  };
   const toggleFavouriteSurah = () => {
     const surah = Number(selectedSurah);
     const next = isFavouriteSurah
@@ -692,14 +711,24 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
             >
               <div className="quran-verse-head">
                 <span className="quran-verse-number">{idx + 1}</span>
-                <button type="button"
-                  aria-label={t('quran.favourite.toggle')}
-                  aria-pressed={isVerseFavourite(idx)}
-                  title={t('quran.favourite.toggle')}
-                  onClick={(e) => { e.stopPropagation(); toggleVerseFavourite(idx); }}
-                  className={`quran-verse-star ${isVerseFavourite(idx) ? 'text-amber-400' : 'text-muted-foreground'}`}>
-                  <Star fill={isVerseFavourite(idx) ? 'currentColor' : 'none'} />
-                </button>
+                <div className="quran-verse-actions">
+                  <button type="button"
+                    aria-label={t('quran.favourite.toggle')}
+                    aria-pressed={isVerseFavourite(idx)}
+                    title={t('quran.favourite.toggle')}
+                    onClick={(e) => { e.stopPropagation(); toggleVerseFavourite(idx); }}
+                    className={`quran-verse-star ${isVerseFavourite(idx) ? 'text-amber-400' : 'text-muted-foreground'}`}>
+                    <Star fill={isVerseFavourite(idx) ? 'currentColor' : 'none'} />
+                  </button>
+                  <button type="button"
+                    aria-label={t(isVerseLooping(idx) ? 'quran.loop.verse.off' : 'quran.loop.verse.on')}
+                    aria-pressed={isVerseLooping(idx)}
+                    title={t(isVerseLooping(idx) ? 'quran.loop.verse.off' : 'quran.loop.verse.on')}
+                    onClick={(e) => { e.stopPropagation(); toggleVerseLoop(idx); }}
+                    className="quran-verse-star quran-verse-loop text-muted-foreground">
+                    <Repeat />
+                  </button>
+                </div>
               </div>
               <p dir="rtl" className="book-arabic-text text-right">
                 {words
@@ -879,11 +908,11 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           </div>
           <div className="quran-playback-right">
             <Button variant={quranAudio.loopSurah ? 'default' : 'outline'} size="icon"
-              onClick={() => quranAudio.setLoopSurah(!quranAudio.loopSurah)}
+              onClick={quranAudio.toggleLoopSurah}
               aria-pressed={quranAudio.loopSurah}
               aria-label={t(quranAudio.loopSurah ? 'quran.loop.surah.off' : 'quran.loop.surah.on')}
               title={t(quranAudio.loopSurah ? 'quran.loop.surah.off' : 'quran.loop.surah.on')}
-              className="quran-round-btn">
+              className="quran-round-btn quran-loop-btn">
               <Repeat />
             </Button>
             <Button variant="outline" size="icon" onClick={onClose}

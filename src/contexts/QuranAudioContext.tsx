@@ -49,6 +49,12 @@ interface QuranAudioContextType {
   /** Repeat the loaded surah until turned off (default off) */
   loopSurah: boolean;
   setLoopSurah: (loop: boolean) => void;
+  /** Flip surah loop from the live value (never a stale closure) */
+  toggleLoopSurah: () => void;
+  /** Repeat one verse until turned off (default off). Turning it on
+   *  turns surah loop off, and vice versa — never both at once. */
+  loopVerse: { surah: number; verseIndex: number } | null;
+  setLoopVerse: (loop: { surah: number; verseIndex: number } | null) => void;
   playSurah: (surah: number, versesData: VerseDTO[], startFrom?: number) => void;
   pause: () => void;
   resume: () => void;
@@ -95,11 +101,33 @@ export const QuranAudioProvider = ({
   );
   const [loopSurah, setLoopSurahState] = useState<boolean>(false);
   const loopSurahRef = useRef(false);
+  const [loopVerse, setLoopVerseState] = useState<{ surah: number; verseIndex: number } | null>(null);
+  const loopVerseRef = useRef<{ surah: number; verseIndex: number } | null>(null);
+  const currentSurahRef = useRef<number | null>(null);
+  const lastPositionMsRef = useRef(0);
+  const setLoopVerse = useCallback((loop: { surah: number; verseIndex: number } | null) => {
+    loopVerseRef.current = loop;
+    setLoopVerseState(loop);
+    if (loop) {
+      // Verse loop and surah loop are never on together: the native
+      // whole-file loop would fight the verse-end seek-back.
+      loopSurahRef.current = false;
+      setLoopSurahState(false);
+      if (audioRef.current) audioRef.current.loop = false;
+    }
+  }, []);
   const setLoopSurah = useCallback((loop: boolean) => {
     loopSurahRef.current = loop;
     setLoopSurahState(loop);
     if (audioRef.current) audioRef.current.loop = loop;
+    if (loop) {
+      loopVerseRef.current = null;
+      setLoopVerseState(null);
+    }
   }, []);
+  const toggleLoopSurah = useCallback(() => {
+    setLoopSurah(!loopSurahRef.current);
+  }, [setLoopSurah]);
   const [volume, setVolumeState] = useState<number>(() => {
     const saved = Number(localStorage.getItem('quran-volume'));
     return Number.isFinite(saved) && saved >= 0 && saved <= 100 && localStorage.getItem('quran-volume') !== null ? saved : 100;
@@ -135,9 +163,39 @@ export const QuranAudioProvider = ({
     const audio = audioRef.current;
     const recitation = recitationRef.current;
     if (!audio || !recitation) return;
+    const nowMs = audio.currentTime * 1000;
+    const lastMs = lastPositionMsRef.current;
+    lastPositionMsRef.current = nowMs;
+    // Verse loop: when playback crosses the looped verse's end,
+    // seek straight back to its start. Only a genuine crossing
+    // (previous position inside the verse) triggers it, so seeking
+    // elsewhere never snaps back; manual seeks clear the loop too.
+    const loop = loopVerseRef.current;
+    if (loop && !audio.paused && loop.surah === currentSurahRef.current) {
+      const timing = recitation.timings[loop.verseIndex];
+      if (timing) {
+        const endMs = timing.toMs > timing.fromMs
+          ? timing.toMs
+          : recitation.timings[loop.verseIndex + 1]?.fromMs ??
+            (Number.isFinite(audio.duration) ? audio.duration * 1000 : 0);
+        if (
+          endMs > timing.fromMs &&
+          nowMs >= endMs - 120 &&
+          lastMs < endMs - 120 &&
+          lastMs >= timing.fromMs - 1000
+        ) {
+          audio.currentTime = timing.fromMs / 1000;
+          lastPositionMsRef.current = timing.fromMs;
+          endedRef.current = false;
+          setCurrentVerse(loop.verseIndex);
+          setCurrentWord(null);
+          return;
+        }
+      }
+    }
     const { verseIndex, wordPosition } = locateInTimings(
       recitation.timings,
-      audio.currentTime * 1000
+      nowMs
     );
     if (verseIndex !== stateRef.current.currentVerse) {
       setCurrentVerse(verseIndex);
@@ -156,6 +214,19 @@ export const QuranAudioProvider = ({
     };
     const onPause = () => setIsPlaying(false);
     const onEnded = () => {
+      const loop = loopVerseRef.current;
+      const timing = loop && loop.surah === currentSurahRef.current
+        ? recitationRef.current?.timings[loop.verseIndex]
+        : undefined;
+      if (loop && timing) {
+        audio.currentTime = timing.fromMs / 1000;
+        lastPositionMsRef.current = timing.fromMs;
+        endedRef.current = false;
+        setCurrentVerse(loop.verseIndex);
+        setCurrentWord(null);
+        audio.play().catch(() => setIsPlaying(false));
+        return;
+      }
       endedRef.current = true;
       setIsPlaying(false);
       setCurrentWord(null);
@@ -201,6 +272,10 @@ export const QuranAudioProvider = ({
       autoplay: boolean
     ) => {
       const token = ++loadTokenRef.current;
+      if (loopVerseRef.current && loopVerseRef.current.surah !== surah) {
+        loopVerseRef.current = null;
+        setLoopVerseState(null);
+      }
       setIsLoading(true);
       setError(null);
       try {
@@ -266,6 +341,7 @@ export const QuranAudioProvider = ({
 
   const playSurah = useCallback(
     (surah: number, versesData: VerseDTO[], startFrom: number = 0) => {
+      currentSurahRef.current = surah;
       setCurrentSurah(surah);
       setVerses(versesData);
       void loadAndPlay(surah, reciterId, startFrom, true);
@@ -302,6 +378,9 @@ export const QuranAudioProvider = ({
       audio.load();
     }
     recitationRef.current = null;
+    loopVerseRef.current = null;
+    setLoopVerseState(null);
+    currentSurahRef.current = null;
     endedRef.current = false;
     setIsPlaying(false);
     setIsLoading(false);
@@ -322,6 +401,11 @@ export const QuranAudioProvider = ({
         Math.max(verseIndex, 0),
         recitation.timings.length - 1
       );
+      const loop = loopVerseRef.current;
+      if (loop && (loop.surah !== currentSurahRef.current || loop.verseIndex !== clamped)) {
+        loopVerseRef.current = null;
+        setLoopVerseState(null);
+      }
       endedRef.current = false;
       audio.currentTime = (recitation.timings[clamped]?.fromMs ?? 0) / 1000;
       setCurrentVerse(clamped);
@@ -397,6 +481,9 @@ export const QuranAudioProvider = ({
       reciterId,
       loopSurah,
       setLoopSurah,
+      toggleLoopSurah,
+      loopVerse,
+      setLoopVerse,
       playSurah,
       pause,
       resume,
@@ -421,6 +508,9 @@ export const QuranAudioProvider = ({
       reciterId,
       loopSurah,
       setLoopSurah,
+      toggleLoopSurah,
+      loopVerse,
+      setLoopVerse,
       playSurah,
       pause,
       resume,

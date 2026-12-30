@@ -1115,3 +1115,23 @@ body.book-open { overflow: hidden; overscroll-behavior: none; }
   }
   .quran-verse-number { min-width: 3.25rem; height: 3.25rem; }
 }
+
+/* Loop buttons (surah + per-verse): pressed state is explicit, and
+   touch sticky-hover must not keep an unpressed button looking
+   pressed after tapping it off. */
+.quran-verse-actions { display: flex; gap: 0.375rem; }
+.quran-loop-btn[aria-pressed="true"],
+.quran-verse-loop[aria-pressed="true"] {
+  background: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+  border-color: hsl(var(--primary));
+}
+@media (hover: none) {
+  .quran-loop-btn[aria-pressed="false"]:hover {
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+  .quran-verse-loop[aria-pressed="false"]:hover {
+    background: transparent;
+  }
+}
