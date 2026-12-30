@@ -26,7 +26,7 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
   const room = roomById(roomId);
   const {
     enabled, setEnabled, masterVolume, setMasterVolume,
-    isMasterMuted, setMasterMuted, volumesFor, setRoomSoundVolume, startRoomSounds,
+    volumesFor, setRoomSoundVolume, startRoomSounds,
     alive, aliveVolumes, setAliveVolume,
 
   } = useSound();
@@ -82,25 +82,22 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
             individual slider below — dragging it slightly left/right
             drags every ambience and animal volume by the same amount,
             live, instead of dragging each one by one. Qur'an
-            recitation keeps its own slider and is not dragged. */}
+            recitation keeps its own slider and is not dragged.
+            Parking it at 0% mutes nothing by itself — a sound raised
+            separately (Rain 20%) still plays; only the brown Ambient
+            Sounds switch above silences ambience, so this row has no
+            mute button. */}
         <div className="sound-row sound-master-row space-y-1 mb-3">
           <div className="flex items-center justify-between">
             <span className="sound-row-label flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-neutral-100">
               <Volume2 className="w-4 h-4" />{t('sound.ambience.volume')}
             </span>
-            <span className="flex items-center gap-1">
-              <span className="sound-row-value text-xs text-gray-500 dark:text-neutral-400 w-8 text-right">
-                {isMasterMuted ? 0 : masterVolume}%
-              </span>
-              <Button variant="ghost" size="sm" className="sound-mute-btn p-1 h-6 w-6"
-                aria-label={isMasterMuted ? 'Unmute all ambience' : 'Mute all ambience'}
-                onClick={() => setMasterMuted(!isMasterMuted)}>
-                {isMasterMuted || masterVolume === 0 ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-              </Button>
+            <span className="sound-row-value text-xs text-gray-500 dark:text-neutral-400 w-8 text-right">
+              {masterVolume}%
             </span>
           </div>
-          <Slider value={[isMasterMuted ? 0 : masterVolume]}
-            onValueChange={([v]) => { setMasterVolume(v); if (isMasterMuted) setMasterMuted(false); }}
+          <Slider value={[masterVolume]}
+            onValueChange={([v]) => setMasterVolume(v)}
             max={100} step={1} className="sound-slider w-full" />
         </div>
 

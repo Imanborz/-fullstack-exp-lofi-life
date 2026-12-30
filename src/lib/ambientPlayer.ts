@@ -334,8 +334,6 @@ interface Channel {
 
 class AmbientPlayer {
   private channels = new Map<string, Channel>();
-  private master01 = 0.5; // 50% default; SoundContext syncs the slider value
-  private masterMuted = false;
   private gestureRetryArmed = false;
 
   /** Browsers block audio.play() outside a user gesture (room entry via
@@ -365,24 +363,21 @@ class AmbientPlayer {
   }
 
   private effectiveVolume(ch: Channel): number {
-    if (this.masterMuted) return 0;
     const id = ch.key.split(':')[0];
-    // Master is linear (not perceptual again): squaring both curves
-    // put quiet sounds (birds 20%, mumbling/cats 30%) at ~1-2% gain,
-    // inaudible on a phone (Iman: cats/birds/humans don't work).
-    return Math.min(1, perceptualGain(ch.volume01) * this.master01 * trimFor(id) * ch.fade);
+    // No master gain stage: the "Ambience volume" slider is only a
+    // connected handle that drags every individual slider with it
+    // (Iman, 2026-12-30). Its position must never silence a sound
+    // whose own slider is above 0% — e.g. ambience at 0% with Rain
+    // raised separately to 20% still plays rain. Only the brown
+    // Ambient Sounds on/off switch silences ambience (SoundContext
+    // stops every channel when it is off).
+    return Math.min(1, perceptualGain(ch.volume01) * trimFor(id) * ch.fade);
   }
 
   private applyVolume(ch: Channel) {
     const v = this.effectiveVolume(ch);
     if (ch.loopAudio) ch.loopAudio.volume = v;
     ch.oneShotAudios.forEach((a) => { a.volume = v; });
-  }
-
-  setMaster(volume01: number, muted: boolean) {
-    this.master01 = volume01;
-    this.masterMuted = muted;
-    this.channels.forEach((ch) => this.applyVolume(ch));
   }
 
   isPlaying(id: string) { return [...this.channels.keys()].some((k) => k.startsWith(`${id}:`)); }

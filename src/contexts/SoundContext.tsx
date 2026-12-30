@@ -22,8 +22,6 @@ interface SoundContextType {
   setEnabled: (v: boolean) => void;
   masterVolume: number;
   setMasterVolume: (v: number) => void;
-  isMasterMuted: boolean;
-  setMasterMuted: (v: boolean) => void;
   volumesFor: (roomId: string) => Record<string, number>;
   setRoomSoundVolume: (roomId: string, soundId: string, volume: number) => void;
   startRoomSounds: (roomId: string) => void;
@@ -83,7 +81,6 @@ const loadRoomVolumes = (): RoomVolumes => {
 export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [enabled, setEnabledState] = useState(() => loadBool('ambient-enabled', true));
   const [masterVolume, setMasterVolumeState] = useState(loadMasterVolume);
-  const [isMasterMuted, setMasterMutedState] = useState(() => loadBool('isMasterMuted', false));
   // Saved per-room volumes load exactly as saved (a previous
   // "repair" deleted mumbling/people/birds/crickets <=30 on EVERY
   // load, so deliberate low volumes reset on refresh).
@@ -94,9 +91,7 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => { localStorage.setItem('ambient-enabled', JSON.stringify(enabled)); }, [enabled]);
   useEffect(() => { localStorage.setItem('masterVolume-v2', JSON.stringify(masterVolume)); }, [masterVolume]);
-  useEffect(() => { localStorage.setItem('isMasterMuted', JSON.stringify(isMasterMuted)); }, [isMasterMuted]);
   useEffect(() => { localStorage.setItem('room-sound-volumes-v2', JSON.stringify(roomVolumes)); }, [roomVolumes]);
-  useEffect(() => { ambientEngine.setMaster(masterVolume / 100, isMasterMuted); }, [masterVolume, isMasterMuted]);
 
   const volumesFor = useCallback((roomId: string) => {
     const room = roomById(roomId);
@@ -138,10 +133,12 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // A muted/off room stays muted across refresh, going back and
     // entering a different room, until the visitor turns it back on
     // (Iman, 2026-12-30) — entering a room never overrides the mute.
-    ambientEngine.setMaster(masterVolume / 100, isMasterMuted);
+    // The brown Ambient Sounds switch (enabled) is the only thing
+    // that silences ambience; the ambience-volume slider position
+    // (even 0%) never does.
     if (!enabled) { ambientEngine.stopAll(); return; }
     applyRoomSounds(roomId, alive);
-  }, [enabled, masterVolume, isMasterMuted, applyRoomSounds, alive]);
+  }, [enabled, applyRoomSounds, alive]);
 
   const stopAllSounds = useCallback(() => ambientEngine.stopAll(), []);
 
@@ -161,6 +158,10 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // dragged. Checked animals dragged to 0% stay checked (only the
   // Animals panel unchecks them), and unchecked animals are never
   // switched on by the group drag — their stored level just follows.
+  // The slider is only this handle: parking it at 0% does not mute
+  // anything by itself, so a sound raised separately afterwards
+  // (Rain 20% with ambience at 0%) plays normally. Only the brown
+  // Ambient Sounds on/off switch silences ambience.
   const setMasterVolume = useCallback((v: number) => {
     const nextMaster = Math.min(100, Math.max(0, v));
     const delta = nextMaster - masterVolume;
@@ -270,9 +271,8 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const value = useMemo<SoundContextType>(() => ({
     enabled, setEnabled,
     masterVolume, setMasterVolume,
-    isMasterMuted, setMasterMuted: setMasterMutedState,
     volumesFor, setRoomSoundVolume, startRoomSounds, stopAllSounds, alive, setAlive, aliveVolumes, setAliveVolume,
-  }), [enabled, setEnabled, masterVolume, setMasterVolume, isMasterMuted, volumesFor, setRoomSoundVolume, startRoomSounds, stopAllSounds, alive, setAlive, aliveVolumes, setAliveVolume]);
+  }), [enabled, setEnabled, masterVolume, setMasterVolume, volumesFor, setRoomSoundVolume, startRoomSounds, stopAllSounds, alive, setAlive, aliveVolumes, setAliveVolume]);
 
   return <SoundContext.Provider value={value}>{children}</SoundContext.Provider>;
 };
