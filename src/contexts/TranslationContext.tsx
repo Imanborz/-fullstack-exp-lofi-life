@@ -152,6 +152,7 @@ const translations = {
     'book.ui.size': 'UI size', 'book.ui.size.decrease': 'Decrease UI size', 'book.ui.size.increase': 'Increase UI size', 'book.ui.size.reset': 'Reset UI size',
     'book.ui.size.compact': 'Compact', 'book.ui.size.normal': 'Normal', 'book.ui.size.large': 'Large',
     'book.window.expand': 'Make book fill the room', 'book.window.restore': 'Restore book window size',
+    'book.options.hide': 'Hide size and translation options', 'book.options.show': 'Show size and translation options',
     'quran.verse.number': 'Verse number', 'quran.verse.go.to': 'Go to verse',
     'quran.favourite.surah.toggle': 'Favourite this surah', 'quran.loop.surah.on': 'Loop this surah', 'quran.loop.surah.off': 'Stop looping this surah', 'quran.loop.verse.on': 'Loop this verse', 'quran.loop.verse.off': 'Stop looping this verse',
     'hadith.favourite.chapter.toggle': 'Favourite this chapter',

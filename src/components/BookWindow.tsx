@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Maximize2, Minimize2, Moon, Sun } from 'lucide-react';
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/TranslationContext';
 
@@ -277,6 +277,58 @@ export function BookWindowToggleButton() {
       className="quran-verse-star book-star-btn book-window-toggle-btn shrink-0 text-foreground">
       {ctx.expanded ? <Minimize2 /> : <Maximize2 />}
     </button>
+  );
+}
+
+/**
+ * PC-only drawer for the bottom size/translation controls: a slim
+ * full-width arrow strip above them (the red line in the reader's
+ * photo). Arrow points DOWN while open — click and the cabinet
+ * slides down and hides, leaving more room for the book text;
+ * arrow points UP while closed — click and it opens again.
+ * Phone/touch never sees the strip and the controls stay open.
+ * The choice is shared by every book and remembered.
+ */
+const BOOK_DRAWER_KEY = 'book-options-drawer-open-v1';
+const BOOK_DRAWER_EVENT = 'book-options-drawer-change';
+
+function loadBookDrawerOpen(): boolean {
+  try { return localStorage.getItem(BOOK_DRAWER_KEY) !== '0'; } catch { return true; }
+}
+
+export function BookOptionsDrawer({ children }: { children: React.ReactNode }) {
+  const ctx = useContext(BookWindowSizeContext);
+  const { t } = useTranslation();
+  const [open, setOpen] = useState<boolean>(loadBookDrawerOpen);
+  useEffect(() => {
+    const sync = () => setOpen(loadBookDrawerOpen());
+    window.addEventListener(BOOK_DRAWER_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(BOOK_DRAWER_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try { localStorage.setItem(BOOK_DRAWER_KEY, next ? '1' : '0'); } catch { /* private mode */ }
+    window.dispatchEvent(new Event(BOOK_DRAWER_EVENT));
+  };
+  const label = t(open ? 'book.options.hide' : 'book.options.show');
+  return (
+    <div className="book-options-drawer" data-open={open || undefined}>
+      {ctx?.pcScreen && (
+        <button type="button" onClick={toggle}
+          aria-expanded={open} aria-label={label} title={label}
+          className="book-options-drawer-toggle">
+          {open ? <ChevronDown /> : <ChevronUp />}
+        </button>
+      )}
+      <div className="book-options-drawer-body" aria-hidden={ctx?.pcScreen && !open || undefined}>
+        <div className="book-options-drawer-inner">{children}</div>
+      </div>
+    </div>
   );
 }
 

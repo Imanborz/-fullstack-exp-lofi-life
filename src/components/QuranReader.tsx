@@ -15,7 +15,7 @@ import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } fro
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
 import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
-import { BookNightModeToggle, BookTextSizeControl, BookUiSizeControl, BookWindow, BookWindowToggleButton, loadBookFontScale } from "./BookWindow";
+import { BookNightModeToggle, BookOptionsDrawer, BookTextSizeControl, BookUiSizeControl, BookWindow, BookWindowToggleButton, loadBookFontScale } from "./BookWindow";
 import { getLanguage, isRtlLanguage } from "@/lib/languages";
 import { ArrowLeft, Loader2, Pause, Play, Repeat, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
@@ -901,6 +901,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           loop + close (right). Closing never stops the recitation:
           playback is global and continues in the mini-player. */}
       <div data-book-chrome="bottom" className="quran-bottom-bar shrink-0 select-none">
+        <BookOptionsDrawer>
         <div className={`quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2${view === 'reader' ? ' quran-options-row-reader' : ''}`}>
           {view === 'topics' && <BookNightModeToggle className="quran-round-btn" />}
           <BookTextSizeControl scale={fontScale} onChange={changeFontScale} />
@@ -927,6 +928,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
               className="quran-round-btn"><X /></Button>
           )}
         </div>
+        </BookOptionsDrawer>
         {view === 'reader' && (
         <div className="quran-playback-bar">
           <BookNightModeToggle className="quran-round-btn" />

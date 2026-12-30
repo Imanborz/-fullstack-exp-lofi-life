@@ -10,7 +10,7 @@ import {
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, Star, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BookNightModeToggle, BookTextSizeControl, BookUiSizeControl, BookWindow, BookWindowToggleButton, loadBookFontScale } from './BookWindow';
+import { BookNightModeToggle, BookOptionsDrawer, BookTextSizeControl, BookUiSizeControl, BookWindow, BookWindowToggleButton, loadBookFontScale } from './BookWindow';
 import { LanguageSelector } from './LanguageSelector';
 import { getLanguage, isRtlLanguage } from '@/lib/languages';
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from '@/lib/bookSearch';
@@ -638,6 +638,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
               ))}
             </div>
             <div data-book-chrome="bottom" className="quran-bottom-bar shrink-0 select-none">
+              <BookOptionsDrawer>
               <div className="quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2">
                 <BookNightModeToggle className="quran-round-btn" />
                 <BookTextSizeControl scale={fontScale} onChange={changeFontScale} />
@@ -646,6 +647,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                   aria-label={t('quran.close')} title={t('quran.close')}
                   className="quran-round-btn"><X /></Button>
               </div>
+              </BookOptionsDrawer>
             </div>
           </>
         ) : (
@@ -737,6 +739,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
             )}
 
             <div data-book-chrome="bottom" className="quran-bottom-bar shrink-0 select-none">
+              <BookOptionsDrawer>
               <div className="quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2">
                 <div className="quran-toggle-group flex items-center gap-2">
                   <Button variant="outline" size="sm" className="h-11" onClick={handleCopy}>
@@ -749,6 +752,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 <BookTextSizeControl scale={fontScale} onChange={changeFontScale} />
                 <BookUiSizeControl />
               </div>
+              </BookOptionsDrawer>
               <div className="quran-playback-bar">
                 <BookNightModeToggle className="quran-round-btn" />
                 <div className="quran-playback-centre">
