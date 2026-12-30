@@ -15,7 +15,7 @@ import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } fro
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
 import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
-import { BookWindow } from "./BookWindow";
+import { BookNightModeToggle, BookWindow } from "./BookWindow";
 import { getLanguage, isRtlLanguage } from "@/lib/languages";
 import { ArrowLeft, Loader2, Pause, Play, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -472,9 +472,12 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                 </h2>
                 <p className="text-sm text-muted-foreground">114 {t('quran.topics.count')}</p>
               </div>
-              <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                <X className="w-4 h-4" />
-              </Button>
+              <div className="flex items-center shrink-0">
+                <BookNightModeToggle />
+                <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               {starButton(showFavourites, () => setShowFavourites((v) => !v), t('quran.favourites'))}
@@ -586,6 +589,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
             </p>
           </div>
           {starButton(isFavourite, toggleFavourite, t('quran.favourite.toggle'))}
+          <BookNightModeToggle />
           <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground shrink-0">
             <X className="w-4 h-4" />
           </Button>
@@ -698,7 +702,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   <p className="text-xs uppercase tracking-wide text-muted-foreground/60 mb-1">
                     {t('quran.transliteration.section')}
                   </p>
-                  <p dir="ltr" className="text-left text-sm text-blue-600 dark:text-blue-400 italic font-medium">
+                  <p dir="ltr" className="text-left text-sm book-transliteration italic font-medium">
                     {words
                       ? words.map((w) => (
                           <span key={w.position} className={wordClass(w.position)}>

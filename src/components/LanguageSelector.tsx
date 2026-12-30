@@ -15,6 +15,7 @@ import {
   languagesForContinent,
 } from '@/lib/languages';
 import { Check, Globe } from 'lucide-react';
+import { useBookNightMode } from './BookWindow';
 import React, { useState } from 'react';
 
 /**
@@ -24,6 +25,9 @@ import React, { useState } from 'react';
  */
 export const LanguageSelector: React.FC<{ compact?: boolean }> = ({ compact }) => {
   const { language, setLanguage, t } = useTranslation();
+  // Inside a book reader the picker follows the book's own night
+  // mode; elsewhere (homepage) it follows the room/site theme.
+  const bookNight = useBookNightMode();
   const [open, setOpen] = useState(false);
   const current = getLanguage(language);
   const [tab, setTab] = useState<Continent>(current.continents[0]);
@@ -48,7 +52,7 @@ export const LanguageSelector: React.FC<{ compact?: boolean }> = ({ compact }) =
           </span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-hidden flex flex-col">
+      <DialogContent className={`max-w-lg max-h-[85vh] overflow-hidden flex flex-col ${bookNight ? (bookNight.night ? 'dark text-foreground' : 'book-day text-foreground') : ''}`}>
         <DialogHeader>
           <DialogTitle>{t('language.selector')}</DialogTitle>
         </DialogHeader>

@@ -1,4 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/contexts/TranslationContext';
 
 /**
  * Adjustable reader window (Qur'an + hadith books).
@@ -67,6 +70,55 @@ type DragMode =
   | 'left' | 'right' | 'top' | 'bottom'
   | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
+/**
+ * Separate book night mode: darkens only the open book reader,
+ * never the room behind it. One shared choice for every book in
+ * every room, persisted until the reader turns it off again.
+ * Off is a light reader even when the room itself is in dark mode,
+ * so the toggle always controls the book alone.
+ */
+const BOOK_NIGHT_KEY = 'book-night-mode-v1';
+const BOOK_NIGHT_EVENT = 'book-night-mode-change';
+
+interface BookNightMode { night: boolean; toggle: () => void }
+const BookNightModeContext = createContext<BookNightMode | null>(null);
+
+/** Null outside a book reader (e.g. the homepage language picker). */
+export function useBookNightMode(): BookNightMode | null {
+  return useContext(BookNightModeContext);
+}
+
+function loadBookNight(): boolean {
+  try { return localStorage.getItem(BOOK_NIGHT_KEY) === '1'; } catch { return false; }
+}
+
+/** Moon/sun toggle for reader headers (topics + reading views). */
+export function BookNightModeToggle() {
+  const ctx = useBookNightMode();
+  const { t } = useTranslation();
+  if (!ctx) return null;
+  const label = t(ctx.night ? 'book.night.mode.off' : 'book.night.mode.on');
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={ctx.toggle}
+      aria-pressed={ctx.night}
+      aria-label={label}
+      title={label}
+      className="text-muted-foreground hover:text-foreground shrink-0"
+    >
+      {ctx.night ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+      <span className="hidden lg:inline">{t('book.night.mode')}</span>
+    </Button>
+  );
+}
+
+// Select dropdowns render in a portal on <body>, outside the reader
+// window, so a body class lets CSS match them to the book's mode
+// while a book is open (and only then).
+let openBookWindows = 0;
+
 export function BookWindow({
   storageKey,
   className = '',
@@ -77,6 +129,7 @@ export function BookWindow({
   children: React.ReactNode;
 }) {
   const [geom, setGeom] = useState<WindowGeom>(() => loadGeom(storageKey));
+  const [night, setNight] = useState<boolean>(loadBookNight);
   const [viewportH, setViewportH] = useState(() => window.innerHeight);
   const ratio = geom.height / Math.max(1, viewportH);
   const compact = ratio <= 3 / 7 ? 3 : ratio <= 4 / 7 ? 2 : ratio <= 5 / 7 ? 1 : 0;
@@ -87,6 +140,43 @@ export function BookWindow({
 
   // Reload saved geometry when switching books
   useEffect(() => { setGeom(loadGeom(storageKey)); }, [storageKey]);
+
+  // Keep every open book (and other tabs) on the same night choice.
+  useEffect(() => {
+    const onChange = (e: Event) => setNight(Boolean((e as CustomEvent<boolean>).detail));
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === BOOK_NIGHT_KEY) setNight(e.newValue === '1');
+    };
+    window.addEventListener(BOOK_NIGHT_EVENT, onChange);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(BOOK_NIGHT_EVENT, onChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const toggleNight = useCallback(() => {
+    const next = !night;
+    setNight(next);
+    try { localStorage.setItem(BOOK_NIGHT_KEY, next ? '1' : '0'); } catch { /* ignore */ }
+    window.dispatchEvent(new CustomEvent<boolean>(BOOK_NIGHT_EVENT, { detail: next }));
+  }, [night]);
+
+  useEffect(() => {
+    openBookWindows += 1;
+    return () => {
+      openBookWindows -= 1;
+      if (openBookWindows <= 0) {
+        openBookWindows = 0;
+        document.body.classList.remove('book-night-open', 'book-day-open');
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle('book-night-open', night);
+    document.body.classList.toggle('book-day-open', !night);
+  }, [night]);
 
   // Keep the window inside the viewport when the screen size changes
   useEffect(() => {
@@ -203,16 +293,21 @@ export function BookWindow({
 
   return (
     <div
-      className={`book-window fixed z-[80] ${className}`}
+      className={`book-window fixed z-[80] ${night ? 'dark book-night' : 'book-day'} ${className}`}
       data-compact={compact}
-      style={{ left: geom.left, top: geom.top, width: geom.width, height: geom.height }}
+      style={{
+        left: geom.left, top: geom.top, width: geom.width, height: geom.height,
+        colorScheme: night ? 'dark' : 'light',
+      }}
       onPointerDown={onBlankPointerDown}
       onClickCapture={onClickCapture}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      {children}
+      <BookNightModeContext.Provider value={{ night, toggle: toggleNight }}>
+        {children}
+      </BookNightModeContext.Provider>
 
       {/* Edges: dragged side moves, opposite side stays */}
       <div

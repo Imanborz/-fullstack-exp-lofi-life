@@ -503,6 +503,75 @@
 .book-window[data-compact="3"] [data-book-scroll] { scrollbar-width: none; }
 .book-window[data-compact="3"] [data-book-scroll]::-webkit-scrollbar { display: none; }
 
+/* Separate book night mode: the reader window carries its own
+   palette (dark via .dark, light via .book-day below), so toggling
+   it never changes the room/background behind the book, and a light
+   book stays light even in a dark room. */
+.book-day {
+  --background: 25 35% 95%;
+  --foreground: 25 15% 15%;
+  --card: 25 25% 92%;
+  --card-foreground: 25 15% 15%;
+  --popover: 25 25% 92%;
+  --popover-foreground: 25 15% 15%;
+  --primary: 25 45% 35%;
+  --primary-foreground: 25 15% 95%;
+  --secondary: 35 25% 85%;
+  --secondary-foreground: 25 25% 25%;
+  --muted: 30 20% 88%;
+  --muted-foreground: 25 15% 55%;
+  --accent: 45 75% 65%;
+  --accent-foreground: 25 25% 15%;
+  --destructive: 0 65% 55%;
+  --destructive-foreground: 25 15% 95%;
+  --border: 30 20% 82%;
+  --input: 30 20% 85%;
+  --ring: 45 75% 65%;
+  --warm-glow: 35 80% 75%;
+  --soft-shadow: 25 25% 75%;
+  --quran-glow: 45 85% 70%;
+  --firelight: 15 90% 65%;
+  --moonlight: 220 25% 75%;
+  --gradient-warm: linear-gradient(135deg, hsl(var(--warm-glow)), hsl(var(--accent)));
+  --gradient-cozy: linear-gradient(180deg, hsl(var(--background)), hsl(var(--secondary)));
+  --gradient-night: linear-gradient(180deg, hsl(25 15% 20%), hsl(25 25% 35%));
+  --shadow-soft: 0 4px 20px hsl(var(--soft-shadow) / 0.3);
+  --shadow-glow: 0 0 30px hsl(var(--quran-glow) / 0.4);
+  --shadow-fire: 0 0 40px hsl(var(--firelight) / 0.5);
+  color-scheme: light;
+  color: hsl(var(--foreground));
+}
+.book-window.book-night { color-scheme: dark; color: hsl(var(--foreground)); }
+.book-window.book-day select { color-scheme: light; }
+.book-window.book-day select option,
+.book-window.book-day select optgroup { background-color: #ffffff; color: #171717; }
+/* Reader accents that follow the book's own mode, not the room's */
+.book-transliteration { color: #2563eb; }
+.dark .book-transliteration { color: #60a5fa; }
+.book-day .book-transliteration { color: #2563eb; }
+.book-grade-unavailable { background-color: #e5e7eb; color: #374151; }
+.dark .book-grade-unavailable { background-color: #374151; color: #e5e7eb; }
+.book-day .book-grade-unavailable { background-color: #e5e7eb; color: #374151; }
+.book-auth-badge { color: #b45309; }
+.dark .book-auth-badge { color: #fcd34d; }
+.book-day .book-auth-badge { color: #b45309; }
+/* Qur'an surah/reciter dropdowns portal to <body>; match them to the
+   open book's mode (body classes are set only while a book is open) */
+body.book-night-open [data-radix-popper-content-wrapper] > div {
+  background-color: #171717 !important; color: #ffffff !important;
+  border-color: #404040 !important; color-scheme: dark;
+}
+body.book-night-open [role="option"] { background-color: #171717 !important; color: #ffffff !important; }
+body.book-night-open [role="option"][data-highlighted],
+body.book-night-open [role="option"]:focus { background-color: #404040 !important; color: #ffffff !important; }
+body.book-day-open [data-radix-popper-content-wrapper] > div {
+  background-color: #ffffff !important; color: #171717 !important;
+  border-color: #d4d4d4 !important; color-scheme: light;
+}
+body.book-day-open [role="option"] { background-color: #ffffff !important; color: #171717 !important; }
+body.book-day-open [role="option"][data-highlighted],
+body.book-day-open [role="option"]:focus { background-color: #fef3c7 !important; color: #171717 !important; }
+
 /* Dark mode: toolbar + widget icons go dark too — dark button
    backgrounds with light glyphs (no bright white circles), and the
    widget artwork (books/calendar/mat/beads/sound/clock) is dimmed.

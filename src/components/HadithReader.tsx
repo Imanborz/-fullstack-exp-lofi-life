@@ -10,7 +10,7 @@ import {
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, Star, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BookWindow } from './BookWindow';
+import { BookNightModeToggle, BookWindow } from './BookWindow';
 import { LanguageSelector } from './LanguageSelector';
 import { getLanguage, isRtlLanguage } from '@/lib/languages';
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from '@/lib/bookSearch';
@@ -279,7 +279,7 @@ export const GradeBadges = ({ bookId, grades }: { bookId: HadithBookId; grades: 
     return <div className="flex flex-wrap gap-1.5"><span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${GRADE_STYLE.sahih}`}>{t('hadith.grade.sahih')}</span></div>;
   }
   if (!grades.length) {
-    return <div className="flex flex-wrap gap-1.5"><span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200">{t('hadith.grade.unavailable')}</span></div>;
+    return <div className="flex flex-wrap gap-1.5"><span className="px-2 py-0.5 rounded-full text-xs font-medium book-grade-unavailable">{t('hadith.grade.unavailable')}</span></div>;
   }
   const mawdu = grades.some(g => classifyGrade(g.grade) === 'mawdu');
   return (
@@ -491,11 +491,14 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                     {book.note === 'partial' && <> · {t('hadith.partial.note')}</>}
                     {book.note === 'arabicOnly' && <> · {t('hadith.arabic.only.note')}</>}
                   </p>
-                  <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-700 dark:text-amber-300">{t(`hadith.auth.${book.authenticity}`)}</span>
+                  <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 book-auth-badge">{t(`hadith.auth.${book.authenticity}`)}</span>
                 </div>
-                <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                  <X className="w-4 h-4" />
-                </Button>
+                <div className="flex items-center shrink-0">
+                  <BookNightModeToggle />
+                  <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
               <p className="text-xs leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-md p-2.5">{t('hadith.disclaimer')}</p>
               <div className="flex items-center gap-2">
@@ -620,6 +623,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 </p>
               </div>
               {starButton(isFavourite, toggleFavourite, t('hadith.favourite.toggle'))}
+              <BookNightModeToggle />
               <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground shrink-0">
                 <X className="w-4 h-4" />
               </Button>
