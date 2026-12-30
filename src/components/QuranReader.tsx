@@ -13,7 +13,7 @@ import { useQuranAudio } from "@/contexts/QuranAudioContext";
 import { useTranslation } from "@/contexts/TranslationContext";
 import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } from "@/lib/quranApi";
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
-import { fetchVerseWords, RECITERS, VerseWords } from "@/lib/quranRecitation";
+import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
 import { BookWindow } from "./BookWindow";
 import { getLanguage, isRtlLanguage } from "@/lib/languages";
@@ -736,11 +736,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   {language === 'inh' ? (
                     // Ingush has no full verse translation dataset; its
                     // exact word-by-word gloss is the only translation,
-                    // so it stays (not a duplicate). Every other
-                    // language shows ONLY the normal full translation
-                    // below — the gloss joined as a sentence read
-                    // broken and duplicated it. Gloss data is kept in
-                    // code for Arabic/transliteration word highlighting.
+                    // so it stays on every verse (not a duplicate).
                     words && (
                       <p dir="ltr" className="text-base leading-relaxed font-medium">
                         {words.map((w) => (
@@ -753,14 +749,56 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                       </p>
                     )
                   ) : (
-                    <p
-                      dir={isRtlLanguage(language) ? "rtl" : "ltr"}
-                      className={`text-base leading-relaxed text-foreground rounded px-1 -mx-1 transition-colors ${
-                        isRtlLanguage(language) ? "text-right" : "text-left"
-                      } ${active && quranAudio.isPlaying ? "bg-accent/25" : ""}`}
-                    >
-                      {v.translation}
-                    </p>
+                    <>
+                      {/*
+                        Exact-gloss languages only (English, Turkish,
+                        Bengali, Hindi, Indonesian, Persian, Urdu,
+                        Tamil, Thai): restore the word-by-word gloss
+                        highlight line, but ONLY on the current/playing
+                        verse. Every verse keeps its single normal full
+                        translation below; the gloss is never repeated
+                        as a broken duplicate sentence under all verses.
+                        Approximate languages get no gloss line at all —
+                        Arabic + transliteration highlight only. Words
+                        whose gloss fell back to another language
+                        (partial Tamil/Thai) show a placeholder, never
+                        English fragments.
+                      */}
+                      {words &&
+                        WORD_GLOSS_LANGUAGES[language] &&
+                        idx === currentDisplayVerse && (
+                          <div className="mb-2">
+                            <p className="text-xs uppercase tracking-wide text-muted-foreground/60 mb-1">
+                              {t('quran.gloss.section')}
+                            </p>
+                            <p
+                              dir={isRtlLanguage(language) ? "rtl" : "ltr"}
+                              className={`text-sm leading-relaxed font-medium ${
+                                isRtlLanguage(language) ? "text-right" : "text-left"
+                              }`}
+                            >
+                              {words.map((w) => (
+                                <span key={w.position} className={wordClass(w.position)}>
+                                  {w.translation &&
+                                  w.glossLanguage === WORD_GLOSS_LANGUAGES[language] ? (
+                                    w.translation
+                                  ) : (
+                                    <span className="text-muted-foreground/50">—</span>
+                                  )}{" "}
+                                </span>
+                              ))}
+                            </p>
+                          </div>
+                        )}
+                      <p
+                        dir={isRtlLanguage(language) ? "rtl" : "ltr"}
+                        className={`text-base leading-relaxed text-foreground rounded px-1 -mx-1 transition-colors ${
+                          isRtlLanguage(language) ? "text-right" : "text-left"
+                        } ${active && quranAudio.isPlaying ? "bg-accent/25" : ""}`}
+                      >
+                        {v.translation}
+                      </p>
+                    </>
                   )}
                   <p
                     dir={isRtlLanguage(language) ? "rtl" : "ltr"}
