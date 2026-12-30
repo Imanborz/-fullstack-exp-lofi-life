@@ -53,7 +53,7 @@ const Index = () => {
   }
 
   return (
-    <div className="min-h-screen p-2 sm:p-4 space-y-4 sm:space-y-6">
+    <div className="min-h-screen p-1.5 sm:p-4 space-y-4 sm:space-y-6">
       <RoomSelector onSelectRoom={handleSelectRoom} />
       <HelpMeOut />
     </div>

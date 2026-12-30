@@ -108,41 +108,41 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gradient-cozy p-4 sm:p-6 lg:p-8">
+    <div className="main-page min-h-screen bg-gradient-cozy p-2.5 sm:p-6 lg:p-8">
       <div className="max-w-6xl mx-auto">
-        <div className="text-center mb-8 sm:mb-12">
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-foreground mb-4">
+        <div className="text-center mb-6 sm:mb-12">
+          <h1 className="text-[2.75rem] leading-[1.1] sm:text-6xl lg:text-5xl font-bold text-foreground mb-3 sm:mb-4">
             {t('app.title')}
           </h1>
-          <p className="text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto px-4">
+          <p className="text-xl leading-relaxed sm:text-2xl lg:text-xl text-muted-foreground max-w-2xl mx-auto px-1 sm:px-4">
             {t('main.subtitle')}
           </p>
-          <div className="flex justify-center mt-6"><ThemeSelector /></div>
-          <div className="mt-6 mx-auto max-w-2xl space-y-3 text-sm leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-lg p-3 text-foreground">
+          <div className="flex justify-center mt-5 sm:mt-6"><ThemeSelector /></div>
+          <div className="mt-5 sm:mt-6 mx-auto max-w-3xl space-y-3 text-base sm:text-lg lg:text-base leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-lg p-4 sm:p-5 text-foreground">
             <p>{t('hadith.disclaimer')}</p>
             <p>{t('hadith.disclaimer.languageApology')}</p>
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-center items-center gap-1 sm:gap-2 mb-3 sm:mb-4">
+        <div className="flex flex-wrap justify-center items-center gap-2 sm:gap-2.5 mb-4 sm:mb-5">
           <Button onClick={() => pick('all')} variant={filter === 'all' ? 'default' : 'outline'}
-            size="sm" className="px-2 py-1 text-xs sm:px-4 sm:py-2 sm:text-sm">
+            className="min-h-12 px-4 py-2.5 text-base sm:min-h-14 sm:px-5 sm:text-lg lg:min-h-10 lg:px-4 lg:py-2 lg:text-sm">
             {t('filter.all')} ({ROOMS.length})
           </Button>
           <Button onClick={() => pick('favourites')} variant={filter === 'favourites' ? 'default' : 'outline'}
-            size="sm" className="px-2 py-1 text-xs sm:px-4 sm:py-2 sm:text-sm">
-            <Star className={`w-3.5 h-3.5 mr-1 ${favourites.length ? 'fill-amber-400 text-amber-400' : ''}`} />
+            className="min-h-12 px-4 py-2.5 text-base sm:min-h-14 sm:px-5 sm:text-lg lg:min-h-10 lg:px-4 lg:py-2 lg:text-sm">
+            <Star className={`w-5 h-5 sm:w-6 sm:h-6 lg:w-4 lg:h-4 mr-1.5 ${favourites.length ? 'fill-amber-400 text-amber-400' : ''}`} />
             {t('filter.favourites')} ({favourites.length})
           </Button>
           <Button onClick={openRandomRoom} variant="outline"
-            size="sm" className="px-2 py-1 text-xs sm:px-4 sm:py-2 sm:text-sm">
-            <Shuffle className="w-3.5 h-3.5 mr-1" />
+            className="min-h-12 px-4 py-2.5 text-base sm:min-h-14 sm:px-5 sm:text-lg lg:min-h-10 lg:px-4 lg:py-2 lg:text-sm">
+            <Shuffle className="w-5 h-5 sm:w-6 sm:h-6 lg:w-4 lg:h-4 mr-1.5" />
             {t('filter.cantchoose')}
           </Button>
           <Button onClick={toggleSearch} variant={searchOpen || query ? 'default' : 'outline'}
-            size="sm" aria-label={t('filter.search.rooms')} title={t('filter.search.rooms')}
-            className="px-2 py-1 text-xs sm:px-3 sm:py-2 sm:text-sm">
-            <Search className="w-3.5 h-3.5" />
+            aria-label={t('filter.search.rooms')} title={t('filter.search.rooms')}
+            className="min-h-12 px-4 py-2.5 sm:min-h-14 sm:px-5 lg:min-h-10 lg:px-3 lg:py-2">
+            <Search className="w-6 h-6 sm:w-7 sm:h-7 lg:w-4 lg:h-4" />
           </Button>
           {ROOM_CATEGORIES.map((c) => (
             <Button key={c.id} onClick={() => pick(c.id)}
@@ -154,32 +154,32 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
         </div>
 
         {filter === 'cities' && (
-          <div className="flex flex-wrap justify-center gap-1 sm:gap-2 mb-3">
+          <div className="flex flex-wrap justify-center gap-2 sm:gap-2.5 mb-4">
             {REGIONS.map((r) => (
               <Button key={r.value} onClick={() => { setRegion(r.value); setPage(0); }}
-                variant={region === r.value ? 'default' : 'outline'} size="sm"
-                className="px-2 py-1 text-xs">{t(r.key)}</Button>
+                variant={region === r.value ? 'default' : 'outline'}
+                className="min-h-12 px-4 py-2.5 text-base sm:min-h-14 sm:px-5 sm:text-lg lg:min-h-10 lg:px-3 lg:py-2 lg:text-sm">{t(r.key)}</Button>
             ))}
           </div>
         )}
 
         {searchOpen && (
-          <div className="relative max-w-sm mx-auto mb-4 sm:mb-8">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <div className="relative max-w-xl mx-auto mb-5 sm:mb-8">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 text-muted-foreground" />
             <Input ref={searchRef} value={query}
               onChange={(e) => { setQuery(e.target.value); setPage(0); }}
-              placeholder={t('filter.search.rooms')} className="pl-9 pr-9" />
+              placeholder={t('filter.search.rooms')} className="h-14 pl-12 pr-12 text-lg sm:h-16 sm:text-xl lg:h-11 lg:text-base" />
             {query && (
               <button aria-label="Clear" title="Clear"
                 onClick={() => { setQuery(''); setPage(0); searchRef.current?.focus(); }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:text-foreground">
-                <X className="w-4 h-4" />
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-muted-foreground hover:text-foreground">
+                <X className="w-6 h-6" />
               </button>
             )}
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-6 lg:gap-8">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 lg:gap-8">
           {current.map((room) => (
             <Card key={room.id}
               className="overflow-hidden shadow-soft hover:shadow-glow transition-all duration-300 hover:scale-[1.02] bg-card border-border cursor-pointer"
@@ -191,14 +191,14 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
                 <button
                   aria-label={t('filter.favourites')}
                   onClick={(e) => { e.stopPropagation(); toggle(room.id); }}
-                  className="absolute top-1.5 right-1.5 sm:top-3 sm:right-3 z-10 rounded-full bg-black/45 hover:bg-black/65 p-1.5 transition-colors">
-                  <Star className={`w-4 h-4 sm:w-5 sm:h-5 ${isFavourite(room.id) ? 'fill-amber-400 text-amber-400' : 'text-white/85'}`} />
+                  className="absolute top-2 right-2 sm:top-3 sm:right-3 z-10 rounded-full bg-black/45 hover:bg-black/65 p-2.5 sm:p-3 lg:p-2 transition-colors">
+                  <Star className={`w-6 h-6 sm:w-7 sm:h-7 lg:w-5 lg:h-5 ${isFavourite(room.id) ? 'fill-amber-400 text-amber-400' : 'text-white/85'}`} />
                 </button>
-                <div className="absolute bottom-1 sm:bottom-3 left-1 sm:left-3 right-1 sm:right-3">
-                  <h3 className="text-white font-semibold text-sm sm:text-lg drop-shadow-lg">
+                <div className="absolute bottom-2 sm:bottom-3 left-2.5 sm:left-3 right-2.5 sm:right-3">
+                  <h3 className="text-white font-semibold text-lg leading-snug sm:text-2xl lg:text-lg drop-shadow-lg">
                     {t(`room.${room.id}.name`)}
                   </h3>
-                  <p className="text-white/85 text-xs drop-shadow hidden sm:block">
+                  <p className="text-white/85 text-sm sm:text-base lg:text-xs drop-shadow">
                     {room.region ? t(regionKey(room.region)) : t(`filter.${room.category}`)}
                   </p>
                 </div>
@@ -207,31 +207,31 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
           ))}
         </div>
         {current.length === 0 && (
-          <p className="text-center text-muted-foreground mt-8">
+          <p className="text-center text-lg sm:text-xl text-muted-foreground mt-8">
             {filter === 'fantasy' && !query ? t('filter.fantasy.empty') : filter === 'favourites' && !query ? t('filter.favourites.empty') : t('filter.search.rooms')}
           </p>
         )}
 
         {totalPages > 1 && (
-          <div className="flex justify-center items-center gap-2 sm:gap-4 mt-4 sm:mt-8">
+          <div className="flex flex-wrap justify-center items-center gap-2.5 sm:gap-4 mt-5 sm:mt-8">
             <Button onClick={() => setPage((p) => (p - 1 + totalPages) % totalPages)}
-              variant="outline" size="sm" className="flex items-center gap-1 px-2 sm:px-4">
-              <ChevronLeft className="w-3 h-3 sm:w-4 sm:h-4" />
-              <span className="hidden sm:inline">{t('nav.previous')}</span>
+              variant="outline" className="flex items-center gap-1.5 min-h-12 px-5 py-2.5 text-base sm:min-h-14 sm:px-6 sm:text-lg lg:min-h-10 lg:px-4 lg:py-2 lg:text-sm">
+              <ChevronLeft className="w-6 h-6 sm:w-7 sm:h-7 lg:w-4 lg:h-4" />
+              <span>{t('nav.previous')}</span>
             </Button>
-            <span className="text-xs sm:text-sm text-muted-foreground px-2">
+            <span className="text-base sm:text-lg lg:text-sm text-muted-foreground px-2">
               {safePage + 1}/{totalPages}
             </span>
             <Button onClick={() => setPage((p) => (p + 1) % totalPages)}
-              variant="outline" size="sm" className="flex items-center gap-1 px-2 sm:px-4">
-              <span className="hidden sm:inline">{t('nav.next')}</span>
-              <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4" />
+              variant="outline" className="flex items-center gap-1.5 min-h-12 px-5 py-2.5 text-base sm:min-h-14 sm:px-6 sm:text-lg lg:min-h-10 lg:px-4 lg:py-2 lg:text-sm">
+              <span>{t('nav.next')}</span>
+              <ChevronRight className="w-6 h-6 sm:w-7 sm:h-7 lg:w-4 lg:h-4" />
             </Button>
           </div>
         )}
 
-        <div className="text-center mt-8 sm:mt-12 px-4">
-          <p className="text-xs sm:text-sm text-muted-foreground">
+        <div className="text-center mt-8 sm:mt-12 px-2 sm:px-4">
+          <p className="text-base sm:text-lg lg:text-sm leading-relaxed text-muted-foreground">
             {t('main.verse')}<br />
             <span className="text-accent font-medium">{t('main.verse.reference')}</span>
           </p>

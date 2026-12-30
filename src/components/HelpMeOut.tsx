@@ -22,14 +22,14 @@ export const HelpMeOut = () => {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto mt-6 sm:mt-8 px-4">
+    <div className="main-page w-full max-w-xl lg:max-w-md mx-auto mt-6 sm:mt-8 px-1 sm:px-4">
       <Card className="bg-white/95 backdrop-blur-sm border-gray-300 shadow-lg">
         <CardHeader className="text-center pb-4 sm:pb-6">
-          <CardTitle className="flex items-center justify-center gap-2 text-gray-900 text-lg sm:text-xl">
-            <Heart className="h-4 w-4 sm:h-5 sm:w-5 text-red-500" />
+          <CardTitle className="flex items-center justify-center gap-2 text-gray-900 text-2xl sm:text-3xl lg:text-xl">
+            <Heart className="h-7 w-7 sm:h-8 sm:w-8 lg:h-5 lg:w-5 text-red-500" />
             {t('help.title')}
           </CardTitle>
-          <CardDescription className="text-sm sm:text-base text-gray-700">
+          <CardDescription className="text-base sm:text-lg lg:text-base leading-relaxed text-gray-700">
             {t('help.subtitle')}
           </CardDescription>
         </CardHeader>
@@ -37,8 +37,8 @@ export const HelpMeOut = () => {
           {/* PayPal Donation */}
           <Dialog>
             <DialogTrigger asChild>
-              <Button variant="default" className="w-full text-sm sm:text-base py-2 sm:py-3">
-                <CreditCard className="h-4 w-4 mr-2" />
+              <Button variant="default" className="w-full min-h-14 text-lg sm:min-h-16 sm:text-xl lg:min-h-0 lg:text-base py-3.5 sm:py-4 lg:py-3">
+                <CreditCard className="h-6 w-6 sm:h-7 sm:w-7 lg:h-4 lg:w-4 mr-2" />
                 {t('help.with.money')}
               </Button>
             </DialogTrigger>
@@ -78,8 +78,8 @@ export const HelpMeOut = () => {
           {/* Knowledge Support */}
           <Dialog>
             <DialogTrigger asChild>
-              <Button variant="outline" className="w-full text-sm sm:text-base py-2 sm:py-3">
-                <Mail className="h-4 w-4 mr-2" />
+              <Button variant="outline" className="w-full min-h-14 text-lg sm:min-h-16 sm:text-xl lg:min-h-0 lg:text-base py-3.5 sm:py-4 lg:py-3">
+                <Mail className="h-6 w-6 sm:h-7 sm:w-7 lg:h-4 lg:w-4 mr-2" />
                 {t('help.with.knowledge')}
               </Button>
             </DialogTrigger>

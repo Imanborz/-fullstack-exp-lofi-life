@@ -43,11 +43,11 @@ export const LanguageSelector: React.FC<{ compact?: boolean }> = ({ compact }) =
         <Button
           variant="outline"
           size="sm"
-          className="h-9 px-3 gap-2"
+          className={compact ? "h-9 px-3 gap-2" : "min-h-12 px-4 gap-2.5 sm:min-h-14 sm:px-5 lg:min-h-9 lg:px-3"}
           title={t('language.selector')}
         >
-          <Globe className="h-5 w-5" />
-          <span className="text-sm font-medium">
+          <Globe className={compact ? "h-5 w-5" : "h-6 w-6 sm:h-7 sm:w-7 lg:h-5 lg:w-5"} />
+          <span className={compact ? "text-sm font-medium" : "text-base sm:text-lg lg:text-sm font-medium"}>
             {compact ? current.nativeName : `${current.name} · ${current.nativeName}`}
           </span>
         </Button>
