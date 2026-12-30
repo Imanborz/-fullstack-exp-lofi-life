@@ -1,6 +1,6 @@
 import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Book, BookOpen, Circle, Layers, Palette, PanelLeft, PanelRight, Play, Shapes, Square } from 'lucide-react';
+import { Book, BookOpen, Circle, Layers, PanelLeft, PanelRight, Play, SlidersHorizontal, Square } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
 import { HADITH_BOOKS, type HadithBookId } from '@/lib/hadithBooks';
@@ -23,29 +23,96 @@ const revealControls = (el: HTMLElement | null) => {
 // Mouse click focus would keep controls visible via :focus-within after mouse leaves
 const blurIfMouse = (e: React.MouseEvent) => { if (e.detail > 0) (e.currentTarget as HTMLElement).blur(); };
 
-// Colour popover: closes on pointer-down anywhere outside popover+its button
-// (empty room, another widget, toolbar...) and on Escape
-const useColourPopover = () => {
-  const [showColours, setShowColours] = useState(false);
-  const popoverRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    if (!showColours) return;
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Node | null;
-      if (target && (popoverRef.current?.contains(target) || triggerRef.current?.contains(target))) return;
-      setShowColours(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowColours(false); };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [showColours]);
-  return { showColours, setShowColours, popoverRef, triggerRef };
+// --- One centred settings screen for every room icon ---
+// One button (top-right of the icon) opens it; the style-cycle button
+// stays top-left. Example on the left, sections on the right:
+// A Patterns, B Colours, C Styles / shapes (only the sections an icon
+// actually has). Radix Dialog portal, so the icon's position, scale
+// and rotation never shrink, tilt or clip it, and the original icon
+// stays exactly where it was — no dragging it to reach the options.
+const BOOK_PRESETS = ['#7c4a21','#166534','#b91c1c','#1e40af','#ea580c','#7e22ce','#eab308','#111111','#f5f5f4'];
+type WidgetSectionKind = 'patterns' | 'colors' | 'styles';
+const WIDGET_SECTION_LETTER: Record<WidgetSectionKind, string> = { patterns: 'A', colors: 'B', styles: 'C' };
+
+const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections }: {
+  open: boolean; onOpenChange: (v: boolean) => void;
+  example: React.ReactNode; caption: string;
+  sections: { kind: WidgetSectionKind; children: React.ReactNode }[];
+}) => {
+  const { t } = useTranslation();
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl max-h-[92dvh] overflow-x-hidden overflow-y-auto bg-neutral-900 p-4 gap-3 text-white border-white/20"
+        onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
+        <DialogHeader>
+          <DialogTitle className="text-center text-base font-bold leading-tight">{t('widget.settings')}</DialogTitle>
+        </DialogHeader>
+        <div className="flex items-start gap-3 sm:gap-4">
+          <div className="shrink-0 flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-3">
+            <div className="text-white/70 text-[11px] font-semibold uppercase tracking-wide">{t('widget.example')}</div>
+            <div className="flex min-h-40 items-center justify-center sm:min-h-48">{example}</div>
+            <div className="max-w-[12rem] whitespace-pre-line text-center text-xs font-medium leading-tight text-white">{caption}</div>
+          </div>
+          <div className="min-w-0 flex-1 space-y-5">
+            {sections.map(section => (
+              <section key={section.kind}>
+                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/15 text-xs font-bold">
+                    {WIDGET_SECTION_LETTER[section.kind]}
+                  </span>
+                  {t(`widget.section.${section.kind}`)}
+                </h3>
+                {section.children}
+              </section>
+            ))}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 };
+
+// Preset swatches + any-colour picker, shared by the colour sections
+const ColourSwatches = ({ label, value, onPick }: {
+  label: string; value: string; onPick: (c: string) => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <div className="mb-2 text-sm font-medium text-white">
+        {label} <span className="ml-1 font-mono text-xs font-normal text-white/60">{value}</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {BOOK_PRESETS.map(c => (
+          <button key={c} type="button" aria-label={`${label} ${c}`} aria-pressed={value.toLowerCase() === c}
+            onClick={() => onPick(c)}
+            className={`h-10 w-10 rounded-full border ${value.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`}
+            style={{ background: c }} />
+        ))}
+        <label className="relative h-10 w-10 cursor-pointer overflow-hidden rounded-full border border-white/40"
+          style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
+          <input type="color" value={value} onChange={e => onPick(e.target.value)}
+            className="absolute inset-0 cursor-pointer opacity-0" aria-label={`${label} ${t('book.colour.custom')}`} />
+        </label>
+      </div>
+    </div>
+  );
+};
+
+// Direct style/shape choices (the top-left button still cycles them)
+const StyleOptions = ({ options }: {
+  options: { id: string; label: string; selected: boolean; onPick: () => void }[];
+}) => (
+  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    {options.map(o => (
+      <button key={o.id} type="button" aria-pressed={o.selected} onClick={o.onPick}
+        className={`min-h-11 rounded-lg border px-2 py-2 text-sm leading-tight text-white ${o.selected ? 'border-white bg-white/15 font-semibold ring-1 ring-white' : 'border-white/30 bg-white/5'}`}>
+        {o.label}
+      </button>
+    ))}
+  </div>
+);
 
 // Isolated Clock widget — its 1s timer only re-renders this component, not the entire tree
 type ClockColour = 'black' | 'transparent' | 'white' | 'gold';
@@ -89,7 +156,7 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
   const [colour, setColour] = useState<ClockColour>(() => {
     try { const v = localStorage.getItem('clock-colour-v1'); return v === 'transparent' || v === 'white' || v === 'gold' ? v : 'black'; } catch { return 'black'; }
   });
-  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
+  const [showSettings, setShowSettings] = useState(false);
   const [prefs, setPrefs] = useState<ClockAlarmPrefs>(loadClockAlarmPrefs);
   const [showMenu, setShowMenu] = useState(false);
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
@@ -259,8 +326,12 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
     return next;
   });
   const nextFormat = CLOCK_CYCLE[(CLOCK_CYCLE.indexOf(format) + 1) % CLOCK_CYCLE.length];
+  const pickFormat = (f: ClockFormat) => {
+    setFormat(f);
+    try { localStorage.setItem('clock-format-v1', f); } catch { /* ignore */ }
+  };
   const pickColour = (c: ClockColour) => {
-    setColour(c); setShowColours(false);
+    setColour(c);
     try { localStorage.setItem('clock-colour-v1', c); } catch { /* ignore */ }
   };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -272,6 +343,53 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
     const rad = (angle - 90) * Math.PI / 180;
     return <line x1="50" y1="50" x2={50 + len * Math.cos(rad)} y2={50 + len * Math.sin(rad)} stroke={style.fg} strokeWidth={width} strokeLinecap="round" opacity={opacity} />;
   };
+  const icon = (
+    format === 'round-analog' ? (
+    <svg viewBox="0 0 100 100" className="w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] drop-shadow-lg" role="img"
+      aria-label={time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}>
+      <circle cx="50" cy="50" r="48" fill={colour === 'gold' ? 'url(#clockGold)' : style.bg} stroke={style.border} strokeWidth="1.5" />
+      <defs><linearGradient id="clockGold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#f6d365" /><stop offset="55%" stopColor="#d4af37" /><stop offset="100%" stopColor="#b8860b" />
+      </linearGradient></defs>
+      {Array.from({ length: 12 }, (_, i) => {
+        const rad = i * 30 * Math.PI / 180, big = i % 3 === 0;
+        return <line key={i} x1={50 + (big ? 40 : 43) * Math.sin(rad)} y1={50 - (big ? 40 : 43) * Math.cos(rad)}
+          x2={50 + 46 * Math.sin(rad)} y2={50 - 46 * Math.cos(rad)} stroke={style.fg} strokeWidth={big ? 2.4 : 1.2} opacity="0.85" />;
+      })}
+      {hand(hr * 30, 26, 4.5)}
+      {hand(min * 6, 38, 3)}
+      {hand(sec * 6, 42, 1.2, 0.7)}
+      <circle cx="50" cy="50" r="3" fill={style.fg} />
+    </svg>
+  ) : format === 'round-digital' ? (
+    <div className="backdrop-blur-sm rounded-full shadow-lg border w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] flex items-center justify-center"
+      style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
+      <div className="text-xl sm:text-3xl font-mono font-bold leading-none">
+        {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
+      </div>
+    </div>
+  ) : format === 'square-digital' ? (
+    <div className="backdrop-blur-sm rounded-xl shadow-lg border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
+      style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
+      <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
+        {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
+      </div>
+    </div>
+  ) : (
+    <div className="backdrop-blur-sm rounded-xl shadow-lg border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
+      style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
+      <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
+        {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
+      </div>
+      <div className="text-[9px] sm:text-[11px] text-center mt-1 font-mono font-bold" style={{ color: style.sub }}>
+        {time.toLocaleTimeString('en-US', { second: '2-digit' }).slice(-2)}s
+      </div>
+      <div className="text-[11px] sm:text-sm text-center mt-1 font-semibold" style={{ color: style.sub }}>
+        {time.toLocaleDateString(language, { weekday: 'short', day: 'numeric', month: 'short' })}
+      </div>
+    </div>
+    )
+  );
   return (
    <>
     <div data-info-label={t('info.adhaan')}
@@ -292,69 +410,35 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
         className={`${btn} -top-2 -left-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleFormat(); }}>
         {nextFormat.startsWith('round') ? <Circle className="w-3 h-3" /> : <Square className="w-3 h-3" />}
       </button>
-      <button type="button" aria-label={t('clock.colour')}
-        className={`${btn} -top-2 -right-2`} ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
-        <Palette className="w-3 h-3" />
+      <button type="button" aria-label={t('widget.settings')}
+        className={`${btn} -top-2 -right-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
+        <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-0 bottom-full mb-2 z-40 flex gap-1 bg-black/70 backdrop-blur-sm rounded-full px-1.5 py-1 border border-white/20"
-          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
-          {(Object.keys(CLOCK_STYLES) as ClockColour[]).map(c => (
-            <button key={c} type="button" aria-label={t(`clock.colour.${c}`)}
-              onClick={() => pickColour(c)}
-              className={`w-5 h-5 rounded-full border ${colour === c ? 'ring-2 ring-white' : 'border-white/40'}`}
-              style={{ background: c === 'transparent' ? 'repeating-conic-gradient(#999 0% 25%, #fff 0% 50%) 50% / 8px 8px' : CLOCK_STYLES[c].bg }} />
-          ))}
-        </div>
-      )}
-      {format === 'round-analog' ? (
-        <svg viewBox="0 0 100 100" className="w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] drop-shadow-lg" role="img"
-          aria-label={time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}>
-          <circle cx="50" cy="50" r="48" fill={colour === 'gold' ? 'url(#clockGold)' : style.bg} stroke={style.border} strokeWidth="1.5" />
-          <defs><linearGradient id="clockGold" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#f6d365" /><stop offset="55%" stopColor="#d4af37" /><stop offset="100%" stopColor="#b8860b" />
-          </linearGradient></defs>
-          {Array.from({ length: 12 }, (_, i) => {
-            const rad = i * 30 * Math.PI / 180, big = i % 3 === 0;
-            return <line key={i} x1={50 + (big ? 40 : 43) * Math.sin(rad)} y1={50 - (big ? 40 : 43) * Math.cos(rad)}
-              x2={50 + 46 * Math.sin(rad)} y2={50 - 46 * Math.cos(rad)} stroke={style.fg} strokeWidth={big ? 2.4 : 1.2} opacity="0.85" />;
-          })}
-          {hand(hr * 30, 26, 4.5)}
-          {hand(min * 6, 38, 3)}
-          {hand(sec * 6, 42, 1.2, 0.7)}
-          <circle cx="50" cy="50" r="3" fill={style.fg} />
-        </svg>
-      ) : format === 'round-digital' ? (
-        <div className="backdrop-blur-sm rounded-full shadow-lg border w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] flex items-center justify-center"
-          style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
-          <div className="text-xl sm:text-3xl font-mono font-bold leading-none">
-            {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
-          </div>
-        </div>
-      ) : format === 'square-digital' ? (
-        <div className="backdrop-blur-sm rounded-xl shadow-lg border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
-          style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
-          <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
-            {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
-          </div>
-        </div>
-      ) : (
-        <div className="backdrop-blur-sm rounded-xl shadow-lg border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
-          style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
-          <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
-            {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
-          </div>
-          <div className="text-[9px] sm:text-[11px] text-center mt-1 font-mono font-bold" style={{ color: style.sub }}>
-            {time.toLocaleTimeString('en-US', { second: '2-digit' }).slice(-2)}s
-          </div>
-          <div className="text-[11px] sm:text-sm text-center mt-1 font-semibold" style={{ color: style.sub }}>
-            {time.toLocaleDateString(language, { weekday: 'short', day: 'numeric', month: 'short' })}
-          </div>
-        </div>
-      )}
+      {icon}
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
+    <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
+      example={icon} caption={t(`clock.format.${format}`)}
+      sections={[
+        { kind: 'colors', children: (
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(CLOCK_STYLES) as ClockColour[]).map(c => (
+              <button key={c} type="button" aria-pressed={colour === c} onClick={() => pickColour(c)}
+                className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-sm text-white ${colour === c ? 'border-white bg-white/15 font-semibold ring-1 ring-white' : 'border-white/30 bg-white/5'}`}>
+                <span className="h-6 w-6 rounded-full border border-white/40"
+                  style={{ background: c === 'transparent' ? 'repeating-conic-gradient(#999 0% 25%, #fff 0% 50%) 50% / 8px 8px' : CLOCK_STYLES[c].bg }} />
+                {t(`clock.colour.${c}`)}
+              </button>
+            ))}
+          </div>
+        ) },
+        { kind: 'styles', children: (
+          <StyleOptions options={CLOCK_CYCLE.map(f => ({
+            id: f, label: t(`clock.format.${f}`), selected: format === f, onPick: () => pickFormat(f),
+          }))} />
+        ) },
+      ]} />
     {/* Clock options: same big white centred window as Prayer Times
         (Radix Dialog portal), not a panel attached to the clock widget,
         so widget scale/rotation/position never shrink or clip it. */}
@@ -461,7 +545,6 @@ const normalizeRotation = (v: unknown) => typeof v === 'number' && Number.isFini
 
 // --- Book widget: original / flat (stackable) / standing spine, colour picker ---
 type BookForm = 'original' | 'flat' | 'standing';
-const BOOK_PRESETS = ['#7c4a21','#166534','#b91c1c','#1e40af','#ea580c','#7e22ce','#eab308','#111111','#f5f5f4'];
 const hexRgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const mix = (hex: string, target: number, amt: number) => {
   const [r, g, b] = hexRgb(hex);
@@ -485,13 +568,14 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
   const [colour, setColour] = useState<string>(() => {
     try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : defaultColour; } catch { return defaultColour; }
   });
-  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
+  const [showSettings, setShowSettings] = useState(false);
   const save = (f: BookForm, c: string) => { try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c })); } catch { /* ignore */ } };
   const cycleForm = () => {
     const next: BookForm = form === 'original' ? 'flat' : form === 'flat' ? 'standing' : 'original';
-    setForm(next); setShowColours(false); save(next, colour);
+    setForm(next); save(next, colour);
   };
   const pickColour = (c: string) => { setColour(c); save(form, c); };
+  const pickForm = (f: BookForm) => { setForm(f); save(f, colour); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const dark = luminance(colour) < 0.55;
@@ -502,7 +586,102 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
   const formPos = form === 'original' ? '-top-2 -left-2' : form === 'flat' ? 'top-1/2 -translate-y-1/2 -left-3' : '-top-3 left-1/2 -translate-x-1/2';
   const colourPos = form === 'original' ? '-top-2 -right-2' : form === 'flat' ? 'top-1/2 -translate-y-1/2 -right-3' : '-bottom-3 left-1/2 -translate-x-1/2';
   const formLabel = t(form === 'original' ? 'book.form.flat' : form === 'flat' ? 'book.form.standing' : 'book.form.original');
+  const icon = (
+    <>
+  {form === 'original' && (
+    <svg viewBox="0 0 80 96" className="w-14 h-[68px] sm:w-20 sm:h-24 drop-shadow-xl hover:drop-shadow-2xl transition" role="img" aria-label={name}>
+      <defs>
+        <linearGradient id={`bk-${bookId}-cover`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={mix(colour, 255, 0.32)} /><stop offset="35%" stopColor={colour} />
+          <stop offset="78%" stopColor={mix(colour, 0, 0.18)} /><stop offset="100%" stopColor={mix(colour, 0, 0.42)} />
+        </linearGradient>
+        <linearGradient id={`bk-${bookId}-pages`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#e9dfc6" /><stop offset="60%" stopColor="#f8f2df" /><stop offset="100%" stopColor="#d9cba6" />
+        </linearGradient>
+        <pattern id={`bk-${bookId}-leather`} width="5" height="5" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="1" r="0.7" fill="#ffffff" opacity="0.10" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000000" opacity="0.14" />
+        </pattern>
+      </defs>
+      <ellipse cx="42" cy="92" rx="34" ry="3.5" fill="#000" opacity="0.35" />
+      {/* page block peeking right + bottom */}
+      <path d="M12 8 L74 5 L74 86 L12 90 Z" fill={`url(#bk-${bookId}-pages)`} stroke="#c9b98f" strokeWidth="0.7" />
+      {Array.from({ length: 16 }, (_, i) => <line key={i} x1="70" y1={10 + i * 4.8} x2="73.6" y2={9.6 + i * 4.8} stroke="#cbbd97" strokeWidth="0.55" />)}
+      {/* cover */}
+      <path d="M8 4 L70 4 Q73 4 73 8 L73 84 Q73 88 69 88 L8 88 Q5 88 5 84 L5 8 Q5 4 8 4 Z" fill={`url(#bk-${bookId}-cover)`} stroke={mix(colour, 0, 0.5)} strokeWidth="1" />
+      <path d="M8 4 L70 4 Q73 4 73 8 L73 84 Q73 88 69 88 L8 88 Q5 88 5 84 L5 8 Q5 4 8 4 Z" fill={`url(#bk-${bookId}-leather)`} />
+      {/* spine hinge */}
+      <rect x="5" y="4" width="7" height="84" fill={mix(colour, 0, 0.38)} opacity="0.85" />
+      <rect x="12" y="4" width="1.4" height="84" fill="#ffffff" opacity="0.22" />
+      <rect x="13.6" y="4" width="0.8" height="84" fill="#000" opacity="0.3" />
+      {/* sheen */}
+      <path d="M18 4 L44 4 L26 88 L10 88 Z" fill="#ffffff" opacity="0.10" />
+      {/* embossed double frame + corners */}
+      <rect x="18" y="10" width="49" height="72" rx="2" fill="none" stroke={frame} strokeWidth="1.4" opacity="0.95" />
+      <rect x="20.5" y="12.5" width="44" height="67" rx="1.5" fill="none" stroke={frame} strokeWidth="0.6" opacity="0.7" />
+      {[[18,10],[67,10],[18,82],[67,82]].map(([cx,cy],i)=>(<path key={i} d={`M${cx} ${cy} l${cx<40?6:-6} 0 M${cx} ${cy} l0 ${cy<40?6:-6}`} stroke={frame} strokeWidth="1.6" fill="none" />))}
+      <text x="42.5" y="49" textAnchor="middle" fontSize="12.5" fontWeight="bold" fill={text} style={{ textShadow: '0 1px 2px rgba(0,0,0,.5)' }}>{name}</text>
+      <line x1="28" y1="55" x2="57" y2="55" stroke={frame} strokeWidth="0.8" opacity="0.8" />
+      {/* ribbon marker */}
+      <path d="M60 88 L60 95 L63 92.4 L66 95 L66 88 Z" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="0.5" />
+      {playing && <g><circle cx="66" cy="12" r="6" fill="#22c55e" className="animate-pulse" /><path d="M64 9 L69 12 L64 15 Z" fill="#fff" /></g>}
+    </svg>
+  )}
+  {form === 'flat' && (
+    <svg viewBox="0 0 128 48" className="w-24 h-9 sm:w-32 sm:h-12 drop-shadow-xl" role="img" aria-label={name}>
+      <defs>
+        <linearGradient id={`bk-${bookId}-flat`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={mix(colour, 255, 0.3)} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.35)} />
+        </linearGradient>
+        <pattern id={`bk-${bookId}-flatleather`} width="5" height="5" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="1" r="0.7" fill="#fff" opacity="0.1" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000" opacity="0.14" />
+        </pattern>
+      </defs>
+      <ellipse cx="64" cy="45" rx="58" ry="3" fill="#000" opacity="0.35" />
+      {/* bottom cover + page block */}
+      <path d="M6 30 L122 30 L118 42 Q117 45 112 45 L14 45 Q8 45 7 40 Z" fill={mix(colour, 0, 0.3)} />
+      <path d="M9 24 L120 24 L118 38 L11 38 Z" fill="#f4ecd6" stroke="#c9b98f" strokeWidth="0.7" />
+      {Array.from({ length: 7 }, (_, i) => <line key={i} x1="11" y1={26 + i * 1.8} x2="119" y2={26 + i * 1.8} stroke="#d3c39c" strokeWidth="0.6" />)}
+      {/* top cover, slight perspective */}
+      <path d="M4 22 L14 6 Q15 3 20 3 L116 3 Q122 3 123 9 L124 22 Q124 26 119 26 L9 26 Q4 26 4 22 Z" fill={`url(#bk-${bookId}-flat)`} stroke={mix(colour, 0, 0.5)} />
+      <path d="M4 22 L14 6 Q15 3 20 3 L116 3 Q122 3 123 9 L124 22 Q124 26 119 26 L9 26 Q4 26 4 22 Z" fill={`url(#bk-${bookId}-flatleather)`} />
+      <path d="M14 6 L22 6 L16 26 L8 26 Z" fill="#000" opacity="0.28" />
+      <path d="M30 3 L58 3 L44 26 L22 26 Z" fill="#fff" opacity="0.10" />
+      <rect x="26" y="7" width="88" height="15" rx="2" fill="none" stroke={frame} strokeWidth="1.1" opacity="0.85" />
+      {/* ribbon hanging front */}
+      <path d="M100 26 L100 42 L103.5 39 L107 42 L107 26 Z" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="0.5" />
+      {playing && <g><circle cx="116" cy="10" r="5.5" fill="#22c55e" className="animate-pulse" /><path d="M114.2 7.4 L118.8 10 L114.2 12.6 Z" fill="#fff" /></g>}
+    </svg>
+  )}
+  {form === 'standing' && (
+    <svg viewBox="0 0 40 96" className="w-8 h-[68px] sm:w-11 sm:h-24 drop-shadow-xl" role="img" aria-label={name}>
+      <defs>
+        <linearGradient id={`bk-${bookId}-spine`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor={mix(colour, 0, 0.48)} /><stop offset="22%" stopColor={mix(colour, 0, 0.12)} />
+          <stop offset="48%" stopColor={mix(colour, 255, 0.34)} /><stop offset="72%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.45)} />
+        </linearGradient>
+        <pattern id={`bk-${bookId}-spineleather`} width="5" height="5" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="1" r="0.7" fill="#fff" opacity="0.1" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000" opacity="0.15" />
+        </pattern>
+      </defs>
+      <ellipse cx="20" cy="93" rx="16" ry="3" fill="#000" opacity="0.35" />
+      {/* spine body (no page edge: paper isn't visible from this angle) */}
+      <path d="M8 3 L32 3 Q36 3 36 8 L36 85 Q36 90 31 90 L8 90 Q4 90 4 85 L4 8 Q4 3 8 3 Z" fill={`url(#bk-${bookId}-spine)`} stroke={mix(colour, 0, 0.5)} />
+      <path d="M8 3 L32 3 Q36 3 36 8 L36 85 Q36 90 31 90 L8 90 Q4 90 4 85 L4 8 Q4 3 8 3 Z" fill={`url(#bk-${bookId}-spineleather)`} />
+      {/* raised bands */}
+      {[14, 24, 66, 76].map(y => (
+        <g key={y}>
+          <rect x="4" y={y} width="32" height="4.6" fill={mix(colour, 0, 0.3)} opacity="0.75" />
+          <rect x="4" y={y} width="32" height="1.2" fill="#fff" opacity="0.28" />
+          <line x1="6" y1={y + 6.4} x2="34" y2={y + 6.4} stroke={frame} strokeWidth="0.9" opacity="0.9" />
+        </g>
+      ))}
+      {playing && <g><circle cx="20" cy="9" r="5.5" fill="#22c55e" className="animate-pulse" /><path d="M18.2 6.4 L22.8 9 L18.2 11.6 Z" fill="#fff" /></g>}
+    </svg>
+  )}
+    </>
+  );
   return (
+   <>
     <div data-info-label={tooltip} className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
@@ -512,119 +691,25 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleForm(); }}>
         {form === 'original' ? <Layers className="w-3 h-3" /> : form === 'flat' ? <Book className="w-3 h-3" /> : <BookOpen className="w-3 h-3" />}
       </button>
-      <button type="button" aria-label={t('book.colour')} className={`${btn} ${colourPos}`}
-        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
-        <Palette className="w-3 h-3" />
+      <button type="button" aria-label={t('widget.settings')} className={`${btn} ${colourPos}`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
+        <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
-          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
-          <div className="flex flex-wrap gap-1.5 justify-center">
-            {BOOK_PRESETS.map(c => (
-              <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
-                className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
-            ))}
-            <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
-              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
-              <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
-                className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('book.colour.custom')} />
-            </label>
-          </div>
-        </div>
-      )}
-      {form === 'original' && (
-        <svg viewBox="0 0 80 96" className="w-14 h-[68px] sm:w-20 sm:h-24 drop-shadow-xl hover:drop-shadow-2xl transition" role="img" aria-label={name}>
-          <defs>
-            <linearGradient id={`bk-${bookId}-cover`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor={mix(colour, 255, 0.32)} /><stop offset="35%" stopColor={colour} />
-              <stop offset="78%" stopColor={mix(colour, 0, 0.18)} /><stop offset="100%" stopColor={mix(colour, 0, 0.42)} />
-            </linearGradient>
-            <linearGradient id={`bk-${bookId}-pages`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#e9dfc6" /><stop offset="60%" stopColor="#f8f2df" /><stop offset="100%" stopColor="#d9cba6" />
-            </linearGradient>
-            <pattern id={`bk-${bookId}-leather`} width="5" height="5" patternUnits="userSpaceOnUse">
-              <circle cx="1" cy="1" r="0.7" fill="#ffffff" opacity="0.10" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000000" opacity="0.14" />
-            </pattern>
-          </defs>
-          <ellipse cx="42" cy="92" rx="34" ry="3.5" fill="#000" opacity="0.35" />
-          {/* page block peeking right + bottom */}
-          <path d="M12 8 L74 5 L74 86 L12 90 Z" fill={`url(#bk-${bookId}-pages)`} stroke="#c9b98f" strokeWidth="0.7" />
-          {Array.from({ length: 16 }, (_, i) => <line key={i} x1="70" y1={10 + i * 4.8} x2="73.6" y2={9.6 + i * 4.8} stroke="#cbbd97" strokeWidth="0.55" />)}
-          {/* cover */}
-          <path d="M8 4 L70 4 Q73 4 73 8 L73 84 Q73 88 69 88 L8 88 Q5 88 5 84 L5 8 Q5 4 8 4 Z" fill={`url(#bk-${bookId}-cover)`} stroke={mix(colour, 0, 0.5)} strokeWidth="1" />
-          <path d="M8 4 L70 4 Q73 4 73 8 L73 84 Q73 88 69 88 L8 88 Q5 88 5 84 L5 8 Q5 4 8 4 Z" fill={`url(#bk-${bookId}-leather)`} />
-          {/* spine hinge */}
-          <rect x="5" y="4" width="7" height="84" fill={mix(colour, 0, 0.38)} opacity="0.85" />
-          <rect x="12" y="4" width="1.4" height="84" fill="#ffffff" opacity="0.22" />
-          <rect x="13.6" y="4" width="0.8" height="84" fill="#000" opacity="0.3" />
-          {/* sheen */}
-          <path d="M18 4 L44 4 L26 88 L10 88 Z" fill="#ffffff" opacity="0.10" />
-          {/* embossed double frame + corners */}
-          <rect x="18" y="10" width="49" height="72" rx="2" fill="none" stroke={frame} strokeWidth="1.4" opacity="0.95" />
-          <rect x="20.5" y="12.5" width="44" height="67" rx="1.5" fill="none" stroke={frame} strokeWidth="0.6" opacity="0.7" />
-          {[[18,10],[67,10],[18,82],[67,82]].map(([cx,cy],i)=>(<path key={i} d={`M${cx} ${cy} l${cx<40?6:-6} 0 M${cx} ${cy} l0 ${cy<40?6:-6}`} stroke={frame} strokeWidth="1.6" fill="none" />))}
-          <text x="42.5" y="49" textAnchor="middle" fontSize="12.5" fontWeight="bold" fill={text} style={{ textShadow: '0 1px 2px rgba(0,0,0,.5)' }}>{name}</text>
-          <line x1="28" y1="55" x2="57" y2="55" stroke={frame} strokeWidth="0.8" opacity="0.8" />
-          {/* ribbon marker */}
-          <path d="M60 88 L60 95 L63 92.4 L66 95 L66 88 Z" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="0.5" />
-          {playing && <g><circle cx="66" cy="12" r="6" fill="#22c55e" className="animate-pulse" /><path d="M64 9 L69 12 L64 15 Z" fill="#fff" /></g>}
-        </svg>
-      )}
-      {form === 'flat' && (
-        <svg viewBox="0 0 128 48" className="w-24 h-9 sm:w-32 sm:h-12 drop-shadow-xl" role="img" aria-label={name}>
-          <defs>
-            <linearGradient id={`bk-${bookId}-flat`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={mix(colour, 255, 0.3)} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.35)} />
-            </linearGradient>
-            <pattern id={`bk-${bookId}-flatleather`} width="5" height="5" patternUnits="userSpaceOnUse">
-              <circle cx="1" cy="1" r="0.7" fill="#fff" opacity="0.1" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000" opacity="0.14" />
-            </pattern>
-          </defs>
-          <ellipse cx="64" cy="45" rx="58" ry="3" fill="#000" opacity="0.35" />
-          {/* bottom cover + page block */}
-          <path d="M6 30 L122 30 L118 42 Q117 45 112 45 L14 45 Q8 45 7 40 Z" fill={mix(colour, 0, 0.3)} />
-          <path d="M9 24 L120 24 L118 38 L11 38 Z" fill="#f4ecd6" stroke="#c9b98f" strokeWidth="0.7" />
-          {Array.from({ length: 7 }, (_, i) => <line key={i} x1="11" y1={26 + i * 1.8} x2="119" y2={26 + i * 1.8} stroke="#d3c39c" strokeWidth="0.6" />)}
-          {/* top cover, slight perspective */}
-          <path d="M4 22 L14 6 Q15 3 20 3 L116 3 Q122 3 123 9 L124 22 Q124 26 119 26 L9 26 Q4 26 4 22 Z" fill={`url(#bk-${bookId}-flat)`} stroke={mix(colour, 0, 0.5)} />
-          <path d="M4 22 L14 6 Q15 3 20 3 L116 3 Q122 3 123 9 L124 22 Q124 26 119 26 L9 26 Q4 26 4 22 Z" fill={`url(#bk-${bookId}-flatleather)`} />
-          <path d="M14 6 L22 6 L16 26 L8 26 Z" fill="#000" opacity="0.28" />
-          <path d="M30 3 L58 3 L44 26 L22 26 Z" fill="#fff" opacity="0.10" />
-          <rect x="26" y="7" width="88" height="15" rx="2" fill="none" stroke={frame} strokeWidth="1.1" opacity="0.85" />
-          {/* ribbon hanging front */}
-          <path d="M100 26 L100 42 L103.5 39 L107 42 L107 26 Z" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="0.5" />
-          {playing && <g><circle cx="116" cy="10" r="5.5" fill="#22c55e" className="animate-pulse" /><path d="M114.2 7.4 L118.8 10 L114.2 12.6 Z" fill="#fff" /></g>}
-        </svg>
-      )}
-      {form === 'standing' && (
-        <svg viewBox="0 0 40 96" className="w-8 h-[68px] sm:w-11 sm:h-24 drop-shadow-xl" role="img" aria-label={name}>
-          <defs>
-            <linearGradient id={`bk-${bookId}-spine`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor={mix(colour, 0, 0.48)} /><stop offset="22%" stopColor={mix(colour, 0, 0.12)} />
-              <stop offset="48%" stopColor={mix(colour, 255, 0.34)} /><stop offset="72%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.45)} />
-            </linearGradient>
-            <pattern id={`bk-${bookId}-spineleather`} width="5" height="5" patternUnits="userSpaceOnUse">
-              <circle cx="1" cy="1" r="0.7" fill="#fff" opacity="0.1" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000" opacity="0.15" />
-            </pattern>
-          </defs>
-          <ellipse cx="20" cy="93" rx="16" ry="3" fill="#000" opacity="0.35" />
-          {/* spine body (no page edge: paper isn't visible from this angle) */}
-          <path d="M8 3 L32 3 Q36 3 36 8 L36 85 Q36 90 31 90 L8 90 Q4 90 4 85 L4 8 Q4 3 8 3 Z" fill={`url(#bk-${bookId}-spine)`} stroke={mix(colour, 0, 0.5)} />
-          <path d="M8 3 L32 3 Q36 3 36 8 L36 85 Q36 90 31 90 L8 90 Q4 90 4 85 L4 8 Q4 3 8 3 Z" fill={`url(#bk-${bookId}-spineleather)`} />
-          {/* raised bands */}
-          {[14, 24, 66, 76].map(y => (
-            <g key={y}>
-              <rect x="4" y={y} width="32" height="4.6" fill={mix(colour, 0, 0.3)} opacity="0.75" />
-              <rect x="4" y={y} width="32" height="1.2" fill="#fff" opacity="0.28" />
-              <line x1="6" y1={y + 6.4} x2="34" y2={y + 6.4} stroke={frame} strokeWidth="0.9" opacity="0.9" />
-            </g>
-          ))}
-          {playing && <g><circle cx="20" cy="9" r="5.5" fill="#22c55e" className="animate-pulse" /><path d="M18.2 6.4 L22.8 9 L18.2 11.6 Z" fill="#fff" /></g>}
-        </svg>
-      )}
+      {icon}
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
+    <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
+      example={icon} caption={`${name}\n${t(`book.form.name.${form}`)}`}
+      sections={[
+        { kind: 'colors', children: <ColourSwatches label={t('book.colour')} value={colour} onPick={pickColour} /> },
+        { kind: 'styles', children: (
+          <StyleOptions options={(['original', 'flat', 'standing'] as BookForm[]).map(f => ({
+            id: f, label: t(`book.form.name.${f}`), selected: form === f, onPick: () => pickForm(f),
+          }))} />
+        ) },
+      ]} />
+   </>
   );
 };
 
@@ -645,13 +730,14 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
   const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
   const [shape, setShape] = useState<CalendarShape>(() => { const v = load(); return CALENDAR_CYCLE.includes(v.shape) ? v.shape : 'front'; });
   const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : '#b91c1c'; });
-  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
+  const [showSettings, setShowSettings] = useState(false);
   const save = (sh: CalendarShape, c: string) => { try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c })); } catch { /* ignore */ } };
   const cycleShape = () => {
     const next = CALENDAR_CYCLE[(CALENDAR_CYCLE.indexOf(shape) + 1) % CALENDAR_CYCLE.length];
-    setShape(next); setShowColours(false); save(next, colour);
+    setShape(next); save(next, colour);
   };
   const pickColour = (c: string) => { setColour(c); save(shape, c); };
+  const pickShape = (sh: CalendarShape) => { setShape(sh); save(sh, colour); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const dark = luminance(colour) < 0.55;
@@ -669,7 +755,70 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
     transformOrigin: 'center center',
     transition: 'transform 0.35s ease',
   } as React.CSSProperties);
+  const icon = (
+  <div className="relative w-14 h-[68px] sm:w-20 sm:h-24" style={{ transformStyle: 'preserve-3d' }}>
+    {/* soft shadow cast on the wall */}
+    <div aria-hidden className="absolute inset-[4px] rounded-md bg-black/35 blur-[6px]"
+      style={plane(-14, shape === 'front' ? 'translate(3px,5px)' : `translate(${shape === 'left-wall' ? 7 : -7}px,6px)`)} />
+    <svg viewBox="0 0 80 96" className="absolute inset-0 w-full h-full" style={plane(0)} role="img" aria-label={date.toLocaleDateString(language)}>
+      <defs>
+        <linearGradient id="cal-header" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={mix(colour, 255, 0.24)} /><stop offset="55%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.42)} />
+        </linearGradient>
+        <linearGradient id="cal-paper" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fffdf6" /><stop offset="70%" stopColor="#f7f1e2" /><stop offset="100%" stopColor="#e9dfc9" />
+        </linearGradient>
+        <linearGradient id="cal-ring" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#6b7280" /><stop offset="45%" stopColor="#e5e7eb" /><stop offset="100%" stopColor="#4b5563" />
+        </linearGradient>
+        {/* side shading so the receding edge reads darker, like a real wall hanging */}
+        <linearGradient id="cal-shade" x1="0" y1="0" x2="1" y2="0">
+          {shape === 'left-wall'
+            ? <><stop offset="0%" stopColor="#ffffff" stopOpacity="0.14" /><stop offset="55%" stopColor="#000000" stopOpacity="0" /><stop offset="100%" stopColor="#000000" stopOpacity="0.34" /></>
+            : shape === 'right-wall'
+            ? <><stop offset="0%" stopColor="#000000" stopOpacity="0.34" /><stop offset="45%" stopColor="#000000" stopOpacity="0" /><stop offset="100%" stopColor="#ffffff" stopOpacity="0.14" /></>
+            : <><stop offset="0%" stopColor="#000000" stopOpacity="0.06" /><stop offset="50%" stopColor="#ffffff" stopOpacity="0.05" /><stop offset="100%" stopColor="#000000" stopOpacity="0.08" /></>}
+        </linearGradient>
+      </defs>
+      {/* page thickness: thin edge peeking at bottom/right only, no sticker frame */}
+      <path d="M10 12 L70 12 Q74 12 74 17 L74 84 Q74 90 68 90 L16 90 Q10 90 10 84 Z" fill="#d9cfb4" />
+      <path d="M9 11 L69 11 Q73 11 73 16 L73 83 Q73 89 67 89 L15 89 Q9 89 9 83 Z" fill="#e7dec8" />
+      {/* main page */}
+      <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-paper)" stroke="rgba(60,45,20,0.25)" strokeWidth="0.5" />
+      {/* coloured header */}
+      <path d="M8 15 Q8 10 14 10 L66 10 Q72 10 72 15 L72 34 L8 34 Z" fill="url(#cal-header)" />
+      <path d="M14 10 L40 10 L26 34 L10 34 Z" fill="#fff" opacity="0.13" />
+      <line x1="8" y1="34" x2="72" y2="34" stroke={mix(colour, 0, 0.45)} strokeWidth="1.4" />
+      <line x1="8" y1="35.6" x2="72" y2="35.6" stroke="#d8c9a3" strokeWidth="0.8" />
+      {/* spiral rings + holes */}
+      {[16, 28, 40, 52, 64].map(cx => (
+        <g key={cx}>
+          <circle cx={cx} cy="15" r="2.4" fill={mix(colour, 0, 0.55)} />
+          <path d={`M${cx - 3.4} 15 Q${cx - 3.4} 3 ${cx} 3 Q${cx + 3.4} 3 ${cx + 3.4} 15`} fill="none" stroke="url(#cal-ring)" strokeWidth="2.6" strokeLinecap="round" />
+          <path d={`M${cx - 3.4} 15 Q${cx - 3.4} 3 ${cx} 3`} fill="none" stroke="#fff" strokeWidth="0.8" opacity="0.65" strokeLinecap="round" />
+        </g>
+      ))}
+      <text x="40" y="29" textAnchor="middle" fontSize="11" fontWeight="bold" letterSpacing="2" fill={headerText} style={{ textShadow: dark ? '0 1px 2px rgba(0,0,0,.6)' : 'none' }}>
+        {date.toLocaleDateString(language, { month: 'short' }).toUpperCase()}
+      </text>
+      {/* faint week grid */}
+      {[76, 81].map(y => <line key={y} x1="14" y1={y} x2="66" y2={y} stroke="#d9cdb0" strokeWidth="0.7" />)}
+      {[24, 34, 44, 54].map(x => <line key={x} x1={x} y1="72" x2={x} y2="84" stroke="#e2d6ba" strokeWidth="0.6" />)}
+      <text x="40" y="47" textAnchor="middle" fontSize="8.5" fill={accent} letterSpacing="1.5">
+        {date.toLocaleDateString(language, { weekday: 'short' }).toUpperCase()}
+      </text>
+      <text x="40" y="70" textAnchor="middle" fontSize="30" fontWeight="bold" fill="#292524">{date.getDate()}</text>
+      <text x="40" y="84" textAnchor="middle" fontSize="8.5" fill={accent}>{date.getFullYear()}</text>
+      {/* curled corner */}
+      <path d="M72 76 L60 88 L72 88 Z" fill="#e3d5b4" stroke="rgba(60,45,20,0.2)" strokeWidth="0.5" />
+      <path d="M72 76 L60 88 L66 82 Q70 79 72 76 Z" fill="#fffdf6" opacity="0.8" />
+      {/* perspective shading over the whole page */}
+      <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-shade)" />
+    </svg>
+  </div>
+  );
   return (
+   <>
     <div data-info-label={t('component.calendar.tooltip')} className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
@@ -679,89 +828,25 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleShape(); }}>
         {nextShape === 'left-wall' ? <PanelLeft className="w-3 h-3" /> : nextShape === 'right-wall' ? <PanelRight className="w-3 h-3" /> : <Square className="w-3 h-3" />}
       </button>
-      <button type="button" aria-label={t('calendar.colour')} className={`${btn} -top-2 -right-2`}
-        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
-        <Palette className="w-3 h-3" />
+      <button type="button" aria-label={t('widget.settings')} className={`${btn} -top-2 -right-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
+        <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
-          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
-          <div className="flex flex-wrap gap-1.5 justify-center">
-            {BOOK_PRESETS.map(c => (
-              <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
-                className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
-            ))}
-            <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
-              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
-              <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
-                className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('calendar.colour.custom')} />
-            </label>
-          </div>
-        </div>
-      )}
-      <div className="relative w-14 h-[68px] sm:w-20 sm:h-24" style={{ transformStyle: 'preserve-3d' }}>
-        {/* soft shadow cast on the wall */}
-        <div aria-hidden className="absolute inset-[4px] rounded-md bg-black/35 blur-[6px]"
-          style={plane(-14, shape === 'front' ? 'translate(3px,5px)' : `translate(${shape === 'left-wall' ? 7 : -7}px,6px)`)} />
-        <svg viewBox="0 0 80 96" className="absolute inset-0 w-full h-full" style={plane(0)} role="img" aria-label={date.toLocaleDateString(language)}>
-          <defs>
-            <linearGradient id="cal-header" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={mix(colour, 255, 0.24)} /><stop offset="55%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.42)} />
-            </linearGradient>
-            <linearGradient id="cal-paper" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#fffdf6" /><stop offset="70%" stopColor="#f7f1e2" /><stop offset="100%" stopColor="#e9dfc9" />
-            </linearGradient>
-            <linearGradient id="cal-ring" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#6b7280" /><stop offset="45%" stopColor="#e5e7eb" /><stop offset="100%" stopColor="#4b5563" />
-            </linearGradient>
-            {/* side shading so the receding edge reads darker, like a real wall hanging */}
-            <linearGradient id="cal-shade" x1="0" y1="0" x2="1" y2="0">
-              {shape === 'left-wall'
-                ? <><stop offset="0%" stopColor="#ffffff" stopOpacity="0.14" /><stop offset="55%" stopColor="#000000" stopOpacity="0" /><stop offset="100%" stopColor="#000000" stopOpacity="0.34" /></>
-                : shape === 'right-wall'
-                ? <><stop offset="0%" stopColor="#000000" stopOpacity="0.34" /><stop offset="45%" stopColor="#000000" stopOpacity="0" /><stop offset="100%" stopColor="#ffffff" stopOpacity="0.14" /></>
-                : <><stop offset="0%" stopColor="#000000" stopOpacity="0.06" /><stop offset="50%" stopColor="#ffffff" stopOpacity="0.05" /><stop offset="100%" stopColor="#000000" stopOpacity="0.08" /></>}
-            </linearGradient>
-          </defs>
-          {/* page thickness: thin edge peeking at bottom/right only, no sticker frame */}
-          <path d="M10 12 L70 12 Q74 12 74 17 L74 84 Q74 90 68 90 L16 90 Q10 90 10 84 Z" fill="#d9cfb4" />
-          <path d="M9 11 L69 11 Q73 11 73 16 L73 83 Q73 89 67 89 L15 89 Q9 89 9 83 Z" fill="#e7dec8" />
-          {/* main page */}
-          <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-paper)" stroke="rgba(60,45,20,0.25)" strokeWidth="0.5" />
-          {/* coloured header */}
-          <path d="M8 15 Q8 10 14 10 L66 10 Q72 10 72 15 L72 34 L8 34 Z" fill="url(#cal-header)" />
-          <path d="M14 10 L40 10 L26 34 L10 34 Z" fill="#fff" opacity="0.13" />
-          <line x1="8" y1="34" x2="72" y2="34" stroke={mix(colour, 0, 0.45)} strokeWidth="1.4" />
-          <line x1="8" y1="35.6" x2="72" y2="35.6" stroke="#d8c9a3" strokeWidth="0.8" />
-          {/* spiral rings + holes */}
-          {[16, 28, 40, 52, 64].map(cx => (
-            <g key={cx}>
-              <circle cx={cx} cy="15" r="2.4" fill={mix(colour, 0, 0.55)} />
-              <path d={`M${cx - 3.4} 15 Q${cx - 3.4} 3 ${cx} 3 Q${cx + 3.4} 3 ${cx + 3.4} 15`} fill="none" stroke="url(#cal-ring)" strokeWidth="2.6" strokeLinecap="round" />
-              <path d={`M${cx - 3.4} 15 Q${cx - 3.4} 3 ${cx} 3`} fill="none" stroke="#fff" strokeWidth="0.8" opacity="0.65" strokeLinecap="round" />
-            </g>
-          ))}
-          <text x="40" y="29" textAnchor="middle" fontSize="11" fontWeight="bold" letterSpacing="2" fill={headerText} style={{ textShadow: dark ? '0 1px 2px rgba(0,0,0,.6)' : 'none' }}>
-            {date.toLocaleDateString(language, { month: 'short' }).toUpperCase()}
-          </text>
-          {/* faint week grid */}
-          {[76, 81].map(y => <line key={y} x1="14" y1={y} x2="66" y2={y} stroke="#d9cdb0" strokeWidth="0.7" />)}
-          {[24, 34, 44, 54].map(x => <line key={x} x1={x} y1="72" x2={x} y2="84" stroke="#e2d6ba" strokeWidth="0.6" />)}
-          <text x="40" y="47" textAnchor="middle" fontSize="8.5" fill={accent} letterSpacing="1.5">
-            {date.toLocaleDateString(language, { weekday: 'short' }).toUpperCase()}
-          </text>
-          <text x="40" y="70" textAnchor="middle" fontSize="30" fontWeight="bold" fill="#292524">{date.getDate()}</text>
-          <text x="40" y="84" textAnchor="middle" fontSize="8.5" fill={accent}>{date.getFullYear()}</text>
-          {/* curled corner */}
-          <path d="M72 76 L60 88 L72 88 Z" fill="#e3d5b4" stroke="rgba(60,45,20,0.2)" strokeWidth="0.5" />
-          <path d="M72 76 L60 88 L66 82 Q70 79 72 76 Z" fill="#fffdf6" opacity="0.8" />
-          {/* perspective shading over the whole page */}
-          <path d="M8 10 L68 10 Q72 10 72 15 L72 82 Q72 88 66 88 L14 88 Q8 88 8 82 Z" fill="url(#cal-shade)" />
-        </svg>
-      </div>
+      {icon}
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
+    <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
+      example={icon} caption={t(`calendar.shape.${shape}`)}
+      sections={[
+        { kind: 'colors', children: <ColourSwatches label={t('calendar.colour')} value={colour} onPick={pickColour} /> },
+        { kind: 'styles', children: (
+          <StyleOptions options={CALENDAR_CYCLE.map(sh => ({
+            id: sh, label: t(`calendar.shape.${sh}`), selected: shape === sh, onPick: () => pickShape(sh),
+          }))} />
+        ) },
+      ]} />
+   </>
   );
 };
 
@@ -819,15 +904,14 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   const [rolledPattern, setRolledPattern] = useState<RolledPattern>(() => { const v = load(); return ROLLED_PATTERNS.includes(v.rolledPattern) ? v.rolledPattern : 'flowers'; });
   const [rectPattern, setRectPattern] = useState<RectPattern>(() => { const v = load(); return RECT_PATTERNS.includes(v.rectPattern) ? v.rectPattern : 'classic'; });
   const [archPattern, setArchPattern] = useState<ArchPattern>(() => { const v = load(); return ARCH_PATTERNS.includes(v.archPattern) ? v.archPattern : 'classic'; });
-  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
-  const { showColours: showPatterns, setShowColours: setShowPatterns, popoverRef: patternPopoverRef, triggerRef: patternTriggerRef } = useColourPopover();
+  const [showSettings, setShowSettings] = useState(false);
   const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean, rp: RolledPattern = rolledPattern, rect: RectPattern = rectPattern, arch: ArchPattern = archPattern) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu, rolledPattern: rp, rectPattern: rect, archPattern: arch })); } catch { /* ignore */ } };
-  const cycleDesign = () => {
-    const next = MAT_CYCLE[(MAT_CYCLE.indexOf(design) + 1) % MAT_CYCLE.length];
+  const pickDesign = (next: MatDesign) => {
     const c = custom ? colour : MAT_DEFAULTS[next];
     const pc = patternCustom ? patternColour : MAT_PATTERN_DEFAULTS[next];
-    setDesign(next); setColour(c); setPatternColour(pc); setShowColours(false); setShowPatterns(false); save(next, c, custom, pc, patternCustom);
+    setDesign(next); setColour(c); setPatternColour(pc); save(next, c, custom, pc, patternCustom);
   };
+  const cycleDesign = () => pickDesign(MAT_CYCLE[(MAT_CYCLE.indexOf(design) + 1) % MAT_CYCLE.length]);
   const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true, patternColour, patternCustom); };
   const pickPatternColour = (c: string) => { setPatternColour(c); setPatternCustom(true); save(design, colour, custom, c, true); };
   const pickRolledPattern = (rp: RolledPattern) => { setRolledPattern(rp); save(design, colour, custom, patternColour, patternCustom, rp); };
@@ -1021,7 +1105,8 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
           ))}
           {style === 'triangles' && <>{crescentAt(30, 20, 5, pat)}{star5(38, 15, 2.6, pat)}</>}
           {style === 'stars' && <>{star5(32, 18, 4.6, pat)}{star5(21, 24, 3, patSoft)}{star5(43, 24, 3, patSoft)}</>}
-          {style === 'crescent' && <>{crescentAt(29, 26, 8, pat)}{star5(41, 19, 3.6, pat)}{star5(20, 48, 2.6, patSoft)}{star5(44, 48, 2.6, patSoft)}{star8(32, 76, 5, patSoft)}</>}
+          {/* No stars on this one: flat centre, crescent only */}
+          {style === 'crescent' && crescentAt(29, 26, 8, pat)}
           {style === 'medallion' && (<>
             {flowerAt(32, 52, 13, 'med')}
             {star8(32, 52, 4.4, lace)}
@@ -1043,12 +1128,115 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         </g>
         <path d={inner} fill="none" stroke={pat} strokeWidth="1.4" />
         <circle cx="32" cy="4" r="2.2" fill={deep} />
-        {fringe(8, 56, 120, 6, patSoft)}
+        {/* No fringe threads under the arch mat */}
       </svg>
     );
   };
 
+  // Rolled mat artwork, reusable for the room widget and for the
+  // example in the centred pattern/colour screen (unique SVG ids).
+  const rolledMat = (uid: string, className: string) => (
+    <svg viewBox="0 0 128 64" className={`${className} drop-shadow-lg`} role="img" aria-label={tooltip}>
+      <defs>
+        <linearGradient id={`${uid}-roll`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={light} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={deep} />
+        </linearGradient>
+        <linearGradient id={`${uid}-shade`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.28" />
+          <stop offset="32%" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="78%" stopColor="#000000" stopOpacity="0" />
+          <stop offset="100%" stopColor="#000000" stopOpacity="0.20" />
+        </linearGradient>
+        <clipPath id={`${uid}-body`}><path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" /></clipPath>
+        {rolledPatternDef(rolledPattern, `${uid}-pattern`)}
+      </defs>
+      {/* Rolled mat: oval cylinder fully covered in pink flowers + white
+          lace arabesque like the reference — no empty middle, no bow/strings.
+          The colour picker recolours the base; flowers/lace stay visible. */}
+      <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill={`url(#${uid}-roll)`} stroke={deep} strokeWidth="1.6" />
+      <g clipPath={`url(#${uid}-body)`}>
+        {rolledPattern === 'flowers' && (<>
+        {/* Dusty-pink floral bands at both ends, as in the reference */}
+        <rect x="22" y="8" width="18" height="48" fill={patSoft} fillOpacity="0.55" />
+        <rect x="102" y="8" width="20" height="48" fill={patSoft} fillOpacity="0.55" />
+        {/* White lace arabesque medallions spanning the whole roll */}
+        {[40, 66, 92].map(cx => (
+          <g key={cx} fill={lace} fillOpacity="0.16" stroke={lace} strokeOpacity="0.95" style={{ filter: 'drop-shadow(0 0 1.2px rgba(90,40,60,0.55))' }}>
+            <path d={`M${cx} 9 Q${cx + 13} 16 ${cx + 12} 32 Q${cx + 13} 48 ${cx} 55 Q${cx - 13} 48 ${cx - 12} 32 Q${cx - 13} 16 ${cx} 9 Z`} strokeWidth="1.7" />
+            <path d={`M${cx} 14 Q${cx + 9} 20 ${cx + 8.5} 32 Q${cx + 9} 44 ${cx} 50 Q${cx - 9} 44 ${cx - 8.5} 32 Q${cx - 9} 20 ${cx} 14 Z`} fill="none" strokeWidth="1" strokeOpacity="0.8" />
+            <circle cx={cx} cy="32" r="2.4" fillOpacity="0.35" strokeWidth="0.9" />
+            {[18, 25, 39, 46].map(cy => <circle key={cy} cx={cx} cy={cy} r="1.5" fillOpacity="0.3" strokeWidth="0.8" />)}
+          </g>
+        ))}
+        {/* Scalloped lace seams between the medallions */}
+        {[53, 79].map(x => (
+          <path key={x} d={`M${x} 8 q4 6 0 12 q-4 6 0 12 q4 6 0 12 q-4 6 0 12`} fill="none" stroke={lace} strokeOpacity="0.85" strokeWidth="1.3" />
+        ))}
+        {/* Dense pink flowers + sage leaves over every part of the roll */}
+        {[16, 32, 48].map((cy, row) =>
+          [28, 44, 60, 76, 92, 108].map((baseX, col) => {
+            const cx = baseX + (row % 2 ? 8 : 0);
+            const petal = petalShades[(row + col) % 3];
+            return (
+              <g key={`${row}-${col}`}>
+                <ellipse cx={cx - 6} cy={cy + 4} rx="4.4" ry="2" fill="#8fae94" fillOpacity="0.9" transform={`rotate(-32 ${cx - 6} ${cy + 4})`} />
+                <ellipse cx={cx + 6} cy={cy - 4} rx="4.4" ry="2" fill="#a7c2a4" fillOpacity="0.9" transform={`rotate(-32 ${cx + 6} ${cy - 4})`} />
+                {[0, 72, 144, 216, 288].map(a => (
+                  <circle key={a} cx={cx + 3.4 * Math.cos(a * Math.PI / 180)} cy={cy + 3.4 * Math.sin(a * Math.PI / 180)}
+                    r="3.1" fill={petal} stroke="#ffffff" strokeOpacity="0.65" strokeWidth="0.7" />
+                ))}
+                <circle cx={cx} cy={cy} r="1.9" fill={lace} stroke="#ffffff" strokeOpacity="0.8" strokeWidth="0.6" />
+              </g>
+            );
+          })
+        )}
+        {/* Tiny buds + cute gold sparkle stars in the gaps */}
+        {[[36, 24], [52, 40], [68, 24], [84, 40], [100, 24], [116, 40], [36, 40], [100, 40]].map(([cx, cy]) => (
+          <g key={`${cx}-${cy}`}>
+            <circle cx={cx} cy={cy} r="2" fill={patternColour} stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.6" />
+            <circle cx={cx} cy={cy} r="0.8" fill="#fff3f8" />
+          </g>
+        ))}
+        {[[47, 15], [73, 49], [99, 15], [60, 32], [86, 32]].map(([cx, cy]) => (
+          <path key={`${cx}-${cy}`} d={`M${cx} ${cy - 3.4} Q${cx + 0.9} ${cy - 0.9} ${cx + 3.4} ${cy} Q${cx + 0.9} ${cy + 0.9} ${cx} ${cy + 3.4} Q${cx - 0.9} ${cy + 0.9} ${cx - 3.4} ${cy} Q${cx - 0.9} ${cy - 0.9} ${cx} ${cy - 3.4} Z`}
+            fill={pat} stroke="#ffffff" strokeOpacity="0.75" strokeWidth="0.5" />
+        ))}
+        </>)}
+        {rolledPattern !== 'flowers' && rolledPattern !== 'none' && (
+          <rect x="16" y="8" width="108" height="48" fill={`url(#${uid}-pattern)`} />
+        )}
+        {/* Cylindrical shading over the pattern */}
+        <rect x="16" y="8" width="108" height="48" fill={`url(#${uid}-shade)`} />
+      </g>
+      <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill="none" stroke={deep} strokeWidth="1.6" />
+      {/* Oval rolled end with spiral + floral dots */}
+      <ellipse cx="16" cy="32" rx="9" ry="24" fill={light} stroke={deep} strokeWidth="1.6" />
+      {rolledPattern !== 'flowers' && rolledPattern !== 'none' && (
+        <ellipse cx="16" cy="32" rx="9" ry="24" fill={`url(#${uid}-pattern)`} />
+      )}
+      <ellipse cx="16" cy="32" rx="6" ry="17" fill="none" stroke={rolledPattern === 'none' ? deep : patternColour} strokeOpacity="0.85" strokeWidth="1.6" />
+      <ellipse cx="16" cy="32" rx="3" ry="9.5" fill="none" stroke={deep} strokeWidth="1.4" />
+      <ellipse cx="16" cy="32" rx="1.2" ry="4" fill={rolledPattern === 'none' ? deep : patternColour} />
+      {rolledPattern === 'flowers' && [[13, 16], [19, 24], [13, 40], [19, 48]].map(([cx, cy]) => (
+        <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" fill={patternColour} stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.5" />
+      ))}
+    </svg>
+  );
+
+  // Live example for the left of the centred settings screen:
+  // exactly how the mat in the room looks with the current choices.
+  const matExample = design === 'ornate' ? (
+    <div className="w-20 h-40 sm:w-24 sm:h-48">{rectMat(rectPattern, 'mat-example-rect')}</div>
+  ) : design === 'quilted' ? (
+    <div className="w-20 h-40 sm:w-24 sm:h-48">{archMat(archPattern, 'mat-example-arch')}</div>
+  ) : (
+    rolledMat('mat-example', 'w-32 h-16 sm:w-48 sm:h-24')
+  );
+  const patternName = design === 'rolled' ? t(`mat.pattern.${rolledPattern}`)
+    : design === 'ornate' ? t(`mat.pattern.rect.${rectPattern}`) : t(`mat.pattern.arch.${archPattern}`);
+
   return (
+   <>
     <div data-info-label={tooltip} className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
@@ -1058,76 +1246,10 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleDesign(); }}>
         <Layers className="w-3 h-3" />
       </button>
-      <button type="button" aria-label={t('mat.colour')} className={`${btn} -top-2 -right-2`}
-        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowPatterns(false); setShowColours(v => !v); }}>
-        <Palette className="w-3 h-3" />
+      <button type="button" aria-label={t('widget.settings')} className={`${btn} -top-2 -right-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
+        <SlidersHorizontal className="w-3 h-3" />
       </button>
-      <button type="button" aria-label={t('mat.pattern')} title={t('mat.pattern')} className={`${btn} -bottom-2 -left-2`}
-        ref={patternTriggerRef} onMouseDown={stop} onTouchStart={touchStop}
-        onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(false); setShowPatterns(v => !v); }}>
-        <Shapes className="w-3 h-3" />
-      </button>
-      {showPatterns && (
-        <div ref={patternPopoverRef} className={`widget-popover absolute left-0 bottom-full mb-3 z-50 ${design === 'rolled' ? 'w-72' : 'w-64'} max-w-[calc(100vw-1rem)] bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl`}
-          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
-          <div className="text-white text-[11px] font-semibold text-center mb-1.5">{t('mat.pattern')}</div>
-          {design === 'rolled' ? (
-            <div className="grid grid-cols-8 gap-1.5">
-              {ROLLED_PATTERNS.map(id => (
-                <button key={id} type="button" aria-label={t(`mat.pattern.${id}`)} title={t(`mat.pattern.${id}`)}
-                  aria-pressed={rolledPattern === id} onClick={() => pickRolledPattern(id)}
-                  className={`h-8 rounded-md overflow-hidden border ${rolledPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
-                  {rolledPatternPreview(id)}
-                </button>
-              ))}
-            </div>
-          ) : design === 'ornate' ? (
-            <div className="grid grid-cols-6 gap-1.5">
-              {RECT_PATTERNS.map(id => (
-                <button key={id} type="button" aria-label={t(`mat.pattern.rect.${id}`)} title={t(`mat.pattern.rect.${id}`)}
-                  aria-pressed={rectPattern === id} onClick={() => pickRectPattern(id)}
-                  className={`h-16 rounded-md overflow-hidden border bg-white/5 ${rectPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
-                  <span className="block w-7 h-14 mx-auto mt-1">{rectMat(id, `mat-rect-prev-${id}`)}</span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-6 gap-1.5">
-              {ARCH_PATTERNS.map(id => (
-                <button key={id} type="button" aria-label={t(`mat.pattern.arch.${id}`)} title={t(`mat.pattern.arch.${id}`)}
-                  aria-pressed={archPattern === id} onClick={() => pickArchPattern(id)}
-                  className={`h-16 rounded-md overflow-hidden border bg-white/5 ${archPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
-                  <span className="block w-7 h-14 mx-auto mt-1">{archMat(id, `mat-arch-prev-${id}`)}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-48 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
-          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
-          {([
-            { label: t('mat.colour.mat'), value: colour, pick: pickColour },
-            { label: t('mat.colour.pattern'), value: patternColour, pick: pickPatternColour },
-          ]).map(section => (
-            <div key={section.label} className="mb-2 last:mb-0">
-              <div className="text-white text-[11px] font-semibold text-center mb-1">{section.label}</div>
-              <div className="flex flex-wrap gap-1.5 justify-center">
-                {BOOK_PRESETS.map(c => (
-                  <button key={c} type="button" aria-label={`${section.label} ${c}`} onClick={() => section.pick(c)}
-                    className={`w-6 h-6 rounded-full border ${section.value.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
-                ))}
-                <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
-                  style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
-                  <input type="color" value={section.value} onChange={e => section.pick(e.target.value)}
-                    className="absolute inset-0 opacity-0 cursor-pointer" aria-label={`${section.label} ${t('book.colour.custom')}`} />
-                </label>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
       {design === 'ornate' && (
         <div className="w-11 h-[88px] sm:w-16 sm:h-32 drop-shadow-lg" role="img" aria-label={tooltip}>
           {rectMat(rectPattern, 'mat-rect-main')}
@@ -1138,96 +1260,63 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
           {archMat(archPattern, 'mat-arch-main')}
         </div>
       )}
-      {design === 'rolled' && (
-        <svg viewBox="0 0 128 64" className="w-[88px] h-11 sm:w-32 sm:h-16 drop-shadow-lg" role="img" aria-label={tooltip}>
-          <defs>
-            <linearGradient id="matRoll" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={light} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={deep} />
-            </linearGradient>
-            <linearGradient id="matRollShade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.28" />
-              <stop offset="32%" stopColor="#ffffff" stopOpacity="0" />
-              <stop offset="78%" stopColor="#000000" stopOpacity="0" />
-              <stop offset="100%" stopColor="#000000" stopOpacity="0.20" />
-            </linearGradient>
-            <clipPath id="matRollBody"><path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" /></clipPath>
-            {rolledPatternDef(rolledPattern, 'matRolledPattern')}
-          </defs>
-          {/* Rolled mat: oval cylinder fully covered in pink flowers + white
-              lace arabesque like the reference — no empty middle, no bow/strings.
-              The colour picker recolours the base; flowers/lace stay visible. */}
-          <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill="url(#matRoll)" stroke={deep} strokeWidth="1.6" />
-          <g clipPath="url(#matRollBody)">
-            {rolledPattern === 'flowers' && (<>
-            {/* Dusty-pink floral bands at both ends, as in the reference */}
-            <rect x="22" y="8" width="18" height="48" fill={patSoft} fillOpacity="0.55" />
-            <rect x="102" y="8" width="20" height="48" fill={patSoft} fillOpacity="0.55" />
-            {/* White lace arabesque medallions spanning the whole roll */}
-            {[40, 66, 92].map(cx => (
-              <g key={cx} fill={lace} fillOpacity="0.16" stroke={lace} strokeOpacity="0.95" style={{ filter: 'drop-shadow(0 0 1.2px rgba(90,40,60,0.55))' }}>
-                <path d={`M${cx} 9 Q${cx + 13} 16 ${cx + 12} 32 Q${cx + 13} 48 ${cx} 55 Q${cx - 13} 48 ${cx - 12} 32 Q${cx - 13} 16 ${cx} 9 Z`} strokeWidth="1.7" />
-                <path d={`M${cx} 14 Q${cx + 9} 20 ${cx + 8.5} 32 Q${cx + 9} 44 ${cx} 50 Q${cx - 9} 44 ${cx - 8.5} 32 Q${cx - 9} 20 ${cx} 14 Z`} fill="none" strokeWidth="1" strokeOpacity="0.8" />
-                <circle cx={cx} cy="32" r="2.4" fillOpacity="0.35" strokeWidth="0.9" />
-                {[18, 25, 39, 46].map(cy => <circle key={cy} cx={cx} cy={cy} r="1.5" fillOpacity="0.3" strokeWidth="0.8" />)}
-              </g>
-            ))}
-            {/* Scalloped lace seams between the medallions */}
-            {[53, 79].map(x => (
-              <path key={x} d={`M${x} 8 q4 6 0 12 q-4 6 0 12 q4 6 0 12 q-4 6 0 12`} fill="none" stroke={lace} strokeOpacity="0.85" strokeWidth="1.3" />
-            ))}
-            {/* Dense pink flowers + sage leaves over every part of the roll */}
-            {[16, 32, 48].map((cy, row) =>
-              [28, 44, 60, 76, 92, 108].map((baseX, col) => {
-                const cx = baseX + (row % 2 ? 8 : 0);
-                const petal = petalShades[(row + col) % 3];
-                return (
-                  <g key={`${row}-${col}`}>
-                    <ellipse cx={cx - 6} cy={cy + 4} rx="4.4" ry="2" fill="#8fae94" fillOpacity="0.9" transform={`rotate(-32 ${cx - 6} ${cy + 4})`} />
-                    <ellipse cx={cx + 6} cy={cy - 4} rx="4.4" ry="2" fill="#a7c2a4" fillOpacity="0.9" transform={`rotate(-32 ${cx + 6} ${cy - 4})`} />
-                    {[0, 72, 144, 216, 288].map(a => (
-                      <circle key={a} cx={cx + 3.4 * Math.cos(a * Math.PI / 180)} cy={cy + 3.4 * Math.sin(a * Math.PI / 180)}
-                        r="3.1" fill={petal} stroke="#ffffff" strokeOpacity="0.65" strokeWidth="0.7" />
-                    ))}
-                    <circle cx={cx} cy={cy} r="1.9" fill={lace} stroke="#ffffff" strokeOpacity="0.8" strokeWidth="0.6" />
-                  </g>
-                );
-              })
-            )}
-            {/* Tiny buds + cute gold sparkle stars in the gaps */}
-            {[[36, 24], [52, 40], [68, 24], [84, 40], [100, 24], [116, 40], [36, 40], [100, 40]].map(([cx, cy]) => (
-              <g key={`${cx}-${cy}`}>
-                <circle cx={cx} cy={cy} r="2" fill={patternColour} stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.6" />
-                <circle cx={cx} cy={cy} r="0.8" fill="#fff3f8" />
-              </g>
-            ))}
-            {[[47, 15], [73, 49], [99, 15], [60, 32], [86, 32]].map(([cx, cy]) => (
-              <path key={`${cx}-${cy}`} d={`M${cx} ${cy - 3.4} Q${cx + 0.9} ${cy - 0.9} ${cx + 3.4} ${cy} Q${cx + 0.9} ${cy + 0.9} ${cx} ${cy + 3.4} Q${cx - 0.9} ${cy + 0.9} ${cx - 3.4} ${cy} Q${cx - 0.9} ${cy - 0.9} ${cx} ${cy - 3.4} Z`}
-                fill={pat} stroke="#ffffff" strokeOpacity="0.75" strokeWidth="0.5" />
-            ))}
-            </>)}
-            {rolledPattern !== 'flowers' && rolledPattern !== 'none' && (
-              <rect x="16" y="8" width="108" height="48" fill="url(#matRolledPattern)" />
-            )}
-            {/* Cylindrical shading over the pattern */}
-            <rect x="16" y="8" width="108" height="48" fill="url(#matRollShade)" />
-          </g>
-          <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill="none" stroke={deep} strokeWidth="1.6" />
-          {/* Oval rolled end with spiral + floral dots */}
-          <ellipse cx="16" cy="32" rx="9" ry="24" fill={light} stroke={deep} strokeWidth="1.6" />
-          {rolledPattern !== 'flowers' && rolledPattern !== 'none' && (
-            <ellipse cx="16" cy="32" rx="9" ry="24" fill="url(#matRolledPattern)" />
-          )}
-          <ellipse cx="16" cy="32" rx="6" ry="17" fill="none" stroke={rolledPattern === 'none' ? deep : patternColour} strokeOpacity="0.85" strokeWidth="1.6" />
-          <ellipse cx="16" cy="32" rx="3" ry="9.5" fill="none" stroke={deep} strokeWidth="1.4" />
-          <ellipse cx="16" cy="32" rx="1.2" ry="4" fill={rolledPattern === 'none' ? deep : patternColour} />
-          {rolledPattern === 'flowers' && [[13, 16], [19, 24], [13, 40], [19, 48]].map(([cx, cy]) => (
-            <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" fill={patternColour} stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.5" />
-          ))}
-        </svg>
-      )}
+      {design === 'rolled' && rolledMat('mat-rolled-main', 'w-[88px] h-11 sm:w-32 sm:h-16')}
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
+    <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
+      example={matExample}
+      caption={`${t(`mat.design.${design}`)}\n${patternName}`}
+      sections={[
+        { kind: 'patterns', children: (
+    design === 'rolled' ? (
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+        {ROLLED_PATTERNS.map(id => (
+          <button key={id} type="button" aria-label={t(`mat.pattern.${id}`)} title={t(`mat.pattern.${id}`)}
+            aria-pressed={rolledPattern === id} onClick={() => pickRolledPattern(id)}
+            className={`flex h-14 flex-col overflow-hidden rounded-md border ${rolledPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
+            <span className="block min-h-0 w-full flex-1">{rolledPatternPreview(id)}</span>
+            <span className="w-full truncate px-0.5 pb-0.5 text-[10px] leading-tight text-white">{t(`mat.pattern.${id}`)}</span>
+          </button>
+        ))}
+      </div>
+    ) : design === 'ornate' ? (
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {RECT_PATTERNS.map(id => (
+          <button key={id} type="button" aria-label={t(`mat.pattern.rect.${id}`)} title={t(`mat.pattern.rect.${id}`)}
+            aria-pressed={rectPattern === id} onClick={() => pickRectPattern(id)}
+            className={`flex h-28 flex-col items-center gap-1 overflow-hidden rounded-md border bg-white/5 p-1 ${rectPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
+            <span className="block h-20 w-10">{rectMat(id, `mat-rect-prev-${id}`)}</span>
+            <span className="line-clamp-2 text-center text-[10px] leading-tight text-white">{t(`mat.pattern.rect.${id}`)}</span>
+          </button>
+        ))}
+      </div>
+    ) : (
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {ARCH_PATTERNS.map(id => (
+          <button key={id} type="button" aria-label={t(`mat.pattern.arch.${id}`)} title={t(`mat.pattern.arch.${id}`)}
+            aria-pressed={archPattern === id} onClick={() => pickArchPattern(id)}
+            className={`flex h-28 flex-col items-center gap-1 overflow-hidden rounded-md border bg-white/5 p-1 ${archPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
+            <span className="block h-20 w-10">{archMat(id, `mat-arch-prev-${id}`)}</span>
+            <span className="line-clamp-2 text-center text-[10px] leading-tight text-white">{t(`mat.pattern.arch.${id}`)}</span>
+          </button>
+        ))}
+      </div>
+    )
+        ) },
+        { kind: 'colors', children: (
+          <div className="space-y-5">
+            <ColourSwatches label={t('mat.colour.mat')} value={colour} onPick={pickColour} />
+            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} onPick={pickPatternColour} />
+          </div>
+        ) },
+        { kind: 'styles', children: (
+          <StyleOptions options={MAT_CYCLE.map(d => ({
+            id: d, label: t(`mat.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
+          }))} />
+        ) },
+      ]} />
+   </>
   );
 };
 
@@ -1261,17 +1350,17 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
   const [custom, setCustom] = useState<boolean>(() => load().custom === true);
   const [count, setCount] = useState<number>(() => num(load().count));
   const [record, setRecord] = useState<number>(() => Math.max(num(load().record), num(load().count)));
-  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
+  const [showSettings, setShowSettings] = useState(false);
   const [showExamples, setShowExamples] = useState(false);
   const [showRecord, setShowRecord] = useState(false);
   const save = (d: DhikrDesign, c: string, cu: boolean, n: number, r: number) => {
     try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, count: n, record: r })); } catch { /* ignore */ }
   };
-  const cycleDesign = () => {
-    const next = DHIKR_CYCLE[(DHIKR_CYCLE.indexOf(design) + 1) % DHIKR_CYCLE.length];
+  const pickDesign = (next: DhikrDesign) => {
     const c = custom ? colour : DHIKR_DEFAULTS[next];
-    setDesign(next); setColour(c); setShowColours(false); save(next, c, custom, count, record);
+    setDesign(next); setColour(c); save(next, c, custom, count, record);
   };
+  const cycleDesign = () => pickDesign(DHIKR_CYCLE[(DHIKR_CYCLE.indexOf(design) + 1) % DHIKR_CYCLE.length]);
   const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true, count, record); };
   const increment = () => {
     const n = count + 1, r = Math.max(record, n);
@@ -1422,30 +1511,24 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleDesign(); }}>
         <Layers className="w-3 h-3" />
       </button>
-      <button type="button" aria-label={t('dhikr.colour')} className={`${btn} -top-2 -right-2`}
-        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
-        <Palette className="w-3 h-3" />
+      <button type="button" aria-label={t('widget.settings')} className={`${btn} -top-2 -right-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
+        <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
-          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
-          <div className="flex flex-wrap gap-1.5 justify-center">
-            {BOOK_PRESETS.map(c => (
-              <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
-                className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
-            ))}
-            <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
-              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
-              <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
-                className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('book.colour.custom')} />
-            </label>
-          </div>
-        </div>
-      )}
       {icon}
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
+    <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
+      example={icon} caption={t(`dhikr.design.${design}`)}
+      sections={[
+        { kind: 'colors', children: <ColourSwatches label={t('dhikr.colour')} value={colour} onPick={pickColour} /> },
+        { kind: 'styles', children: (
+          <StyleOptions options={DHIKR_CYCLE.map(d => ({
+            id: d, label: t(`dhikr.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
+          }))} />
+        ) },
+      ]} />
     {isOpen && (
       <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={t('dhikr.title')}>
         <div className="w-full max-w-xs rounded-3xl bg-[#0d2422]/95 border border-teal-200/20 shadow-2xl p-4" onClick={stop}>
@@ -1532,13 +1615,13 @@ const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onR
   const [design, setDesign] = useState<SoundDesign>(() => { const v = load(); return SOUND_CYCLE.includes(v.design) ? v.design : 'headphones'; });
   const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : SOUND_DEFAULTS[SOUND_CYCLE.includes(v.design) ? v.design as SoundDesign : 'headphones']; });
   const [custom, setCustom] = useState<boolean>(() => load().custom === true);
-  const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
+  const [showSettings, setShowSettings] = useState(false);
   const save = (d: SoundDesign, c: string, cu: boolean) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu })); } catch { /* ignore */ } };
-  const cycleDesign = () => {
-    const next = SOUND_CYCLE[(SOUND_CYCLE.indexOf(design) + 1) % SOUND_CYCLE.length];
+  const pickDesign = (next: SoundDesign) => {
     const c = custom ? colour : SOUND_DEFAULTS[next];
-    setDesign(next); setColour(c); setShowColours(false); save(next, c, custom);
+    setDesign(next); setColour(c); save(next, c, custom);
   };
+  const cycleDesign = () => pickDesign(SOUND_CYCLE[(SOUND_CYCLE.indexOf(design) + 1) % SOUND_CYCLE.length]);
   const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
@@ -1733,6 +1816,7 @@ const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onR
   );
 
   return (
+   <>
     <div data-info-label={t('component.sound.tooltip')} className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
@@ -1742,30 +1826,25 @@ const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onR
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleDesign(); }}>
         <Layers className="w-3 h-3" />
       </button>
-      <button type="button" aria-label={t('sound.colour')} className={`${btn} -top-2 -right-2`}
-        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
-        <Palette className="w-3 h-3" />
+      <button type="button" aria-label={t('widget.settings')} className={`${btn} -top-2 -right-2`}
+        onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
+        <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
-          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
-          <div className="flex flex-wrap gap-1.5 justify-center">
-            {BOOK_PRESETS.map(c => (
-              <button key={c} type="button" aria-label={c} onClick={() => pickColour(c)}
-                className={`w-6 h-6 rounded-full border ${colour.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`} style={{ background: c }} />
-            ))}
-            <label className="w-6 h-6 rounded-full border border-white/40 cursor-pointer overflow-hidden relative"
-              style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
-              <input type="color" value={colour} onChange={e => pickColour(e.target.value)}
-                className="absolute inset-0 opacity-0 cursor-pointer" aria-label={t('book.colour.custom')} />
-            </label>
-          </div>
-        </div>
-      )}
       {icon}
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
+    <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
+      example={icon} caption={t(`sound.design.${design}`)}
+      sections={[
+        { kind: 'colors', children: <ColourSwatches label={t('sound.colour')} value={colour} onPick={pickColour} /> },
+        { kind: 'styles', children: (
+          <StyleOptions options={SOUND_CYCLE.map(d => ({
+            id: d, label: t(`sound.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
+          }))} />
+        ) },
+      ]} />
+   </>
   );
 };
 
