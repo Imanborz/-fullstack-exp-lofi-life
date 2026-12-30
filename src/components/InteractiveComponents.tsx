@@ -891,8 +891,8 @@ type ArchPattern = 'classic' | 'triangles' | 'floral' | 'stars' | 'crescent' | '
 // from the left / right side (long side across the view, head end
 // pointing left / right). Depth (0-100) is how strongly the ground
 // plane tilts away; it is draggable in the settings screen and by
-// dragging the mat's bottom-left handle (sideways = viewpoint,
-// up/down = depth).
+// dragging the mat's bottom-left handle (first movement locks the
+// axis: sideways = viewpoint only, up/down = depth only).
 type MatPov = 'above' | 'behind' | 'left' | 'right';
 const MAT_POVS: MatPov[] = ['above', 'behind', 'left', 'right'];
 const MAT_POV_AROUND: MatPov[] = ['left', 'behind', 'right'];
@@ -937,14 +937,18 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
     if (pov !== matPov) setMatPov(pov);
     setMatDepth(d); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, d);
   };
-  // Draggable perspective handle (bottom-left of an unrolled mat):
-  // drag sideways to move the viewpoint around the mat
-  // (left <-> behind <-> right), drag up/down for depth.
-  const povDragRef = useRef<{ x: number; y: number; depth: number; around: number } | null>(null);
+  // Draggable perspective handle (bottom-left of an unrolled mat).
+  // The FIRST movement of each press locks the drag to one axis for
+  // the whole press: sideways first = viewpoint only
+  // (left <-> behind <-> right), up/down first = depth only. The
+  // other axis is ignored completely until release, even if the
+  // pointer then wanders or circles, so a tall depth drag can never
+  // jump into a side view (and vice versa).
+  const povDragRef = useRef<{ x: number; y: number; depth: number; around: number; pov: MatPov; axis: 'x' | 'y' | null } | null>(null);
   const povDragStart = (e: React.PointerEvent) => {
     e.stopPropagation(); e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    povDragRef.current = { x: e.clientX, y: e.clientY, depth: matDepth,
+    povDragRef.current = { x: e.clientX, y: e.clientY, depth: matDepth, pov: matPov, axis: null,
       around: Math.max(0, MAT_POV_AROUND.indexOf(matPov === 'above' ? 'behind' : matPov)) };
     revealControls(e.currentTarget as HTMLElement);
   };
@@ -952,10 +956,26 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
     const start = povDragRef.current;
     if (!start) return;
     e.stopPropagation(); e.preventDefault();
-    const pov = MAT_POV_AROUND[Math.min(2, Math.max(0, Math.round(start.around + (e.clientX - start.x) / 56)))];
-    const depth = Math.min(100, Math.max(0, Math.round(start.depth + (start.y - e.clientY) * 0.5)));
-    setMatPov(pov); setMatDepth(depth);
-    save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, depth);
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (!start.axis) {
+      // Wait for a clear first movement, then lock to its dominant axis.
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
+      start.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    }
+    if (start.axis === 'x') {
+      // Sideways only: viewpoint changes, depth stays exactly as it was.
+      const pov = MAT_POV_AROUND[Math.min(2, Math.max(0, Math.round(start.around + dx / 56)))];
+      setMatPov(pov);
+      save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, start.depth);
+    } else {
+      // Up/down only: depth changes, viewpoint stays as it was
+      // ('above' becomes 'behind' so the depth is visible at all).
+      const pov = start.pov === 'above' ? 'behind' : start.pov;
+      const depth = Math.min(100, Math.max(0, Math.round(start.depth - dy * 0.5)));
+      setMatPov(pov); setMatDepth(depth);
+      save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, depth);
+    }
   };
   const povDragEnd = (e: React.PointerEvent) => { e.stopPropagation(); povDragRef.current = null; };
   const povKeyDown = (e: React.KeyboardEvent) => {
