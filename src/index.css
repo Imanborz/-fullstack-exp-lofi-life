@@ -456,16 +456,34 @@
    tablets get proper thumb-sized targets; desktop keeps the compact bar).
    Switches inside the menus keep their own size. */
 @media (max-width: 1024px) {
-  .room-toolbar > div > button { min-height: 44px; min-width: 44px; font-size: 15px; }
-  .room-toolbar > div > button svg { width: 20px; height: 20px; }
-  .room-toolbar > div > div > button { min-height: 44px; min-width: 44px; }
-  .room-toolbar > div > div > button svg { width: 20px; height: 20px; }
+  /* The 7 settings buttons stretch to fill the whole top width,
+     side by side with only a small gap — no small bunched buttons
+     with empty space between them. */
+  .room-toolbar > div:nth-child(2) { flex-wrap: nowrap; gap: 6px; }
+  .room-toolbar > div:nth-child(2) > * { flex: 1 1 0; min-width: 0; }
+  .room-toolbar > div > button,
+  .room-toolbar > div > div > button {
+    width: 100%; height: 56px; min-height: 56px; min-width: 0;
+    padding-left: 0; padding-right: 0; font-size: 16px; border-radius: 12px;
+  }
+  .room-toolbar > div > button svg,
+  .room-toolbar > div > div > button svg { width: 28px; height: 28px; }
+  /* Back keeps its label width; fullscreen matches the settings size. */
+  .room-toolbar > div:nth-child(1) > button:first-child {
+    width: auto; padding-left: 18px; padding-right: 18px;
+  }
+  .room-toolbar > div:nth-child(1) > button:last-child { width: 64px; flex: none; }
+  /* Menus drop below the taller buttons, not over them. */
+  .room-toolbar > div:nth-child(2) > div > div { top: calc(100% + 8px); }
+  .room-toolbar > div:nth-child(2) > div:first-child > div { left: 0; right: auto; }
 }
 @media (max-width: 640px) {
-  .room-toolbar > div > button { min-height: 48px; min-width: 48px; font-size: 16px; }
-  .room-toolbar > div > button svg { width: 24px; height: 24px; }
-  .room-toolbar > div > div > button { min-height: 48px; min-width: 48px; }
-  .room-toolbar > div > div > button svg { width: 24px; height: 24px; }
+  .room-toolbar > div:nth-child(2) { gap: 5px; }
+  .room-toolbar > div > button,
+  .room-toolbar > div > div > button { height: 64px; min-height: 64px; font-size: 17px; }
+  .room-toolbar > div > button svg,
+  .room-toolbar > div > div > button svg { width: 32px; height: 32px; }
+  .room-toolbar > div:nth-child(1) > button:last-child { width: 72px; }
 }
 
 /* Book reader windows: empty space drags the window, text selects,
