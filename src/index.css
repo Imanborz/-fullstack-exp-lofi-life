@@ -2244,3 +2244,19 @@ body.book-open .book-language-check {
     padding: calc(0.25rem * var(--ui-scale));
   }
 }
+
+/* Reader options: transliteration sits immediately right of the
+   text-size (A-/A+) control, translation immediately right of the
+   UI-size control. On phone/tablet each pair fills one row of the
+   fixed 12-column grid (size control 10 slots, toggle 2), so the
+   toggles land at the right end of their row. The topics view and
+   hadith books keep their previous layout. */
+@media (max-width: 1024px) {
+  .book-window .quran-bottom-bar .quran-options-row-reader > .quran-font-controls {
+    grid-column: span 10;
+  }
+  .book-window .quran-bottom-bar .quran-options-row-reader > .book-ui-controls {
+    grid-column: span 10;
+    order: 0;
+  }
+}
