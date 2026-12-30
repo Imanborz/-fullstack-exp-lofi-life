@@ -140,7 +140,7 @@ no audible cut.
 | `sport-chess.mp3` | Chess Pieces | https://freesound.org/people/MattyCauldron/sounds/765866/ | CC0 1.0 | Iman pick #3; loop |
 | `sport-cycling.mp3` | Bicycle Pedalling Rolling Braking_01 | https://freesound.org/people/Rudmer_Rotteveel/sounds/719482/ | CC0 1.0 | Iman pick #1; plays once, repeats every 2 minutes |
 | `sport-fishing.mp3` | fishing reel.wav | https://freesound.org/people/170129/sounds/408252/ | CC0 1.0 | Iman pick #1; plays once, repeats every 4 minutes |
-| `sport-golf.mp3` | golf ball hits stereo.wav | https://freesound.org/people/fluctuating_frequency/sounds/622415/ | CC0 1.0 | Iman pick #2; loop |
+| `sport-golf.mp3` | golf ball hits stereo.wav | https://freesound.org/people/fluctuating_frequency/sounds/622415/ | CC0 1.0 | Iman pick #2; 1s hit excerpt, plays 1s then 10s silence, repeats |
 | `sport-weights.mp3` | Metal weights.wav | https://freesound.org/people/Stefan21100190/sounds/593108/ | CC0 1.0 | Iman pick #2; plays once, repeats every 4 minutes |
 | `sport-ice-hockey.mp3` | ice hockey outside field recording with zoom h2n | https://freesound.org/people/Garuda1982/sounds/422610/ | CC0 1.0 | Iman pick #3; loop |
 | `sport-skateboard.mp3` | Skateboarder at the canal | https://freesound.org/people/AppleCorey/sounds/665078/ | CC0 1.0 | Iman pick #2; loop |

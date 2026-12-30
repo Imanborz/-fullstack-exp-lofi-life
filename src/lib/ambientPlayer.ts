@@ -248,7 +248,9 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
     case 'cycling': return [{ file: 'sport-cycling', kind: 'interval', firstDelayMs: 1000, intervalMs: 120000 }];
     // Fishing reel: plays once, then repeats every 4 minutes.
     case 'fishing': return [{ file: 'sport-fishing', kind: 'interval', firstDelayMs: 1000, intervalMs: 240000 }];
-    case 'golf': return [{ file: 'sport-golf', kind: 'loop' }];
+    // Golf hits: 1s hit clip, then 10s of nothing, repeat
+    // (11s start-to-start; the clip itself is exactly 1s long).
+    case 'golf': return [{ file: 'sport-golf', kind: 'interval', firstDelayMs: 1000, intervalMs: 11000 }];
     // Weights: plays once, then repeats every 4 minutes.
     case 'weights': return [{ file: 'sport-weights', kind: 'interval', firstDelayMs: 1000, intervalMs: 240000 }];
     case 'ice-hockey': return [{ file: 'sport-ice-hockey', kind: 'loop' }];

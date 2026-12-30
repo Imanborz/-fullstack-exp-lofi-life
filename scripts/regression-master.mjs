@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 const ic = readFileSync(new URL('../src/components/InteractiveComponents.tsx', import.meta.url), 'utf8');
 const rope = readFileSync(new URL('../src/components/ropePhysics.ts', import.meta.url), 'utf8');
+const ambient = readFileSync(new URL('../src/lib/ambientPlayer.ts', import.meta.url), 'utf8');
 const checks = [
   ['axis-lock threshold >6px', ic.includes('Math.max(Math.abs(dx), Math.abs(dy)) <= 6')],
   ['axis-lock horizontal rotationY only', ic.includes("start.axis === 'x') setAndSave(start.rotX, start.rotY - dx * 0.5)")],
@@ -17,6 +18,7 @@ const checks = [
   ['beads example dialog wide', ic.includes("wideExample={design === 'beads'}")],
   ['beads pose drag editor only, not room', ic.includes("poseSvg('room', false)") && ic.includes('const draggable = editor;') && !ic.includes('roomExtras')],
   ['no faint surface square around room beads', ic.includes("{editor && persp.pov !== 'above' && (")],
+  ['golf hits 1s noise, 10s silence, repeat', ambient.includes("case 'golf': return [{ file: 'sport-golf', kind: 'interval', firstDelayMs: 1000, intervalMs: 11000 }];")],
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }
