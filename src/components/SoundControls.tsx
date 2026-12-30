@@ -78,11 +78,11 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
           </span>
         </div>
 
-        {/* Master ambience volume (Iman, 2026-12-30): one slider that
-            scales EVERY ambience sound at once — room sounds and
-            checked animals alike — down to mute/0, instead of
-            dragging each slider one by one. Qur'an recitation keeps
-            its own slider below and is not scaled by this. */}
+        {/* Ambience volume (Iman, 2026-12-30): CONNECTED to every
+            individual slider below — dragging it slightly left/right
+            drags every ambience and animal volume by the same amount,
+            live, instead of dragging each one by one. Qur'an
+            recitation keeps its own slider and is not dragged. */}
         <div className="sound-row sound-master-row space-y-1 mb-3">
           <div className="flex items-center justify-between">
             <span className="sound-row-label flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-neutral-100">

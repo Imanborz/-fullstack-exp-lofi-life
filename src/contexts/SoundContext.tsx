@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ambientEngine, RoomSoundContext } from '@/lib/ambientPlayer';
-import { roomById } from '@/lib/rooms';
-import { ALIVE_SOUND_FILE, AliveId, AliveState, AliveVolumes, aliveAllows, aliveIdForSound, isAliveSound, loadAlive, loadAliveVolumes, saveAlive, saveAliveVolumes } from '@/lib/alive';
+import { ROOMS, roomById } from '@/lib/rooms';
+import { ALIVE_OPTIONS, ALIVE_SOUND_FILE, AliveId, AliveState, AliveVolumes, aliveAllows, aliveIdForSound, isAliveSound, loadAlive, loadAliveVolumes, saveAlive, saveAliveVolumes } from '@/lib/alive';
 
 // Default mixer levels on every device: Qur'an recitation starts at
 // 100% (see QuranAudioContext); every other slider — room ambience,
@@ -112,10 +112,10 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // (humans/birds/crickets, outside Transport) additionally need their
   // Alive box checked. Selected placeholder animals with a prepared
   // sound id (cats) play in any room at their Alive volume.
-  const applyRoomSounds = useCallback((roomId: string, aliveState: AliveState, aliveVols: AliveVolumes = aliveVolumes) => {
+  const applyRoomSounds = useCallback((roomId: string, aliveState: AliveState, aliveVols: AliveVolumes = aliveVolumes, volsOverride?: Record<string, number>) => {
     const room = roomById(roomId);
     if (!room) return;
-    const vols = volumesFor(roomId);
+    const vols = volsOverride ?? volumesFor(roomId);
     room.sounds.forEach((s) => {
       if (vols[s] > 0 && aliveAllows(aliveState, s, room.category)) {
         ambientEngine.start(s, vols[s] / 100, roomContext(roomId));
@@ -149,6 +149,52 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setEnabledState(v);
     if (!v) ambientEngine.stopAll();
   }, []);
+
+  // Ambience volume is CONNECTED to every individual slider (Iman,
+  // 2026-12-30): dragging it slightly left/right moves every ambience
+  // and animal volume by that same amount, live — a group drag, not
+  // just a hidden gain stage. The delta applies to all rooms' sounds
+  // (not only the room on screen, so the ambience position stays
+  // consistent when entering another room) and to every Animals
+  // volume, preserving the differences between sliders and clamping
+  // each at 0-100. Qur'an recitation has its own slider and is not
+  // dragged. Checked animals dragged to 0% stay checked (only the
+  // Animals panel unchecks them), and unchecked animals are never
+  // switched on by the group drag — their stored level just follows.
+  const setMasterVolume = useCallback((v: number) => {
+    const nextMaster = Math.min(100, Math.max(0, v));
+    const delta = nextMaster - masterVolume;
+    setMasterVolumeState(nextMaster);
+    if (delta === 0) return;
+    const clamp = (n: number) => Math.min(100, Math.max(0, n));
+    const nextRoomVolumes: RoomVolumes = { ...roomVolumes };
+    ROOMS.forEach((room) => {
+      const prevRoom = roomVolumes[room.id] ?? {};
+      const nextRoom: Record<string, number> = { ...prevRoom };
+      room.sounds.forEach((s) => {
+        nextRoom[s] = clamp((prevRoom[s] ?? DEFAULT_SOUND_VOLUME) + delta);
+      });
+      nextRoomVolumes[room.id] = nextRoom;
+    });
+    setRoomVolumes(nextRoomVolumes);
+    const nextAliveVolumes: AliveVolumes = { ...aliveVolumes };
+    ALIVE_OPTIONS.forEach((id) => {
+      nextAliveVolumes[id] = clamp((aliveVolumes[id] ?? DEFAULT_SOUND_VOLUME) + delta);
+    });
+    setAliveVolumesState(nextAliveVolumes);
+    saveAliveVolumes(nextAliveVolumes);
+    // Live-update what is audible in the current room at the new
+    // levels (start() on a playing channel only updates its volume).
+    const roomId = currentRoomRef.current;
+    if (roomId && enabled) {
+      const room = roomById(roomId);
+      const vols: Record<string, number> = {};
+      (room?.sounds ?? []).forEach((s) => {
+        vols[s] = nextRoomVolumes[roomId]?.[s] ?? DEFAULT_SOUND_VOLUME;
+      });
+      applyRoomSounds(roomId, alive, nextAliveVolumes, vols);
+    }
+  }, [masterVolume, roomVolumes, aliveVolumes, alive, enabled, applyRoomSounds]);
 
   const setRoomSoundVolume = useCallback((roomId: string, soundId: string, volume: number) => {
     setRoomVolumes((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [soundId]: volume } }));
@@ -223,10 +269,10 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const value = useMemo<SoundContextType>(() => ({
     enabled, setEnabled,
-    masterVolume, setMasterVolume: setMasterVolumeState,
+    masterVolume, setMasterVolume,
     isMasterMuted, setMasterMuted: setMasterMutedState,
     volumesFor, setRoomSoundVolume, startRoomSounds, stopAllSounds, alive, setAlive, aliveVolumes, setAliveVolume,
-  }), [enabled, setEnabled, masterVolume, isMasterMuted, volumesFor, setRoomSoundVolume, startRoomSounds, stopAllSounds, alive, setAlive, aliveVolumes, setAliveVolume]);
+  }), [enabled, setEnabled, masterVolume, setMasterVolume, isMasterMuted, volumesFor, setRoomSoundVolume, startRoomSounds, stopAllSounds, alive, setAlive, aliveVolumes, setAliveVolume]);
 
   return <SoundContext.Provider value={value}>{children}</SoundContext.Provider>;
 };
