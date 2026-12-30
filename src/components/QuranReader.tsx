@@ -13,7 +13,7 @@ import { useQuranAudio } from "@/contexts/QuranAudioContext";
 import { useTranslation } from "@/contexts/TranslationContext";
 import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } from "@/lib/quranApi";
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
-import { fetchVerseWords, RECITERS, VerseWords } from "@/lib/quranRecitation";
+import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
 import { BookWindow } from "./BookWindow";
 import { getLanguage, isRtlLanguage } from "@/lib/languages";
@@ -709,19 +709,28 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   </p>
                 </div>
               )}
-              {showTranslation && (
+              {showTranslation && (() => {
+                // Exact-gloss languages (English, Turkish, Bengali,
+                // Hindi, Indonesian, Persian, Urdu, Tamil, Thai): on
+                // the current verse the highlighted word-by-word gloss
+                // REPLACES the full translation — showing both was a
+                // duplicate. Other verses, and every language without
+                // an exact gloss, show ONLY the normal full
+                // translation. Ingush gloss is its only translation,
+                // so it stays on every verse. Words whose gloss fell
+                // back to another language (partial Tamil/Thai) show
+                // a placeholder, never English fragments.
+                const showGloss =
+                  language !== 'inh' &&
+                  !!words &&
+                  !!WORD_GLOSS_LANGUAGES[language] &&
+                  idx === currentDisplayVerse;
+                return (
                 <div className="mt-3 pt-2 border-t border-border/30">
                   <p className="text-xs uppercase tracking-wide text-muted-foreground/60 mb-1">
-                    {t('quran.translation.section')}
+                    {showGloss ? t('quran.gloss.section') : t('quran.translation.section')}
                   </p>
                   {language === 'inh' ? (
-                    // Ingush has no full verse translation dataset; its
-                    // exact word-by-word gloss is the only translation,
-                    // so it stays (not a duplicate). Every other
-                    // language shows ONLY the normal full translation
-                    // below — the gloss joined as a sentence read
-                    // broken and duplicated it. Gloss data is kept in
-                    // code for Arabic/transliteration word highlighting.
                     words && (
                       <p dir="ltr" className="text-base leading-relaxed font-medium">
                         {words.map((w) => (
@@ -733,6 +742,24 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                         ))}
                       </p>
                     )
+                  ) : showGloss ? (
+                    <p
+                      dir={isRtlLanguage(language) ? "rtl" : "ltr"}
+                      className={`text-base leading-relaxed font-medium ${
+                        isRtlLanguage(language) ? "text-right" : "text-left"
+                      }`}
+                    >
+                      {words!.map((w) => (
+                        <span key={w.position} className={wordClass(w.position)}>
+                          {w.translation &&
+                          w.glossLanguage === WORD_GLOSS_LANGUAGES[language] ? (
+                            w.translation
+                          ) : (
+                            <span className="text-muted-foreground/50">—</span>
+                          )}{" "}
+                        </span>
+                      ))}
+                    </p>
                   ) : (
                     <p
                       dir={isRtlLanguage(language) ? "rtl" : "ltr"}
@@ -743,16 +770,19 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                       {v.translation}
                     </p>
                   )}
-                  <p
-                    dir={isRtlLanguage(language) ? "rtl" : "ltr"}
-                    className={`text-xs text-muted-foreground/70 mt-1 ${
-                      isRtlLanguage(language) ? "text-right" : ""
-                    }`}
-                  >
-                    {getLanguage(language).name} · {getLanguage(language).translator}
-                  </p>
+                  {!showGloss && (
+                    <p
+                      dir={isRtlLanguage(language) ? "rtl" : "ltr"}
+                      className={`text-xs text-muted-foreground/70 mt-1 ${
+                        isRtlLanguage(language) ? "text-right" : ""
+                      }`}
+                    >
+                      {getLanguage(language).name} · {getLanguage(language).translator}
+                    </p>
+                  )}
                 </div>
-              )}
+                );
+              })()}
             </div>
           );
         })}
