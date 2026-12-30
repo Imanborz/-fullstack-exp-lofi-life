@@ -40,33 +40,33 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
     label: string, value: number, onChange: (v: number) => void, icon?: React.ReactNode,
     defaultValue = 50,
   ) => (
-    <div className="space-y-1" key={label}>
+    <div className="sound-row space-y-1" key={label}>
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-2 text-sm text-gray-900 dark:text-neutral-100">{icon}{label}</span>
+        <span className="sound-row-label flex items-center gap-2 text-sm text-gray-900 dark:text-neutral-100">{icon}{label}</span>
         <span className="flex items-center gap-1">
-          <span className="text-xs text-gray-500 dark:text-neutral-400 w-8 text-right">{value}%</span>
-          <Button variant="ghost" size="sm" className="p-1 h-6 w-6"
+          <span className="sound-row-value text-xs text-gray-500 dark:text-neutral-400 w-8 text-right">{value}%</span>
+          <Button variant="ghost" size="sm" className="sound-mute-btn p-1 h-6 w-6"
             aria-label={value === 0 ? 'Unmute' : 'Mute'}
             onClick={() => onChange(value === 0 ? defaultValue : 0)}>
             {value === 0 ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
           </Button>
         </span>
       </div>
-      <Slider value={[value]} onValueChange={([v]) => onChange(v)} max={100} step={1} className="w-full" />
+      <Slider value={[value]} onValueChange={([v]) => onChange(v)} max={100} step={1} className="sound-slider w-full" />
     </div>
   );
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[80] p-4" onClick={onClose}>
-      <Card className="w-80 max-w-full max-h-[85vh] overflow-y-auto p-4 bg-white dark:bg-neutral-900 backdrop-blur-sm border border-gray-300 dark:border-neutral-700 shadow-xl"
+    <div className="sound-panel-overlay fixed inset-0 bg-black/50 flex items-center justify-center z-[80] p-4" onClick={onClose}>
+      <Card className="sound-panel w-80 max-w-full max-h-[85vh] overflow-y-auto p-4 bg-white dark:bg-neutral-900 backdrop-blur-sm border border-gray-300 dark:border-neutral-700 shadow-xl"
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-1">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-neutral-100">{t('sound.controls')}</h3>
-          <Button variant="ghost" size="sm" onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-neutral-200">×</Button>
+          <h3 className="sound-panel-title text-lg font-semibold text-gray-900 dark:text-neutral-100">{t('sound.controls')}</h3>
+          <Button variant="ghost" size="sm" onClick={onClose} className="sound-close-btn text-gray-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-neutral-200">×</Button>
         </div>
-        {room && <p className="text-xs text-gray-500 dark:text-neutral-400 mb-3">{t(`room.${room.id}.name`)}</p>}
+        {room && <p className="sound-panel-room text-xs text-gray-500 dark:text-neutral-400 mb-3">{t(`room.${room.id}.name`)}</p>}
 
-        <div className="flex items-center justify-between mb-3">
+        <div className="sound-ambient-row flex items-center justify-between mb-3">
           <span className="text-sm font-medium text-gray-900 dark:text-neutral-100">{t('sound.ambient.sounds')}</span>
           <span className="flex items-center gap-2">
             <Button variant="ghost" size="sm" className={`p-1 h-7 w-7 ${showAlive ? 'bg-gray-200 dark:bg-neutral-700' : ''}`}
@@ -87,7 +87,7 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
           </div>
         )}
 
-        <div className="space-y-3">
+        <div className="sound-rows space-y-3">
           {row(t('sound.quran'), quranVolume, setQuranVolume, <BookOpen className="w-4 h-4" />, 100)}
           <Separator />
           {/* All room sounds incl. humans (mumbling/people), birds and
@@ -109,17 +109,17 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
         </div>
 
         <Separator className="my-4" />
-        <div className="space-y-1">
+        <div className="sound-row sound-master-row space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-gray-900 dark:text-neutral-100">{t('sound.master.volume')}</span>
-            <Button variant="ghost" size="sm" className="p-1 h-6 w-6"
+            <span className="sound-row-label text-sm font-medium text-gray-900 dark:text-neutral-100">{t('sound.master.volume')}</span>
+            <Button variant="ghost" size="sm" className="sound-mute-btn p-1 h-6 w-6"
               aria-label={isMasterMuted ? 'Unmute all' : 'Mute all'}
               onClick={() => setMasterMuted(!isMasterMuted)}>
               {isMasterMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </Button>
           </div>
           <Slider value={[masterVolume]} onValueChange={([v]) => setMasterVolume(v)}
-            max={100} step={1} className="w-full" disabled={isMasterMuted} />
+            max={100} step={1} className="sound-slider w-full" disabled={isMasterMuted} />
         </div>
       </Card>
     </div>

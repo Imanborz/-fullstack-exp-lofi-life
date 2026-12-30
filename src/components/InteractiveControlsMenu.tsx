@@ -4,7 +4,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { useTranslation } from '@/contexts/TranslationContext';
 import { Calendar, CircleDot, Clock, MapPin, Settings, Volume2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface InteractiveControlsMenuProps {
   roomId: string;
@@ -13,6 +13,25 @@ interface InteractiveControlsMenuProps {
 export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps) => {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // Where the panel's top pointer sits, so on a phone the centred
+  // panel still visibly points up at this (gear) button.
+  const [arrowLeft, setArrowLeft] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const place = () => {
+      const btn = buttonRef.current;
+      if (!btn) return;
+      const panelWidth = Math.min(window.innerWidth * 0.94, 640);
+      const panelLeft = (window.innerWidth - panelWidth) / 2;
+      const rect = btn.getBoundingClientRect();
+      setArrowLeft(Math.min(Math.max(rect.left + rect.width / 2 - panelLeft, 32), panelWidth - 32));
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [isOpen]);
   const [controls, setControls] = useState({
     clock: true,
     calendar: true,
@@ -57,26 +76,32 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
   return (
     <div className="relative z-40">
       <Button
+        ref={buttonRef}
         variant="secondary"
         size="sm"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className="bg-card/80 hover:bg-card text-card-foreground"
+        className={`bg-card/80 hover:bg-card text-card-foreground ${isOpen ? 'controls-menu-btn-open' : ''}`}
       >
         <Settings className="w-4 h-4" />
       </Button>
 
       {isOpen && (
-        <Card className="absolute top-14 lg:top-12 right-0 w-64 max-h-[80vh] overflow-y-auto bg-black/80 backdrop-blur-sm border-white/20 text-white p-4">
-          <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+        <>
+        <div className="phone-panel-backdrop" onClick={() => setIsOpen(false)} aria-hidden="true" />
+        <Card
+          className="controls-menu-panel absolute top-14 lg:top-12 right-0 w-64 max-h-[80vh] overflow-y-auto bg-black/80 backdrop-blur-sm border-white/20 text-white p-4"
+          style={arrowLeft === null ? undefined : ({ '--controls-arrow-left': `${arrowLeft}px` } as React.CSSProperties)}>
+          <h3 className="controls-menu-title text-sm font-semibold mb-3 flex items-center gap-2">
             <Settings className="w-4 h-4" />
             {t('controls.title')}
           </h3>
 
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+          <div className="controls-menu-rows space-y-3">
+            <div className="controls-menu-row flex items-center justify-between">
+              <div className="controls-menu-row-label flex items-center gap-2">
                 <Clock className="w-4 h-4" />
-                <span className="text-sm">{t('controls.clock')}</span>
+                <span className="controls-menu-row-name text-sm">{t('controls.clock')}</span>
               </div>
               <Switch
                 checked={controls.clock}
@@ -84,10 +109,10 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
               />
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="controls-menu-row flex items-center justify-between">
+              <div className="controls-menu-row-label flex items-center gap-2">
                 <Calendar className="w-4 h-4" />
-                <span className="text-sm">{t('controls.calendar')}</span>
+                <span className="controls-menu-row-name text-sm">{t('controls.calendar')}</span>
               </div>
               <Switch
                 checked={controls.calendar}
@@ -95,10 +120,10 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
               />
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="controls-menu-row flex items-center justify-between">
+              <div className="controls-menu-row-label flex items-center gap-2">
                 <MapPin className="w-4 h-4" />
-                <span className="text-sm">{t('controls.prayer.times')}</span>
+                <span className="controls-menu-row-name text-sm">{t('controls.prayer.times')}</span>
               </div>
               <Switch
                 checked={controls.prayerMat}
@@ -110,10 +135,10 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
 
 
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="controls-menu-row flex items-center justify-between">
+              <div className="controls-menu-row-label flex items-center gap-2">
                 <CircleDot className="w-4 h-4" />
-                <span className="text-sm">{t('controls.dhikr')}</span>
+                <span className="controls-menu-row-name text-sm">{t('controls.dhikr')}</span>
               </div>
               <Switch
                 checked={controls.dhikr}
@@ -121,10 +146,10 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
               />
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="controls-menu-row flex items-center justify-between">
+              <div className="controls-menu-row-label flex items-center gap-2">
                 <Volume2 className="w-4 h-4" />
-                <span className="text-sm">{t('controls.sound')}</span>
+                <span className="controls-menu-row-name text-sm">{t('controls.sound')}</span>
               </div>
               <Switch
                 checked={controls.soundControls}
@@ -135,10 +160,11 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
 
           <Separator className="my-3 bg-white/20" />
 
-          <p className="text-xs text-white/70">
+          <p className="controls-menu-hint text-xs text-white/70">
             {t('controls.drag.hint')}
           </p>
         </Card>
+        </>
       )}
     </div>
   );

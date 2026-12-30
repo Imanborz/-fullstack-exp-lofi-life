@@ -50,10 +50,10 @@ export const BooksMenu = ({ roomId }: { roomId: string }) => {
   };
 
   const row = (widgetId: string, name: string, arabic: string, label?: string, note?: string) => (
-    <div key={widgetId} className="flex items-center justify-between gap-2 py-1">
+    <div key={widgetId} className="books-menu-row flex items-center justify-between gap-2 py-1">
       <div className="min-w-0">
-        <span className="block text-sm truncate">{name} <span className="font-arabic text-white/70" dir="rtl">{arabic}</span></span>
-        {label && <span className="block text-[11px] text-amber-300/90">{label}{note ? ` · ${note}` : ''}</span>}
+        <span className="books-menu-name block text-sm truncate">{name} <span className="font-arabic text-white/70" dir="rtl">{arabic}</span></span>
+        {label && <span className="books-menu-label block text-[11px] text-amber-300/90">{label}{note ? ` · ${note}` : ''}</span>}
       </div>
       <Switch checked={!!visible[widgetId]} onCheckedChange={() => toggle(widgetId)} aria-label={name} />
     </div>
@@ -66,12 +66,15 @@ export const BooksMenu = ({ roomId }: { roomId: string }) => {
         <Book className="w-4 h-4" />
       </Button>
       {open && (
-        <Card className="absolute top-14 lg:top-12 right-0 w-80 max-w-[90vw] max-h-[80vh] overflow-y-auto bg-black/85 backdrop-blur-sm border-white/20 text-white p-4">
-          <h3 className="text-sm font-semibold mb-2 flex items-center gap-2"><Book className="w-4 h-4" />{t('hadith.books.menu')}</h3>
-          <p className="text-xs leading-relaxed bg-amber-400/10 border border-amber-300/30 rounded-md p-2.5 mb-3">{t('hadith.disclaimer')}</p>
+        <>
+        <div className="phone-panel-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />
+        <Card className="books-menu-panel absolute top-14 lg:top-12 right-0 w-80 max-w-[90vw] max-h-[80vh] overflow-y-auto bg-black/85 backdrop-blur-sm border-white/20 text-white p-4">
+          <h3 className="books-menu-title text-sm font-semibold mb-2 flex items-center gap-2"><Book className="w-4 h-4" />{t('hadith.books.menu')}</h3>
+          <p className="books-menu-disclaimer text-xs leading-relaxed bg-amber-400/10 border border-amber-300/30 rounded-md p-2.5 mb-3">{t('hadith.disclaimer')}</p>
+          <div className="books-menu-list">
           {GROUPS.map(g => (
             <div key={g.id} className="mb-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-white/60 mb-1">{t(`hadith.group.${g.id}`)}</p>
+              <p className="books-menu-group text-xs font-semibold uppercase tracking-wide text-white/60 mb-1">{t(`hadith.group.${g.id}`)}</p>
               {g.id === 'quran'
                 ? row('quran', "Qur'an", 'القرآن')
                 : HADITH_BOOKS.filter(b => b.category === g.id).map(b =>
@@ -79,7 +82,9 @@ export const BooksMenu = ({ roomId }: { roomId: string }) => {
                       b.note === 'unavailable' ? t('hadith.unavailable.short') : b.note === 'partial' ? t('hadith.partial.short') : b.note === 'arabicOnly' ? t('hadith.arabic.only.short') : undefined))}
             </div>
           ))}
+          </div>
         </Card>
+        </>
       )}
     </div>
   );
