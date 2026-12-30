@@ -37,10 +37,16 @@ const WIDGET_SECTION_LETTER: Record<WidgetSectionKind, string> = { patterns: 'A'
 
 // Icon styles are saved per room (widget-style-v1-<icon>-<room>), so
 // each room can have its own look; the old global style is the
-// starting point for rooms that have none yet. Under the example:
-// "Copy style to all rooms" writes this room's customisations into
-// every room, and "Add to preset" saves them as a renameable preset
-// (Preset 1, Preset 2, ...) that can later be added to any room.
+// starting point for rooms that have none yet. Under the example,
+// copy/presets act on the SELECTED icon only (each book counts as
+// its own icon) — other icons are never touched; open each icon
+// separately to copy or preset it. "Copy style to all rooms" writes
+// this icon's customisations in this room into every room, and
+// "Add to preset" saves them as a renameable preset (Preset 1,
+// Preset 2, ...) that can later be added to any room. In the preset
+// list, clicking a preset selects it; under the list, "Add new
+// preset" saves the current customisations as another preset and
+// "Delete preset" deletes the selected one.
 type WidgetStyle = Record<string, unknown>;
 interface WidgetPreset { id: string; name: string; style: WidgetStyle }
 const widgetStyleKey = (iconId: string, roomId: string) => `widget-style-v1-${iconId}-${roomId}`;
@@ -68,6 +74,7 @@ const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections, 
   const { t } = useTranslation();
   const [presets, setPresets] = useState<WidgetPreset[]>([]);
   const [showPresets, setShowPresets] = useState(false);
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
   const [presetNote, setPresetNote] = useState('');
   useEffect(() => {
     if (!open || !preset) return;
@@ -75,7 +82,7 @@ const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections, 
       const v = JSON.parse(localStorage.getItem(`widget-presets-v1-${preset.iconId}`) || '[]');
       setPresets(Array.isArray(v) ? v.filter((x: WidgetPreset) => x && typeof x.name === 'string' && x.style) : []);
     } catch { setPresets([]); }
-    setShowPresets(false); setPresetNote('');
+    setShowPresets(false); setSelectedPresetId(null); setPresetNote('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, preset?.iconId]);
   const savePresets = (next: WidgetPreset[]) => {
@@ -96,12 +103,31 @@ const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections, 
   };
   const addToPreset = () => {
     if (!preset) return;
-    const next = [...presets, {
+    // Smallest free number, so a deleted Preset 5 can be made again
+    // as Preset 5 instead of leaving a gap or duplicating a name.
+    const used = new Set(presets.map(pr => {
+      const m = pr.name.trim().match(/(\d+)$/);
+      return m ? Number(m[1]) : 0;
+    }));
+    let n = 1;
+    while (used.has(n)) n += 1;
+    const created: WidgetPreset = {
       id: `${Date.now()}-${presets.length}`,
-      name: `${t('widget.preset')} ${presets.length + 1}`,
+      name: `${t('widget.preset')} ${n}`,
       style: preset.getStyle(),
-    }];
-    savePresets(next); setShowPresets(true); setPresetNote(t('widget.presetAdded'));
+    };
+    savePresets([...presets, created]);
+    setShowPresets(true); setSelectedPresetId(created.id); setPresetNote(t('widget.presetAdded'));
+  };
+  const deleteSelectedPreset = () => {
+    if (!selectedPresetId) return;
+    const idx = presets.findIndex(pr => pr.id === selectedPresetId);
+    if (idx < 0) { setSelectedPresetId(null); return; }
+    const next = presets.filter(pr => pr.id !== selectedPresetId);
+    savePresets(next);
+    // Select the preset that took its place (or the new last one).
+    setSelectedPresetId(next[Math.min(idx, next.length - 1)]?.id ?? null);
+    setPresetNote(t('widget.presetDeleted'));
   };
   const presetBtn = 'w-full min-h-11 rounded-lg border border-white/30 bg-white/5 px-2 py-2 text-sm font-medium leading-tight text-white cursor-pointer hover:bg-white/15';
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -159,21 +185,29 @@ const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections, 
                     onClick={() => setShowPresets(v => !v)}>{t('widget.presets')} ({presets.length})</button>
                 )}
                 {showPresets && presets.map(pr => (
-                  <div key={pr.id} className="space-y-1 rounded-lg border border-white/15 bg-white/5 p-2">
-                    <div className="flex items-center gap-1">
-                      <input value={pr.name} aria-label={t('widget.preset')}
-                        onChange={e => savePresets(presets.map(x => x.id === pr.id ? { ...x, name: e.target.value } : x))}
-                        className="min-w-0 flex-1 rounded-md border border-white/25 bg-black/40 px-2 py-1.5 text-sm text-white" />
-                      <button type="button" aria-label={t('widget.deletePreset')}
-                        onClick={() => savePresets(presets.filter(x => x.id !== pr.id))}
-                        className="h-9 w-9 shrink-0 rounded-md border border-white/25 text-white cursor-pointer hover:bg-white/15">✕</button>
-                    </div>
+                  <div key={pr.id} onClick={() => setSelectedPresetId(pr.id)}
+                    aria-pressed={selectedPresetId === pr.id}
+                    className={`space-y-1 rounded-lg border p-2 cursor-pointer ${selectedPresetId === pr.id
+                      ? 'border-emerald-300 bg-emerald-300/10 ring-1 ring-emerald-300'
+                      : 'border-white/15 bg-white/5'}`}>
+                    <input value={pr.name} aria-label={t('widget.preset')}
+                      onFocus={() => setSelectedPresetId(pr.id)}
+                      onChange={e => savePresets(presets.map(x => x.id === pr.id ? { ...x, name: e.target.value } : x))}
+                      className="w-full min-w-0 rounded-md border border-white/25 bg-black/40 px-2 py-1.5 text-sm text-white" />
                     <button type="button" className={presetBtn}
-                      onClick={() => { preset.applyStyle(pr.style); setPresetNote(t('widget.presetApplied')); }}>
+                      onClick={() => { setSelectedPresetId(pr.id); preset.applyStyle(pr.style); setPresetNote(t('widget.presetApplied')); }}>
                       {t('widget.addToRoom')}
                     </button>
                   </div>
                 ))}
+                {showPresets && (
+                  <>
+                    <button type="button" className={presetBtn} onClick={addToPreset}>{t('widget.addNewPreset')}</button>
+                    <button type="button" disabled={!selectedPresetId}
+                      className={`${presetBtn} ${selectedPresetId ? 'border-red-300/50 hover:bg-red-400/15' : 'opacity-40 cursor-not-allowed'}`}
+                      onClick={deleteSelectedPreset}>{t('widget.deletePreset')}</button>
+                  </>
+                )}
                 {presetNote && <div aria-live="polite" className="text-center text-xs font-medium text-emerald-300">{presetNote}</div>}
               </div>
             )}
