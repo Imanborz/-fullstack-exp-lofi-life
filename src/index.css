@@ -2193,3 +2193,54 @@ body.book-open .book-language-check {
     --ui-play-h: calc(4.875rem * var(--ui-scale));
   }
 }
+
+/* Translate/transliterate toggles scale with UI size, like every
+   other bottom-bar button. The switch is a <button> inside
+   .quran-toggle-group, whose generic rule gives it flex: 1 1 0;
+   in the toggle's column layout that made the pill stretch to
+   fill the box height (the huge brown pill in the Mi Note 10
+   photo) instead of shrinking with --ui-scale. Pin the whole
+   toggle - box, switch pill, thumb and label - to the scale. */
+.book-window .quran-bottom-bar .quran-show-toggle {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+}
+.book-window .quran-bottom-bar .quran-show-toggle > [role="switch"] {
+  flex: none !important;
+  width: calc(2.75rem * var(--ui-scale)) !important;
+  height: calc(1.5rem * var(--ui-scale)) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+}
+.book-window .quran-bottom-bar .quran-show-toggle > [role="switch"] > span {
+  flex: none;
+  width: calc(1.25rem * var(--ui-scale)) !important;
+  height: calc(1.25rem * var(--ui-scale)) !important;
+  min-width: 0;
+  min-height: 0;
+}
+.book-window .quran-bottom-bar .quran-show-toggle > [role="switch"][data-state="checked"] > span {
+  transform: translateX(calc(1.25rem * var(--ui-scale))) !important;
+}
+.book-window .quran-bottom-bar .quran-show-toggle > span {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+}
+@media (max-width: 1024px) {
+  /* Box itself: same square as the other bottom buttons at this
+     UI size (was still held big by the toggle-group min-height). */
+  .book-window .quran-bottom-bar .quran-options-row > .quran-show-toggle {
+    width: min(100%, var(--ui-btn-h)) !important;
+    height: var(--ui-btn-h) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    gap: calc(0.3125rem * var(--ui-scale));
+    padding: calc(0.25rem * var(--ui-scale));
+  }
+}
