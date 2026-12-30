@@ -311,8 +311,8 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   const [hadith, setHadith] = useState<Hadith | null>(null);
   const [loading, setLoading] = useState(false);
   const [englishFallback, setEnglishFallback] = useState(false);
-  // Same text-size setting as every book: 80%-300%, default 200%
-  // on phones / 100% elsewhere, shared and remembered.
+  // Same text-size setting as every book: 80%-300%, default 100%
+  // on every device, phones included, shared and remembered.
   const [fontScale, setFontScale] = useState<number>(loadBookFontScale);
   const changeFontScale = (next: number) => {
     const v = Math.min(3, Math.max(0.8, Math.round(next * 10) / 10));

@@ -77,27 +77,22 @@ type DragMode =
  * Off is a light reader even when the room itself is in dark mode,
  * so the toggle always controls the book alone.
  */
-/** Phone-sized screen (portrait or landscape): book text starts
- *  at 200% (the size in the reader's reference photo on a
- *  Redmi 14C); elsewhere 100%. Shared by every book. */
+/** Book text starts at 100% on every device, phones included.
+ *  The responsive base sizes already adapt to the screen, so a
+ *  larger phone default made text oversized on some handsets.
+ *  Shared by every book. */
 export function defaultBookFontScale(): number {
-  if (typeof window === 'undefined') return 1;
-  const phone = window.innerWidth <= 600 ||
-    (window.innerHeight <= 500 && window.innerWidth > window.innerHeight);
-  return phone ? 2 : 1;
+  return 1;
 }
 
-/** Saved A-/A+ choice shared by every book. A stored 150% on a
- *  phone was the old phone default, so it upgrades to the new
- *  200% default; any other saved choice is kept as chosen. */
+/** Saved A-/A+ choice shared by every book; without one, the
+ *  100% default applies. A saved choice is kept as chosen. */
 export function loadBookFontScale(): number {
   try {
     const raw = localStorage.getItem('book-font-scale-v1');
     const v = raw === null ? NaN : Number(raw);
     if (!Number.isFinite(v) || v < 0.8 || v > 3) return defaultBookFontScale();
-    const rounded = Math.round(v * 10) / 10;
-    if (rounded === 1.5 && defaultBookFontScale() === 2) return 2;
-    return rounded;
+    return Math.round(v * 10) / 10;
   } catch { return defaultBookFontScale(); }
 }
 

@@ -217,7 +217,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   // Manual text size, shared by every book: 80%-300% in 10% steps,
   // multiplies Arabic, transliteration, translation/gloss and the
   // surah list together (CSS --quran-font-scale), remembered across
-  // reopen/refresh. Default 200% on phones, 100% elsewhere.
+  // reopen/refresh. Default 100% on every device, phones included.
   const [fontScale, setFontScale] = useState<number>(loadBookFontScale);
   const changeFontScale = (next: number) => {
     const v = Math.min(3, Math.max(0.8, Math.round(next * 10) / 10));
