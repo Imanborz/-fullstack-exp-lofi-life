@@ -5,16 +5,37 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/contexts/TranslationContext";
 import { useSound } from "@/contexts/SoundContext";
 import { roomById } from "@/lib/rooms";
-import { ArrowLeft, Maximize, Minimize, Moon, SlidersHorizontal, Star, Sun, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Maximize, Minimize, Moon, Star, Sun, Volume2, VolumeX } from "lucide-react";
 import { InteractiveComponents } from "./InteractiveComponents";
 import { InteractiveControlsMenu } from "./InteractiveControlsMenu";
 import { BooksMenu } from "./BooksMenu";
 import { RoomEffects } from "./RoomEffects";
 import { SoundControls } from "./SoundControls";
-import { AlivePanel, SpiderwebIcon, aliveTitle } from "./AlivePanel";
+import { AlivePanel, aliveTitle } from "./AlivePanel";
 import { useFavourites } from "@/lib/favourites";
 
 interface RoomProps { roomId: string; onBack: () => void; }
+
+// Normal heart with an arrow inside it. The two neighbouring toolbar
+// buttons (sound mixer, Animals) use opposite directions so their
+// arrows point at each other, as in Iman's reference drawing.
+const HeartArrowIcon = ({ direction, className }: { direction: "left" | "right"; className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+    strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+    {direction === "right" ? (
+      <>
+        <path d="M8 11.5h7" />
+        <path d="m12.5 9 2.5 2.5-2.5 2.5" />
+      </>
+    ) : (
+      <>
+        <path d="M16 11.5H9" />
+        <path d="m11.5 9-2.5 2.5 2.5 2.5" />
+      </>
+    )}
+  </svg>
+);
 
 export const Room = ({ roomId, onBack }: RoomProps) => {
   const { t } = useTranslation();
@@ -286,13 +307,14 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
           </Button>
           <InteractiveControlsMenu roomId={roomId} />
           <Button variant="secondary" size="sm"
-            className="bg-card/80 hover:bg-card text-card-foreground" onClick={() => setShowMixer(true)}>
-            <SlidersHorizontal className="w-4 h-4" />
+            className="bg-card/80 hover:bg-card text-card-foreground" aria-label={t('sound.controls')}
+            onClick={() => setShowMixer(true)}>
+            <HeartArrowIcon direction="right" className="w-4 h-4" />
           </Button>
           <Button variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground" aria-label={aliveTitle(t)}
             onClick={() => setShowAlive(true)}>
-            <SpiderwebIcon className="w-4 h-4" />
+            <HeartArrowIcon direction="left" className="w-4 h-4" />
           </Button>
           <Button variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground" aria-label={t('filter.favourites')}
