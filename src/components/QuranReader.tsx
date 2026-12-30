@@ -659,9 +659,9 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           <SelectTrigger className="w-[240px] max-w-full min-w-[140px] flex-1">
             <SelectValue placeholder={t('quran.select.surah.placeholder')} />
           </SelectTrigger>
-          <SelectContent className="max-h-60">
+          <SelectContent className="book-select-content" align="start" collisionPadding={6} sideOffset={6}>
             {surahs.map((s) => (
-              <SelectItem key={s.number} value={String(s.number)}>
+              <SelectItem key={s.number} value={String(s.number)} className="book-select-item">
                 {s.number}. {s.englishName}
               </SelectItem>
             ))}
@@ -677,9 +677,9 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           <SelectTrigger className="w-[200px] max-w-full min-w-[140px] flex-1" title={t('quran.reciter')}>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="book-select-content" align="end" collisionPadding={6} sideOffset={6}>
             {RECITERS.map((r) => (
-              <SelectItem key={r.id} value={String(r.id)}>
+              <SelectItem key={r.id} value={String(r.id)} className="book-select-item">
                 {r.name}
               </SelectItem>
             ))}

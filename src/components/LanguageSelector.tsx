@@ -54,16 +54,16 @@ export const LanguageSelector: React.FC<{ compact?: boolean }> = ({ compact }) =
       </DialogTrigger>
       <DialogContent className={`book-language-dialog max-w-lg max-h-[85vh] overflow-hidden flex flex-col ${bookNight ? (bookNight.night ? 'dark text-foreground' : 'book-day text-foreground') : ''}`}>
         <DialogHeader>
-          <DialogTitle>{t('language.selector')}</DialogTitle>
+          <DialogTitle className="book-language-title">{t('language.selector')}</DialogTitle>
         </DialogHeader>
         <Tabs
           value={tab}
           onValueChange={(v) => setTab(v as Continent)}
           className="flex flex-col min-h-0"
         >
-          <TabsList className="flex flex-wrap h-auto justify-start">
+          <TabsList className="book-language-tabs flex flex-wrap h-auto justify-start">
             {CONTINENTS.map((continent) => (
-              <TabsTrigger key={continent} value={continent} className="flex-1 min-w-[30%]">
+              <TabsTrigger key={continent} value={continent} className="book-language-tab flex-1 min-w-[30%]">
                 {continent}
               </TabsTrigger>
             ))}
@@ -74,7 +74,7 @@ export const LanguageSelector: React.FC<{ compact?: boolean }> = ({ compact }) =
               value={continent}
               className="overflow-y-auto min-h-0 mt-3"
             >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+              <div className="book-language-grid grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {languagesForContinent(continent).map((lang) => {
                   const selected = language === lang.code;
                   return (
@@ -85,17 +85,17 @@ export const LanguageSelector: React.FC<{ compact?: boolean }> = ({ compact }) =
                         setLanguage(lang.code);
                         setOpen(false);
                       }}
-                      className={`flex items-center justify-between gap-2 rounded-md px-3 py-2 text-left transition-colors hover:bg-accent ${
+                      className={`book-language-option flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:bg-accent ${
                         selected ? 'bg-accent ring-1 ring-accent-foreground/30' : ''
                       }`}
                     >
                       <span className="min-w-0">
-                        <span className="block text-sm font-medium truncate">{lang.name}</span>
-                        <span className="block text-xs text-muted-foreground truncate">
+                        <span className="book-language-name block font-semibold">{lang.name}</span>
+                        <span className="book-language-native block text-muted-foreground">
                           {lang.nativeName}
                         </span>
                       </span>
-                      {selected && <Check className="h-4 w-4 shrink-0" />}
+                      {selected && <Check className="book-language-check shrink-0" />}
                     </button>
                   );
                 })}
