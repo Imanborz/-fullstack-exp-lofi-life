@@ -1894,12 +1894,10 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
 // The oval stone-bead style was removed at Iman's request. The beads
 // are a doll: 27 balls on a string plus a tail (imam bead, ornate cap,
 // two chain ends with leaf charms), and EVERY part is its own body
-// part. In the settings window the example is draggable ball by ball;
-// neighbours follow fluidly through the string (chain constraints +
-// a gravity sag while dragging), so part of the string can lie on
-// something higher while the rest drapes down — or up, however it is
-// arranged. The pose stays exactly as left, in the room and after
-// refresh, until it is rearranged.
+// part. In the settings window the example is draggable ball by ball,
+// and ONLY the held part moves: no ball or extra ever moves unless
+// it is dragged itself. The pose stays exactly as left, in the room
+// and after refresh, until it is rearranged.
 type DhikrDesign = 'beads' | 'digital';
 const DHIKR_CYCLE: DhikrDesign[] = ['beads', 'digital'];
 const DHIKR_DEFAULTS: Record<DhikrDesign, string> = { beads: '#15803d', digital: '#1d4ed8' };
@@ -2171,12 +2169,9 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     const valid = Array.isArray(v.pose)
       && (v.pose as PoseNode[]).every((n: PoseNode) => n && Number.isFinite(n.x) && Number.isFinite(n.y));
     if (valid && (v.pose as PoseNode[]).length === DHIKR_NODES) {
-      // Close any empty-string gaps a saved pose may have (e.g. left
-      // behind where the six removed balls used to sit): the balls
-      // are redistributed evenly and pulled together, keeping the
-      // arrangement and the tail.
-      return dhikrLengthenTail(dhikrTighten(v.pose as PoseNode[], v.poseLoop !== false),
-        DHIKR_EXTRAS.includes(v.extras as DhikrExtras) ? v.extras as DhikrExtras : 'feather');
+      // A saved pose reloads exactly as left: no tightening or tail
+      // lengthening may move a ball/extra the user placed by hand.
+      return (v.pose as PoseNode[]).map(n => clampNode({ ...n }));
     }
     if (valid && (v.pose as PoseNode[]).length === 39) {
       // Migrate a saved 33-ball pose: re-space the remaining balls
@@ -2271,7 +2266,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     const validPose = Array.isArray(v.pose) && (v.pose as PoseNode[]).length === DHIKR_NODES
       && (v.pose as PoseNode[]).every(n => n && Number.isFinite(n.x) && Number.isFinite(n.y));
     const nextPose = validPose
-      ? dhikrLengthenTail(dhikrTighten(v.pose as PoseNode[], v.poseLoop !== false), ex)
+      ? (v.pose as PoseNode[]).map(n => clampNode({ ...n }))
       : dhikrDefaultPose('draped').nodes;
     setDesign(d);
     setBeadsColour(hexOk(v.beadsColour) ?? DHIKR_DEFAULTS.beads);
@@ -2313,55 +2308,12 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   // --- Pose dragging: each ball / tail part is its own body part ---
   const poseDragRef = useRef<{ index: number; start: PoseNode[] } | null>(null);
   const moveNode = (index: number, target: PoseNode, start: PoseNode[]) => {
-    const edges = dhikrEdges(poseLoop);
-    // Graph distance from the dragged part, along the string / tail
-    const dist = new Array(DHIKR_NODES).fill(Infinity);
-    dist[index] = 0;
-    for (let pass = 0; pass < DHIKR_NODES; pass++) {
-      for (const [a, b] of edges) {
-        if (dist[a] + 1 < dist[b]) dist[b] = dist[a] + 1;
-        if (dist[b] + 1 < dist[a]) dist[a] = dist[b] + 1;
-      }
-    }
-    const origin = start[index];
-    const dx = target.x - origin.x, dy = target.y - origin.y;
-    // Fluid follow: near parts move almost with the dragged part, far
-    // parts lag behind; the in-between parts sag with gravity while
-    // dragging. Computed from the press-start pose, so nothing
-    // accumulates or collapses — on release the pose stays as left.
-    const nodes = start.map((pt, j) => {
-      if (j === index) return clampNode(target);
-      // The extras (tail) follow as strongly as the balls, so
-      // adjusting a bead always moves the extras with it instead of
-      // leaving them behind at the bottom.
-      const falloff = 6;
-      const inf = Math.exp(-dist[j] / falloff);
-      return clampNode({
-        x: pt.x + dx * inf,
-        y: pt.y + dy * inf + inf * (1 - inf) * 16,
-      });
-    });
-    // String constraints: ball-to-ball segments always return to
-    // DHIKR_SPACING (a real string doesn't stretch, so no empty
-    // string can open up between balls while posing); tail segments
-    // keep their starting length.
-    const rest = edges.map(([a, b]) => a < DHIKR_BEADS && b < DHIKR_BEADS
-      ? DHIKR_SPACING
-      : Math.hypot(start[a].x - start[b].x, start[a].y - start[b].y));
-    for (let iter = 0; iter < 48; iter++) {
-      edges.forEach(([a, b], ei) => {
-        const pa = nodes[a], pb = nodes[b];
-        let vx = pb.x - pa.x, vy = pb.y - pa.y;
-        const len = Math.hypot(vx, vy) || 0.001;
-        const diff = (len - rest[ei]) / len;
-        vx *= diff; vy *= diff;
-        const wa = a === index ? 0 : b === index ? 1 : 0.5;
-        const wb = b === index ? 0 : a === index ? 1 : 0.5;
-        nodes[a] = clampNode({ x: pa.x + vx * wa * 0.7, y: pa.y + vy * wa * 0.7 });
-        nodes[b] = clampNode({ x: pb.x - vx * wb * 0.7, y: pb.y - vy * wb * 0.7 });
-      });
-      nodes[index] = clampNode(target);
-    }
+    // Iman: only the part being held and dragged moves. Every other
+    // ball and extra stays exactly where it was — no fluid follow,
+    // no gravity sag, no string constraints pulling neighbours along.
+    // Moving an extra from the bottom to the upper left must not
+    // move the beads, and no ball moves unless dragged itself.
+    const nodes = start.map((pt, j) => j === index ? clampNode(target) : { ...pt });
     setPose(nodes);
     saveAll({ pose: nodes });
   };
