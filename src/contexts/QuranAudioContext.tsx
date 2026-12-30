@@ -180,20 +180,38 @@ export const QuranAudioProvider = ({
     const lastMs = lastPositionMsRef.current;
     lastPositionMsRef.current = nowMs;
     // Verse loop: repeat the instant the reciter finishes the verse,
-    // with none of the next verse audible. The end is the earliest
-    // credible boundary, never timestamp_to alone (it can run past
-    // the next verse's start): the next verse's start, the verse's
-    // own end, and the last word's segment end + a short tail (so a
-    // long pause after the verse is skipped too). A segment end far
-    // before the verse boundary is not trusted — it may be missing
-    // the final words, and cutting there would clip the recitation.
+    // with none of the next verse audible — not even its first
+    // letters. Two things make a boundary-exact cut too late:
+    // the next verse's speech can start before its timestamp_from
+    // (Mishary's first-word segment starts ~75ms earlier, median),
+    // and phone audio output lags the pause/seek by ~100-300ms, so
+    // audio already queued past the boundary still plays. The cut
+    // therefore fires well before the earliest credible start of
+    // the next verse: its first word's segment start, its
+    // timestamp_from, or this verse's timestamp_to, whichever is
+    // first — minus a guard that absorbs the output lag. Where the
+    // pause after the verse is long, it instead cuts just after
+    // the last word's segment end, so the final word is not
+    // clipped. A segment end far before the verse boundary is not
+    // trusted — it may be missing the final words.
     const loop = loopVerseRef.current;
     if (loop && !audio.paused && loop.surah === currentSurahRef.current) {
       const timing = recitation.timings[loop.verseIndex];
       if (timing) {
+        const nextTiming = recitation.timings[loop.verseIndex + 1];
+        const nextSpeechMs = nextTiming
+          ? nextTiming.segments.reduce(
+              (min, seg) =>
+                seg.startMs > timing.fromMs && seg.startMs < min
+                  ? seg.startMs
+                  : min,
+              Number.POSITIVE_INFINITY
+            )
+          : Number.POSITIVE_INFINITY;
         const hardEnds = [
           timing.toMs,
-          recitation.timings[loop.verseIndex + 1]?.fromMs ?? 0,
+          nextTiming?.fromMs ?? 0,
+          Number.isFinite(nextSpeechMs) ? nextSpeechMs : 0,
         ].filter((ms) => ms > timing.fromMs);
         if (!hardEnds.length && Number.isFinite(audio.duration)) {
           hardEnds.push(audio.duration * 1000);
@@ -208,16 +226,21 @@ export const QuranAudioProvider = ({
         );
         const speechEndMs =
           lastWordEndMs > timing.fromMs &&
-          (!hardEndMs || lastWordEndMs >= hardEndMs - 4000)
-            ? lastWordEndMs + 150
+          (!hardEndMs ||
+            (lastWordEndMs >= hardEndMs - 4000 &&
+              lastWordEndMs <= hardEndMs + 500))
+            ? Math.min(lastWordEndMs, hardEndMs || lastWordEndMs)
             : 0;
-        const endMs = speechEndMs
+        const endMs = speechEndMs || hardEndMs;
+        // Cut 320ms before the next verse can start (absorbs phone
+        // output lag), or 30ms after the last word ends when the
+        // pause between verses is long enough that no guard is
+        // needed — whichever comes first.
+        const triggerMs = speechEndMs
           ? hardEndMs
-            ? Math.min(hardEndMs, speechEndMs)
-            : speechEndMs
-          : hardEndMs;
-        // Fire a hair before the boundary to absorb seek latency.
-        const triggerMs = endMs - 80;
+            ? Math.min(speechEndMs + 30, hardEndMs - 320)
+            : speechEndMs + 30
+          : hardEndMs - 320;
         if (endMs > timing.fromMs && nowMs < triggerMs) {
           // Schedule a precise one-shot at the trigger moment instead
           // of relying on rAF/timeupdate, which can lag 1-2s (e.g.
@@ -252,12 +275,26 @@ export const QuranAudioProvider = ({
             loopTimerRef.current = null;
           }
           loopSeekRef.current = true;
+          // Mute first, then pause and seek: any next-verse audio
+          // already queued in the phone's output buffer is silenced
+          // even if the pause lands late. Volume is restored once
+          // the seek completes (fallback timer in case 'seeked'
+          // never fires), before the repeated verse's first word.
+          audio.volume = 0;
           audio.pause();
           audio.currentTime = timing.fromMs / 1000;
           lastPositionMsRef.current = timing.fromMs;
           endedRef.current = false;
           setCurrentVerse(loop.verseIndex);
           setCurrentWord(null);
+          let restored = false;
+          const restoreVolume = () => {
+            if (restored) return;
+            restored = true;
+            audio.volume = perceptualGain(volumeRef.current / 100);
+          };
+          audio.addEventListener("seeked", restoreVolume, { once: true });
+          setTimeout(restoreVolume, 400);
           audio
             .play()
             .catch(() => setIsPlaying(false))
