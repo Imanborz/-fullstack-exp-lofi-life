@@ -10,7 +10,7 @@ import {
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, Star, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BookNightModeToggle, BookTextSizeControl, BookUiSizeControl, BookWindow, loadBookFontScale } from './BookWindow';
+import { BookNightModeToggle, BookTextSizeControl, BookUiSizeControl, BookWindow, BookWindowToggleButton, loadBookFontScale } from './BookWindow';
 import { LanguageSelector } from './LanguageSelector';
 import { getLanguage, isRtlLanguage } from '@/lib/languages';
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from '@/lib/bookSearch';
@@ -521,7 +521,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                   </p>
                   <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 book-auth-badge">{t(`hadith.auth.${book.authenticity}`)}</span>
                 </div>
-
+                <BookWindowToggleButton />
               </div>
               <p className="text-xs leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-md p-2.5">{t('hadith.disclaimer')}</p>
               <div className="flex items-center gap-2">
@@ -669,6 +669,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 </p>
               </div>
               {starButton(isFavouriteChapter, toggleFavouriteChapter, t('hadith.favourite.chapter.toggle'))}
+              <BookWindowToggleButton />
              </div>
              {book.authenticity === 'sahihOnly' && (
                <div className="flex items-center justify-between gap-2 flex-wrap">

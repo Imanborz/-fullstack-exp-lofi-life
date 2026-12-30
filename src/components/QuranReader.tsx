@@ -15,7 +15,7 @@ import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } fro
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
 import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
-import { BookNightModeToggle, BookTextSizeControl, BookUiSizeControl, BookWindow, loadBookFontScale } from "./BookWindow";
+import { BookNightModeToggle, BookTextSizeControl, BookUiSizeControl, BookWindow, BookWindowToggleButton, loadBookFontScale } from "./BookWindow";
 import { getLanguage, isRtlLanguage } from "@/lib/languages";
 import { ArrowLeft, Loader2, Pause, Play, Repeat, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
@@ -214,6 +214,11 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const [wordResults, setWordResults] = useState<{ query: string; total: number; rows: QuranWordResult[] } | null>(null);
   const [wordSearching, setWordSearching] = useState(false);
   const [readingVerse, setReadingVerse] = useState<number>(() => loadQuranPosition()?.verse ?? 0);
+  // PC-only verse-number box beside the chapter selector: shows
+  // "current/total" (e.g. 1/7); clicking it lets the reader type
+  // a verse number and jump straight there. Null = not editing.
+  const [verseEditing, setVerseEditing] = useState<string | null>(null);
+  const verseCancelRef = useRef(false);
   // Manual text size, shared by every book: 80%-300% in 10% steps,
   // multiplies Arabic, transliteration, translation/gloss and the
   // surah list together (CSS --quran-font-scale), remembered across
@@ -381,6 +386,30 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
     (f) => f.surah === Number(selectedSurah) && f.verse === verse
   );
 
+  const totalVerses = verses.length || currentSurahInfo?.verses || 0;
+  const commitVerseJump = () => {
+    if (verseCancelRef.current) { verseCancelRef.current = false; setVerseEditing(null); return; }
+    if (verseEditing === null) return;
+    const typed = Number.parseInt(verseEditing, 10);
+    setVerseEditing(null);
+    if (!Number.isFinite(typed) || totalVerses < 1) return;
+    const index = Math.min(totalVerses, Math.max(1, typed)) - 1;
+    setReadingVerse(index);
+    try {
+      localStorage.setItem('quran-position-v1', JSON.stringify({
+        surah: Number(selectedSurah), verse: index, started: true,
+      }));
+    } catch { /* ignore */ }
+    pendingScrollRef.current = { surah: Number(selectedSurah), verse: index };
+    // If this surah's recitation is loaded, move it too (keeping
+    // play/pause as it was) so the box doesn't snap back; jumping
+    // never starts playback by itself.
+    if (isCurrentSurahLoaded) quranAudio.seekToVerse(index, quranAudio.isPlaying);
+    requestAnimationFrame(() => {
+      document.getElementById(`quran-verse-${index}`)?.scrollIntoView({ block: 'center' });
+    });
+  };
+
   const openAt = (surah: number, verse = 0) => {
     const info = surahs[Math.min(114, Math.max(1, surah)) - 1];
     const v = Math.min(Math.max(0, verse), info.verses - 1);
@@ -526,7 +555,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                 </h2>
                 <p className="text-sm text-muted-foreground">114 {t('quran.topics.count')}</p>
               </div>
-
+              <BookWindowToggleButton />
             </div>
             <div className="flex items-center gap-2">
               {starButton(showFavourites, () => setShowFavourites((v) => !v), t('quran.favourites'))}
@@ -653,20 +682,44 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
             </p>
           </div>
           {starButton(isFavouriteSurah, toggleFavouriteSurah, t('quran.favourite.surah.toggle'))}
+          <BookWindowToggleButton />
         </div>
         <div className="quran-controls-row flex items-center justify-between gap-2 flex-wrap">
-        <Select value={selectedSurah} onValueChange={(v) => { setSelectedSurah(v); setReadingVerse(0); pendingScrollRef.current = null; }}>
-          <SelectTrigger className="w-[240px] max-w-full min-w-[140px] flex-1">
-            <SelectValue placeholder={t('quran.select.surah.placeholder')} />
-          </SelectTrigger>
-          <SelectContent className="book-select-content" align="start" collisionPadding={6} sideOffset={6}>
-            {surahs.map((s) => (
-              <SelectItem key={s.number} value={String(s.number)} className="book-select-item">
-                {s.number}. {s.englishName}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {/* Chapter selector cut to 2/3 of its slot, with the
+            verse-number box (1/7) in the remaining 1/3 after a
+            small gap — PC only (CSS hides the box and restores
+            the full-width selector on phone/touch). */}
+        <div className="quran-chapter-verse">
+          <Select value={selectedSurah} onValueChange={(v) => { setSelectedSurah(v); setReadingVerse(0); setVerseEditing(null); pendingScrollRef.current = null; }}>
+            <SelectTrigger className="quran-chapter-select">
+              <SelectValue placeholder={t('quran.select.surah.placeholder')} />
+            </SelectTrigger>
+            <SelectContent className="book-select-content" align="start" collisionPadding={6} sideOffset={6}>
+              {surahs.map((s) => (
+                <SelectItem key={s.number} value={String(s.number)} className="book-select-item">
+                  {s.number}. {s.englishName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9/]*"
+            aria-label={t('quran.verse.go.to')}
+            title={t('quran.verse.go.to')}
+            data-no-window-drag
+            className="quran-verse-jump"
+            value={verseEditing ?? `${currentDisplayVerse + 1}/${totalVerses}`}
+            onFocus={(e) => { verseCancelRef.current = false; setVerseEditing(String(currentDisplayVerse + 1)); requestAnimationFrame(() => e.target.select()); }}
+            onChange={(e) => setVerseEditing(e.target.value.replace(/[^0-9/]/g, '').slice(0, 7))}
+            onBlur={commitVerseJump}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape') { verseCancelRef.current = true; e.currentTarget.blur(); }
+            }}
+          />
+        </div>
 
         <LanguageSelector compact />
 

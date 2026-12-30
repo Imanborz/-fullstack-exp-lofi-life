@@ -151,6 +151,8 @@ const translations = {
     'quran.text.size.decrease': 'Decrease text size', 'quran.text.size.increase': 'Increase text size', 'quran.text.size.reset': 'Reset text size',
     'book.ui.size': 'UI size', 'book.ui.size.decrease': 'Decrease UI size', 'book.ui.size.increase': 'Increase UI size', 'book.ui.size.reset': 'Reset UI size',
     'book.ui.size.compact': 'Compact', 'book.ui.size.normal': 'Normal', 'book.ui.size.large': 'Large',
+    'book.window.expand': 'Make book fill the room', 'book.window.restore': 'Restore book window size',
+    'quran.verse.number': 'Verse number', 'quran.verse.go.to': 'Go to verse',
     'quran.favourite.surah.toggle': 'Favourite this surah', 'quran.loop.surah.on': 'Loop this surah', 'quran.loop.surah.off': 'Stop looping this surah', 'quran.loop.verse.on': 'Loop this verse', 'quran.loop.verse.off': 'Stop looping this verse',
     'hadith.favourite.chapter.toggle': 'Favourite this chapter',
     'calendar.shape.front': 'Calendar front view', 'calendar.shape.left-wall': 'Calendar on left wall', 'calendar.shape.right-wall': 'Calendar on right wall', 'calendar.colour': 'Calendar colour', 'calendar.colour.custom': 'Choose any colour',

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { Maximize2, Minimize2, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/contexts/TranslationContext';
 
@@ -255,6 +255,31 @@ export function BookNightModeToggle({ className = '' }: { className?: string }) 
   );
 }
 
+interface BookWindowSize { expanded: boolean; pcScreen: boolean; toggleExpanded: () => void }
+const BookWindowSizeContext = createContext<BookWindowSize | null>(null);
+
+/**
+ * PC-only "window" button, placed right of the header star: one
+ * click makes the book fill the whole room/screen, the next click
+ * restores the exact size and position it had before. It never
+ * renders on phone/touch screens (those books are already full
+ * screen), only where the primary pointer is a fine mouse/trackpad
+ * with hover.
+ */
+export function BookWindowToggleButton() {
+  const ctx = useContext(BookWindowSizeContext);
+  const { t } = useTranslation();
+  if (!ctx || !ctx.pcScreen) return null;
+  const label = t(ctx.expanded ? 'book.window.restore' : 'book.window.expand');
+  return (
+    <button type="button" onClick={ctx.toggleExpanded}
+      aria-label={label} aria-pressed={ctx.expanded} title={label}
+      className="quran-verse-star book-star-btn book-window-toggle-btn shrink-0 text-foreground">
+      {ctx.expanded ? <Minimize2 /> : <Maximize2 />}
+    </button>
+  );
+}
+
 // Select dropdowns render in a portal on <body>, outside the reader
 // window, so a body class lets CSS match them to the book's mode
 // while a book is open (and only then).
@@ -296,6 +321,33 @@ export function BookWindow({
     window.addEventListener('resize', sync);
     return () => { mq?.removeEventListener?.('change', sync); window.removeEventListener('resize', sync); };
   }, []);
+  // PC only (fine pointer + hover, never phone/touch): the window
+  // button expands the book to fill the whole room/screen and
+  // restores its previous size/position on the next click.
+  const [pcScreen, setPcScreen] = useState<boolean>(() =>
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(pointer: fine) and (hover: hover)').matches) &&
+    !window.matchMedia?.('(pointer: coarse)').matches);
+  const [expanded, setExpanded] = useState(false);
+  const restoreGeomRef = useRef<WindowGeom | null>(null);
+  useEffect(() => {
+    const fine = window.matchMedia?.('(pointer: fine) and (hover: hover)');
+    const coarse = window.matchMedia?.('(pointer: coarse)');
+    const sync = () => {
+      const pc = Boolean(fine?.matches) && !coarse?.matches;
+      setPcScreen(pc);
+      if (!pc) setExpanded(false);
+    };
+    sync();
+    fine?.addEventListener?.('change', sync);
+    coarse?.addEventListener?.('change', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      fine?.removeEventListener?.('change', sync);
+      coarse?.removeEventListener?.('change', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, []);
   // Phone portrait (<=600px wide) or phone landscape (<=500px tall):
   // the modal fills the screen; a saved desktop-sized geometry must
   // not squeeze it. Rotating/resizing recomputes instantly.
@@ -304,9 +356,9 @@ export function BookWindow({
   const [userAdjusted, setUserAdjusted] = useState<boolean>(() => {
     try { return localStorage.getItem(storageKey) != null; } catch { return false; }
   });
-  const tabletDefault = responsiveFull && !forcedFull && !userAdjusted &&
+  const tabletDefault = responsiveFull && !forcedFull && !expanded && !userAdjusted &&
     viewport.w > 600 && viewport.w <= 1024;
-  const effectiveGeom: WindowGeom = forcedFull
+  const effectiveGeom: WindowGeom = forcedFull || expanded
     ? { left: 0, top: 0, width: viewport.w, height: viewport.h }
     : tabletDefault
       ? {
@@ -322,9 +374,29 @@ export function BookWindow({
   geomRef.current = geom;
   const dragRef = useRef<{ mode: DragMode; startX: number; startY: number; start: WindowGeom; active: boolean; pointerId: number } | null>(null);
   const suppressClickRef = useRef(false);
+  const effectiveGeomRef = useRef(effectiveGeom);
+  effectiveGeomRef.current = effectiveGeom;
+  const toggleExpanded = useCallback(() => {
+    if (!pcScreen) return;
+    if (expanded) {
+      if (restoreGeomRef.current) setGeom(clampGeom(restoreGeomRef.current));
+      restoreGeomRef.current = null;
+      setExpanded(false);
+    } else {
+      // Remember exactly the size/position on screen now (including
+      // a not-yet-dragged tablet/PC default) so restoring is exact.
+      restoreGeomRef.current = effectiveGeomRef.current;
+      setGeom(effectiveGeomRef.current);
+      setExpanded(true);
+    }
+  }, [expanded, pcScreen]);
 
   // Reload saved geometry when switching books
-  useEffect(() => { setGeom(loadGeom(storageKey)); }, [storageKey]);
+  useEffect(() => {
+    setGeom(loadGeom(storageKey));
+    setExpanded(false);
+    restoreGeomRef.current = null;
+  }, [storageKey]);
 
   // Keep every open book (and other tabs) on the same night choice.
   useEffect(() => {
@@ -424,14 +496,14 @@ export function BookWindow({
   }, [storageKey]);
 
   const beginDrag = useCallback((mode: DragMode) => (e: React.PointerEvent) => {
-    if (forcedFull) return;
+    if (forcedFull || expanded) return;
     setUserAdjusted(true);
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     dragRef.current = { mode, startX: e.clientX, startY: e.clientY, start: geomRef.current, active: true, pointerId: e.pointerId };
-  }, [forcedFull]);
+  }, [forcedFull, expanded]);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     const drag = dragRef.current;
@@ -499,7 +571,7 @@ export function BookWindow({
   // areas marked data-window-drag (their labels drag too). Controls
   // and actual text (so selection still works) never start a move.
   const onBlankPointerDown = useCallback((e: React.PointerEvent) => {
-    if (forcedFull) return;
+    if (forcedFull || expanded) return;
     if (e.button !== undefined && e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest('button, input, select, textarea, a, [role="combobox"], [role="switch"], [role="slider"], [data-no-window-drag]')) return;
@@ -525,7 +597,32 @@ export function BookWindow({
       mode: 'move', startX: e.clientX, startY: e.clientY,
       start: geomRef.current, active: false, pointerId: e.pointerId,
     };
-  }, [forcedFull]);
+  }, [forcedFull, expanded]);
+
+  // No visible scrollbars in books (CSS hides them on every
+  // device), so scrolling is wheel/touch only: hovering the text
+  // scrolls it natively, and hovering anywhere else on the book
+  // (header, margins, bottom bar) scrolls the book text too,
+  // unless that chrome area itself can scroll in that direction
+  // (very large UI size) or the pointer is on a form control.
+  const onWheel = useCallback((e: React.WheelEvent) => {
+    if (!e.deltaY) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('input, select, textarea, [role="combobox"], [role="switch"], [role="slider"]')) return;
+    if (target.closest('[data-book-scroll]')) return; // native
+    const chrome = target.closest('[data-book-chrome]') as HTMLElement | null;
+    if (chrome && chrome.scrollHeight > chrome.clientHeight + 1) {
+      const canScroll = e.deltaY > 0
+        ? chrome.scrollTop + chrome.clientHeight < chrome.scrollHeight - 1
+        : chrome.scrollTop > 0;
+      if (canScroll) return; // native chrome scroll
+    }
+    const scroller = e.currentTarget.querySelector('[data-book-scroll]') as HTMLElement | null;
+    if (!scroller || scroller.scrollHeight <= scroller.clientHeight + 1) return;
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? scroller.clientHeight : 1;
+    scroller.scrollTop += e.deltaY * unit;
+    e.preventDefault();
+  }, []);
 
   const handleBase = 'absolute z-20 touch-none select-none';
 
@@ -541,6 +638,7 @@ export function BookWindow({
       data-compact={compact}
       data-forced-full={forcedFull || undefined}
       data-touch-full={touchScreen || undefined}
+      data-expanded={expanded || undefined}
       style={{
         left: effectiveGeom.left, top: effectiveGeom.top,
         width: effectiveGeom.width, height: effectiveGeom.height,
@@ -553,14 +651,17 @@ export function BookWindow({
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onWheel={onWheel}
     >
       <BookNightModeContext.Provider value={{ night, toggle: toggleNight }}>
         <BookUiSizeContext.Provider value={{ scale: uiScale, setScale: setUiScale }}>
-          {children}
+          <BookWindowSizeContext.Provider value={{ expanded, pcScreen, toggleExpanded }}>
+            {children}
+          </BookWindowSizeContext.Provider>
         </BookUiSizeContext.Provider>
       </BookNightModeContext.Provider>
 
-      {!forcedFull && (<>
+      {!forcedFull && !expanded && (<>
       {/* Edges: dragged side moves, opposite side stays */}
       <div
         aria-hidden
