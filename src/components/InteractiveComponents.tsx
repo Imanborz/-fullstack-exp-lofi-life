@@ -313,11 +313,11 @@ const PatternOptions = ({ value, baseColour, patternColour, onPick }: {
   );
 };
 // Pattern layer clipped to the icon's silhouette, drawn over its artwork
-const PatternOverlay = ({ pattern, colour, clipPath, borderRadius }: {
-  pattern: WidgetPattern; colour: string; clipPath?: string; borderRadius?: string;
+const PatternOverlay = ({ pattern, colour, clipPath, borderRadius, style }: {
+  pattern: WidgetPattern; colour: string; clipPath?: string; borderRadius?: string; style?: React.CSSProperties;
 }) => pattern === 'none' ? null : (
   <div aria-hidden className="pointer-events-none absolute inset-0"
-    style={{ ...patternCss(pattern, colour), clipPath, borderRadius, opacity: 0.5, mixBlendMode: 'overlay' }} />
+    style={{ ...patternCss(pattern, colour), clipPath, borderRadius, opacity: 0.5, mixBlendMode: 'overlay', ...style }} />
 );
 
 type WidgetPov = 'above' | 'behind' | 'left' | 'right';
@@ -2590,14 +2590,31 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       );
     }
     const rr = !extra && material === 'combo' ? r * 0.72 : r;
+    // Real-object depth, not a flat squash: a bead is a sphere, so
+    // the viewpoint moves its specular highlight, its contact shadow
+    // and its rim light, and foreshortens it only slightly (a sphere
+    // seen from the side / above is still round). The pose itself is
+    // never scaled, so balls keep their places at every depth.
+    const d01 = persp.pov === 'above' ? 0 : persp.depth / 100;
+    const side = persp.pov === 'left' ? -1 : persp.pov === 'right' ? 1 : 0;
+    const ry = rr * (1 - (persp.pov === 'behind' ? 0.16 : 0.07) * d01);
+    const hx = pt.x + rr * (-0.36 + side * 0.34 * d01);
+    const hy = pt.y - ry * (0.44 + (persp.pov === 'behind' ? 0.18 * d01 : 0));
+    const shX = pt.x + rr * (0.16 - side * 0.55 * d01);
+    const shY = pt.y + ry * (0.92 + 0.35 * d01);
     return (
     <g key={i}>
-      <ellipse cx={pt.x + rr * 0.16} cy={pt.y + rr * 0.92} rx={rr * 0.78} ry={rr * 0.24} fill="#000" opacity="0.28" />
-      <circle cx={pt.x} cy={pt.y} r={rr} fill={fill} stroke={stroke} strokeWidth="0.6" />
+      <ellipse cx={shX} cy={shY} rx={rr * (0.78 + 0.3 * d01)} ry={rr * (0.24 + 0.1 * d01)} fill="#000" opacity={0.28 + 0.14 * d01} />
+      {/* dark underside crescent: the part of the sphere turning away */}
+      <ellipse cx={pt.x - side * rr * 0.14 * d01} cy={pt.y + ry * 0.16 * d01} rx={rr} ry={ry} fill={mix(extra ? extraColour : colour, 0, 0.55)} />
+      <ellipse cx={pt.x} cy={pt.y} rx={rr} ry={ry} fill={fill} stroke={stroke} strokeWidth="0.6" />
       {beadPattern(pt.x, pt.y, rr, i, variant)}
-      <path d={`M${pt.x - rr * 0.72} ${pt.y + rr * 0.55} A${rr} ${rr} 0 0 0 ${pt.x + rr * 0.72} ${pt.y + rr * 0.55}`} fill="none" stroke="#fff" strokeWidth={rr * 0.14} opacity={matte ? 0.14 : 0.3} strokeLinecap="round" />
-      <ellipse cx={pt.x - rr * 0.36} cy={pt.y - rr * 0.44} rx={rr * 0.34} ry={rr * 0.2} fill="#fff" opacity={matte ? 0.45 : 0.92} transform={`rotate(-28 ${pt.x - rr * 0.36} ${pt.y - rr * 0.44})`} />
-      {!matte && <circle cx={pt.x - rr * 0.52} cy={pt.y - rr * 0.62} r={rr * 0.1} fill="#fff" />}
+      <path d={`M${pt.x - rr * 0.72} ${pt.y + ry * 0.55} A${rr} ${ry} 0 0 0 ${pt.x + rr * 0.72} ${pt.y + ry * 0.55}`} fill="none" stroke="#fff" strokeWidth={rr * 0.14} opacity={matte ? 0.14 : 0.3} strokeLinecap="round" />
+      {side !== 0 && d01 > 0 && (
+        <path d={`M${pt.x + side * rr * 0.86} ${pt.y - ry * 0.45} A${rr} ${ry} 0 0 1 ${pt.x + side * rr * 0.86} ${pt.y + ry * 0.45}`} fill="none" stroke="#fff" strokeWidth={rr * 0.16} opacity={0.35 * d01} strokeLinecap="round" />
+      )}
+      <ellipse cx={hx} cy={hy} rx={rr * 0.34} ry={ry * 0.2} fill="#fff" opacity={matte ? 0.45 : 0.92} transform={`rotate(${-28 + side * 22 * d01} ${hx} ${hy})`} />
+      {!matte && <circle cx={hx - rr * 0.16} cy={hy - ry * 0.18} r={rr * 0.1} fill="#fff" />}
     </g>
     );
   };
@@ -2743,6 +2760,16 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         onPointerUp={draggable ? nodeDragEnd : undefined}
         onPointerCancel={draggable ? nodeDragEnd : undefined}>
         {beadDefs(variant)}
+        {/* Cast shadow of the whole string on the surface below it:
+            the further the viewpoint / depth, the further the shadow
+            falls from the beads — the string has height, it is not
+            printed flat on the room. */}
+        {persp.pov !== 'above' && persp.depth > 0 && (
+          <g transform={`translate(${(persp.pov === 'left' ? 1 : persp.pov === 'right' ? -1 : 0) * persp.depth * 0.09} ${3 + persp.depth * 0.07})`} opacity={0.16 + persp.depth * 0.0016}>
+            <path d={stringPath(beads, poseLoop)} fill="none" stroke="#000" strokeWidth="7" strokeLinecap="round" />
+            {beads.map((pt, i) => <circle key={`sh-${i}`} cx={pt.x} cy={pt.y} r="4.9" fill="#000" />)}
+          </g>
+        )}
         {/* string + tail chains under the balls */}
         <path d={stringPath(beads, poseLoop)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
         <path d={ropePath([beads[0], imam, ...(extras === 'none' ? [] : [cap])], 1.06)} fill="none" stroke={`url(#dh-${variant}-metal)`} strokeWidth="2" />
@@ -2839,8 +2866,41 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     );
   };
   const digitalIcon = (variant: string) => {
-    // Hard object: no fluid posing, only the shared perspective
-    // changer (above/behind/left/right + depth) like the prayer mat.
+    // Hard object with real thickness (researched from the real
+    // objects: iTasbih smart ring, ring width/height diagram, phone
+    // from front / left / right / above): the viewpoint shows the
+    // object's side, top or bottom face and foreshortens the front —
+    // it never just squashes a flat drawing until it disappears.
+    const d01 = persp.depth / 100;
+    const side = persp.pov === 'left' ? -1 : persp.pov === 'right' ? 1 : 0;
+    // Back-face offset = how much side/top face is visible. Even
+    // "above" / depth 0 keeps a real edge, like a photo of the object.
+    const thick = persp.pov === 'above' ? 2.2 : 2.2 + d01 * 8.5;
+    const backDx = side !== 0 ? -side * thick : 0;
+    const backDy = persp.pov === 'behind' ? -thick * 0.85 : side !== 0 ? -thick * 0.32 : thick * 0.55;
+    const frontSx = side !== 0 ? 1 - 0.34 * d01 : 1;
+    const frontSy = persp.pov === 'behind' ? 1 - 0.3 * d01 : 1;
+    const frontSkew = side * 5 * d01;
+    // Extrude a front artwork: darkened copies stepped towards the
+    // back face form the object's side/top wall, front stays sharp.
+    const extrude = (art: React.ReactNode, cx: number, cy: number) => {
+      const steps = 7;
+      const layers = Array.from({ length: steps }, (_, i) => {
+        const f = (steps - i) / steps;
+        return (
+          <g key={`ex-${i}`} transform={`translate(${backDx * f} ${backDy * f})`}
+            style={{ filter: `brightness(${0.42 + 0.3 * (1 - f)}) saturate(0.85)` }} aria-hidden>
+            {art}
+          </g>
+        );
+      });
+      return (
+        <g transform={`translate(${cx} ${cy}) scale(${frontSx} ${frontSy}) skewY(${frontSkew}) translate(${-cx} ${-cy})`}>
+          {layers}
+          {art}
+        </g>
+      );
+    };
     const lcd = (x: number, y: number, w: number, h: number, fs = 15) => (
       <g><rect x={x} y={y} width={w} height={h} rx="3" fill="#cfe3d2" stroke="#000" strokeOpacity="0.35" />
       <text x={x + w - 4} y={y + h - 4} textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize={fs} fill="#1a2b1e">{count}</text></g>
@@ -2888,38 +2948,151 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         </g>
       </>);
     } else if (digitalStyle === 'phone') {
-      // Phone body colour separate from interface/counter colour (image 4)
-      vb = '0 0 72 124'; cls = 'w-11 h-[76px] sm:w-[58px] sm:h-[100px] drop-shadow-lg';
+      // A real phone is a slab: front glass, a metal frame edge with
+      // buttons on the side, speaker/charge port on the top/bottom
+      // edge. From the left/right you see that frame edge widen and
+      // the screen foreshorten; from behind/above you see the top
+      // edge and the screen tilt away; from above (front) only the
+      // thin bottom edge shows. Phone colour != interface colour.
+      vb = '0 0 84 132'; cls = 'w-12 h-[76px] sm:w-[64px] sm:h-[101px] drop-shadow-lg';
+      const fx = 14, fy = 6, fw = 56, fh = 118; // front face
+      const bx = fx + backDx * 1.15, by = fy + backDy * 1.15; // back face corner
+      const frame = mix(colour, 255, 0.18), frameDark = mix(colour, 0, 0.45);
+      const front = (
+        <g transform={`translate(${fx + fw / 2} ${fy + fh / 2}) scale(${frontSx} ${frontSy}) skewY(${frontSkew * 0.7}) translate(${-(fx + fw / 2)} ${-(fy + fh / 2)})`}>
+          <rect x={fx} y={fy} width={fw} height={fh} rx="11" fill={colour} stroke={mix(colour, 255, 0.4)} strokeWidth="1.6" />
+          <rect x={fx + 3.5} y={fy + 3.5} width={fw - 7} height={fh - 7} rx="8" fill="#0b1220" />
+          <rect x={fx + 3.5} y={fy + 3.5} width={fw - 7} height="13" rx="8" fill={interfaceColour} />
+          <rect x={fx + 3.5} y={fy + 11} width={fw - 7} height="5.5" fill={interfaceColour} />
+          {/* punch-hole camera + earpiece slit */}
+          <circle cx={fx + fw / 2} cy={fy + 10} r="2.6" fill="#0b1220" />
+          <circle cx={fx + fw / 2 - 0.8} cy={fy + 9.2} r="0.9" fill="#3b82f6" opacity="0.8" />
+          <circle cx={fx + fw / 2} cy={fy + 62} r="23" fill={interfaceColour} />
+          <circle cx={fx + fw / 2} cy={fy + 62} r="23" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="108 37" transform={`rotate(-90 ${fx + fw / 2} ${fy + 62})`} />
+          <text x={fx + fw / 2} y={fy + 70} textAnchor="middle" fontFamily="monospace" fontWeight="bold" fontSize={count > 999 ? 14 : 20} fill="#0b1220">{count}</text>
+          <text x={fx + fw / 2} y={fy + 97} textAnchor="middle" fontSize="7" fontWeight="bold" fill="#e5e7eb">{t('dhikr.count').toUpperCase()}</text>
+          <rect x={fx + fw / 2 - 9} y={fy + fh - 9} width="18" height="2.6" rx="1.3" fill="#e5e7eb" opacity="0.75" />
+          {/* glass glare sweeping with the viewpoint */}
+          <path d={`M${fx + 6 + side * 8 * d01} ${fy + fh - 6} L${fx + fw * 0.52 + side * 10 * d01} ${fy + 6} L${fx + fw * 0.78 + side * 10 * d01} ${fy + 6} L${fx + fw * 0.34 + side * 8 * d01} ${fy + fh - 6} Z`}
+            fill="#fff" opacity={0.07 + 0.1 * d01} />
+        </g>
+      );
       art = (<>
-        <rect x="4" y="2" width="64" height="120" rx="11" fill={colour} stroke={mix(colour, 255, 0.35)} strokeWidth="2" />
-        <rect x="9" y="9" width="54" height="106" rx="7" fill="#0b1220" />
-        <rect x="9" y="9" width="54" height="13" rx="7" fill={interfaceColour} />
-        <circle cx="18" cy="15.5" r="3" fill="#0b1220" opacity="0.65" />
-        <circle cx="36" cy="62" r="25" fill={interfaceColour} />
-        <circle cx="36" cy="62" r="25" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="118 40" transform="rotate(-90 36 62)" />
-        <text x="36" y="70" textAnchor="middle" fontFamily="monospace" fontWeight="bold" fontSize={count > 999 ? 15 : 21} fill="#0b1220">{count}</text>
-        <text x="36" y="99" textAnchor="middle" fontSize="7" fontWeight="bold" fill="#e5e7eb">{t('dhikr.count').toUpperCase()}</text>
-        <circle cx="36" cy="108" r="2.6" fill="#e5e7eb" opacity="0.8" />
+        <ellipse cx="42" cy="128" rx={26 + thick} ry="3.4" fill="#000" opacity="0.35" />
+        {/* back panel peeking past the front on the far side */}
+        <rect x={bx} y={by} width={fw} height={fh} rx="11" fill={frameDark} />
+        {/* side frame face (left/right) with volume + power buttons */}
+        {side !== 0 && (<>
+          <path d={`M${side < 0 ? fx : fx + fw} ${fy + 10} L${(side < 0 ? fx : fx + fw) + backDx * 1.15} ${fy + 10 + backDy * 1.15} L${(side < 0 ? fx : fx + fw) + backDx * 1.15} ${fy + fh - 10 + backDy * 1.15} L${side < 0 ? fx : fx + fw} ${fy + fh - 10} Z`}
+            fill={frame} stroke={frameDark} strokeWidth="0.8" />
+          {[34, 48, 66].map((yy, i) => (
+            <rect key={yy} x={(side < 0 ? fx : fx + fw) + backDx * 0.58 - 1.1} y={fy + yy + backDy * 0.58}
+              width="2.2" height={i === 2 ? 13 : 9} rx="1.1" fill={frameDark} />
+          ))}
+        </>)}
+        {/* top edge (behind/above view) / bottom edge (front view) */}
+        {persp.pov === 'behind' && (
+          <path d={`M${fx + 9} ${fy} L${fx + 9 + backDx * 1.15} ${fy + backDy * 1.15} L${fx + fw - 9 + backDx * 1.15} ${fy + backDy * 1.15} L${fx + fw - 9} ${fy} Z`}
+            fill={frame} stroke={frameDark} strokeWidth="0.8" />
+        )}
+        {persp.pov === 'above' && (<>
+          <path d={`M${fx + 9} ${fy + fh} L${fx + 9} ${fy + fh + thick * 0.55} L${fx + fw - 9} ${fy + fh + thick * 0.55} L${fx + fw - 9} ${fy + fh} Z`}
+            fill={frame} stroke={frameDark} strokeWidth="0.8" />
+          {/* charge port + speaker holes on the bottom edge */}
+          <rect x={fx + fw / 2 - 4} y={fy + fh + thick * 0.55 - 1.6} width="8" height="1.8" rx="0.9" fill="#111" />
+          {[-14, -10, 10, 14].map(dx => <circle key={dx} cx={fx + fw / 2 + dx} cy={fy + fh + thick * 0.55 - 0.7} r="0.8" fill="#111" />)}
+        </>)}
+        {front}
       </>);
     } else if (digitalStyle === 'ring' || digitalStyle === 'ring-plain') {
-      // Smart ring with counter display, or plain ring, no counter (image 5)
-      vb = '0 0 100 100'; cls = 'w-[72px] h-[72px] sm:w-[92px] sm:h-[92px] drop-shadow-lg';
+      // A real ring (iTasbih reference + ring width/height diagram):
+      // a band with WIDTH (the flat outer surface the display sits
+      // on), a HEIGHT/thickness, an inner wall you see through the
+      // hole, and a top rim. Depth tilts the band: the hole closes
+      // into an ellipse, the front band face grows taller, the inner
+      // wall crescent widens — it is never a flat circle outline.
+      vb = '0 0 124 112'; cls = 'w-[84px] h-[76px] sm:w-[104px] sm:h-[94px] drop-shadow-lg';
       const plain = digitalStyle === 'ring-plain';
+      const cx = 62, cy = 54;
+      const tilt = persp.pov === 'above' ? 0.16 : 0.16 + d01 * 0.72; // 0 = face-on, 1 = edge-on
+      const rx = 44 - (side !== 0 ? 5 * d01 : 0);
+      const ry = rx * (1 - tilt * 0.58);
+      const band = 10 + tilt * 13;              // visible band width (front face height)
+      const irx = rx - 11 - tilt * 3;           // hole
+      const iry = Math.max(6, ry - 11 + tilt * 4);
+      const holeCx = cx + side * tilt * 7;      // hole shifts towards viewer side
+      const holeCy = cy - band * 0.42;
+      const gid = `dh-${variant}-ring`;
+      const gems = Array.from({ length: 15 }, (_, i) => {
+        const a = Math.PI * (0.08 + 0.84 * i / 14); // along the front band
+        const gx = cx + Math.cos(a) * (rx - 5.5), gy = cy + Math.sin(a) * (ry - 2) + band * 0.34;
+        return { gx, gy, i };
+      });
       art = (<>
-        <circle cx="50" cy="54" r="38" fill="none" stroke={colour} strokeWidth="15" />
-        <circle cx="50" cy="54" r="38" fill="none" stroke={mix(colour, 255, 0.45)} strokeWidth="15" strokeDasharray="70 170" transform="rotate(115 50 54)" opacity="0.75" />
-        <circle cx="50" cy="54" r="30.5" fill="none" stroke={mix(colour, 0, 0.45)} strokeWidth="1.6" />
-        <circle cx="50" cy="54" r="45.5" fill="none" stroke={mix(colour, 0, 0.45)} strokeWidth="1.6" />
+        <defs>
+          <linearGradient id={`${gid}-band`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={mix(colour, 0, 0.55)} />
+            <stop offset="22%" stopColor={mix(colour, 255, 0.38)} />
+            <stop offset="48%" stopColor={colour} />
+            <stop offset="76%" stopColor={mix(colour, 255, 0.22)} />
+            <stop offset="100%" stopColor={mix(colour, 0, 0.6)} />
+          </linearGradient>
+          <linearGradient id={`${gid}-rim`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={mix(colour, 0, 0.35)} />
+            <stop offset="30%" stopColor={mix(colour, 255, 0.55)} />
+            <stop offset="62%" stopColor={mix(colour, 255, 0.12)} />
+            <stop offset="100%" stopColor={mix(colour, 0, 0.45)} />
+          </linearGradient>
+          <linearGradient id={`${gid}-inner`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={mix(colour, 0, 0.72)} />
+            <stop offset="55%" stopColor={mix(colour, 0, 0.38)} />
+            <stop offset="100%" stopColor={mix(colour, 255, 0.18)} />
+          </linearGradient>
+        </defs>
+        <ellipse cx={cx} cy={cy + ry + band * 0.62} rx={rx * 0.92} ry="4.5" fill="#000" opacity="0.35" />
+        {/* full outer silhouette of the band (sides included) */}
+        <ellipse cx={cx} cy={cy + band * 0.17} rx={rx} ry={ry + band * 0.17}
+          fill={`url(#${gid}-band)`} stroke={mix(colour, 0, 0.55)} strokeWidth="0.9" />
+        {/* back rim of the band, behind the hole */}
+        <path d={`M${cx - rx} ${cy} A${rx} ${ry} 0 0 1 ${cx + rx} ${cy} L${cx + rx} ${cy + band * 0.34} A${rx} ${ry} 0 0 0 ${cx - rx} ${cy + band * 0.34} Z`}
+          fill={`url(#${gid}-rim)`} stroke={mix(colour, 0, 0.5)} strokeWidth="0.8" />
+        {/* outer silhouette / front band face (the WIDTH of the ring) */}
+        <path d={`M${cx - rx} ${cy} A${rx} ${ry} 0 0 0 ${cx + rx} ${cy} L${cx + rx} ${cy + band * 0.34} A${rx} ${ry} 0 0 1 ${cx - rx} ${cy + band * 0.34} Z`}
+          fill={`url(#${gid}-band)`} stroke={mix(colour, 0, 0.55)} strokeWidth="0.9" />
+        {/* polished highlight running around the band */}
+        <path d={`M${cx - rx + 5} ${cy + ry * 0.52 + band * 0.3} A${rx - 5} ${ry} 0 0 0 ${cx + rx - 5} ${cy + ry * 0.52 + band * 0.3}`}
+          fill="none" stroke="#fff" strokeWidth={2.2 + tilt * 2} opacity={0.28 + tilt * 0.2} strokeLinecap="round" />
+        {/* hole: inner wall crescent + dark opening */}
+        <ellipse cx={holeCx} cy={holeCy + band * 0.3} rx={irx} ry={iry} fill={`url(#${gid}-inner)`} />
+        <ellipse cx={holeCx + side * tilt * 4} cy={holeCy} rx={irx} ry={iry} fill="#0a0a0c" />
+        <path d={`M${holeCx - irx} ${holeCy} A${irx} ${iry} 0 0 0 ${holeCx + irx} ${holeCy} L${holeCx + irx} ${holeCy + band * 0.3} A${irx} ${iry} 0 0 1 ${holeCx - irx} ${holeCy + band * 0.3} Z`}
+          fill={`url(#${gid}-inner)`} opacity="0.95" />
+        <ellipse cx={holeCx} cy={holeCy} rx={irx} ry={iry} fill="none" stroke={mix(colour, 255, 0.45)} strokeWidth="1.4" opacity="0.8" />
         {plain ? (<>
-          {[0, 1, 2, 3, 4, 5, 6].map(i => {
-            const a = (-115 + i * 22) * Math.PI / 180;
-            const gx = 50 + Math.cos(a) * 38, gy = 54 + Math.sin(a) * 38;
-            return <path key={i} d={`M${gx} ${gy - 4.6} L${gx + 3.6} ${gy} L${gx} ${gy + 4.6} L${gx - 3.6} ${gy} Z`} fill={extraColour} stroke="#fff" strokeWidth="0.7" />;
-          })}
+          {/* pavé diamonds set into the front band, like the rose-gold rings */}
+          {gems.map(({ gx, gy, i }) => (
+            <g key={i}>
+              <path d={`M${gx} ${gy - 3.6} L${gx + 2.8} ${gy} L${gx} ${gy + 3.6} L${gx - 2.8} ${gy} Z`}
+                fill={extraColour} stroke="#fff" strokeWidth="0.6" />
+              <circle cx={gx - 0.8} cy={gy - 1.1} r="0.8" fill="#fff" />
+            </g>
+          ))}
+          {gems.filter((_, i) => i % 2 === 0).map(({ gx, gy, i }) => (
+            <circle key={`p-${i}`} cx={gx} cy={gy - band * 0.34} r="1.7" fill={mix(extraColour, 255, 0.55)} stroke="#fff" strokeWidth="0.4" />
+          ))}
         </>) : (<>
-          <rect x="24" y="7" width="52" height="20" rx="9" fill="#050505" stroke={extraColour} strokeWidth="1.6" />
-          <text x="62" y="21.5" textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize="13" fill="#f8fafc">{count}</text>
-          <circle cx="69" cy="17" r="3.4" fill="none" stroke={extraColour} strokeWidth="1.4" />
+          {/* iTasbih display: a curved black panel set into the top of
+              the band, count + tasbih mark, tilting with the band */}
+          <g transform={`translate(${cx + side * tilt * 9} ${cy - ry - band * 0.1}) scale(${1 - Math.abs(side) * tilt * 0.22} ${1 - tilt * 0.3}) skewX(${-side * tilt * 10})`}>
+            <path d="M-27 3 Q0 -6 27 3 L25 17 Q0 10 -25 17 Z" fill="#050505" stroke={extraColour} strokeWidth="1.7" />
+            <path d="M-27 3 Q0 -6 27 3" fill="none" stroke="#fff" strokeWidth="1.1" opacity="0.35" />
+            <text x="13" y="13.5" textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize="13" fill="#f8fafc">{count}</text>
+            <circle cx="20" cy="9" r="3.6" fill="none" stroke={extraColour} strokeWidth="1.5" />
+            <path d="M20 6.4 Q22.4 9 20 11.6 Q17.6 9 20 6.4 Z" fill={extraColour} />
+          </g>
+          {/* sensor dots inside the band, visible through the hole */}
+          <circle cx={holeCx - irx * 0.45} cy={holeCy + iry * 0.72} r="2" fill={extraColour} opacity="0.85" />
+          <circle cx={holeCx + irx * 0.45} cy={holeCy + iry * 0.72} r="2" fill={extraColour} opacity="0.85" />
         </>)}
       </>);
     } else if (digitalStyle === 'handheld') {
@@ -2954,14 +3127,20 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         <text x="40" y="87" textAnchor="middle" fontSize="7" fontWeight="bold" fill="#fff">COUNT</text>
       </>);
     }
+    // Phone and rings draw their own side/top faces above; the other
+    // counters are extruded so their wall thickness shows too.
+    const self3d = digitalStyle === 'phone' || digitalStyle === 'ring' || digitalStyle === 'ring-plain';
+    const vbNums = vb.split(' ').map(Number);
+    const shown = self3d ? art : extrude(art, vbNums[2] / 2, vbNums[3] / 2);
     return (
     <div className="relative inline-block">
-      <svg viewBox={vb} className={cls} role="img" aria-label={t('dhikr.tooltip')}>
+      <svg viewBox={vb} className={cls} role="img" aria-label={t('dhikr.tooltip')} style={{ overflow: 'visible' }}>
         {beadDefs(variant)}
-        {art}
+        {shown}
       </svg>
       <PatternOverlay pattern={pattern === 'plain' ? 'none' : pattern === 'wood' ? 'waves' : pattern === 'marble' ? 'waves' : pattern === 'stripes' ? 'diagonal' : pattern}
-        colour={patternColour} clipPath="polygon(12% 5%, 88% 5%, 96% 50%, 82% 93%, 18% 93%, 4% 50%)" />
+        colour={patternColour} clipPath="polygon(12% 5%, 88% 5%, 96% 50%, 82% 93%, 18% 93%, 4% 50%)"
+        style={{ transform: `scale(${frontSx} ${frontSy}) skewY(${frontSkew}deg)`, transformOrigin: 'center center' }} />
     </div>
     );
   };
@@ -2969,7 +3148,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   // Settings example: the beads themselves, draggable ball by ball on a
   // surface with a shelf line, so a drape over an edge can be posed.
   const example = design === 'digital'
-    ? <PerspectiveWrap persp={persp}>{digitalIcon('example')}</PerspectiveWrap>
+    ? digitalIcon('example')
     : (
       <div className="w-[min(300px,46vw)] overflow-hidden rounded-xl border border-white/15"
         style={{
@@ -3025,7 +3204,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
         <SlidersHorizontal className="w-3 h-3" />
       </button>
-      <PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>
+      {icon}
       <PerspectiveHandle persp={persp} btn={btn} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
