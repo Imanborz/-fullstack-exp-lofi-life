@@ -189,14 +189,17 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
         <RoomEffects effects={room.effects} roomId={room.id} />
       </div>
 
-      <div className="room-toolbar absolute top-4 sm:top-6 left-4 sm:left-6 right-4 sm:right-6 flex justify-between items-start gap-4 z-[60]"
+      {/* Toolbar at the top; on small screens it fills the whole top
+          width in two spread-out rows with big buttons (index.css),
+          on desktop it is the compact single row as before. */}
+      <div className="room-toolbar absolute top-[max(0.5rem,env(safe-area-inset-top))] lg:top-6 left-2 lg:left-6 right-2 lg:right-6 flex flex-wrap justify-between items-start gap-2 lg:gap-4 z-[60]"
         data-fullscreen={isFullscreen} data-show={toolbarShown}
         onTouchStartCapture={(e) => {
           // In fullscreen the toolbar is hidden: first tap only reveals it
           if (isFullscreen && !toolbarShown) { e.preventDefault(); e.stopPropagation(); revealToolbar(); }
           else if (isFullscreen) revealToolbar();
         }}>
-        <div className="flex gap-3">
+        <div className="flex w-full lg:w-auto justify-between lg:justify-start gap-2 lg:gap-3">
           <Button onClick={handleBack} variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground">
             <ArrowLeft className="w-4 h-4 mr-2" />{t("room.back")}
@@ -207,7 +210,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
             {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
           </Button>
         </div>
-        <div className="flex gap-3">
+        <div className="flex w-full lg:w-auto flex-wrap justify-between lg:justify-end gap-2 lg:gap-3">
           <BooksMenu roomId={roomId} />
           <Button variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground"

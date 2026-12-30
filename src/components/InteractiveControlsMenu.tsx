@@ -66,7 +66,7 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
       </Button>
 
       {isOpen && (
-        <Card className="absolute top-12 right-0 w-64 max-h-[80vh] overflow-y-auto bg-black/80 backdrop-blur-sm border-white/20 text-white p-4">
+        <Card className="absolute top-14 lg:top-12 right-0 w-64 max-h-[80vh] overflow-y-auto bg-black/80 backdrop-blur-sm border-white/20 text-white p-4">
           <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
             <Settings className="w-4 h-4" />
             {t('controls.title')}

@@ -1732,7 +1732,28 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     e.preventDefault();
   };
 
+  // Two-finger pinch on a widget resizes it (touch devices): fingers
+  // apart = bigger, together = smaller, same 0.5x-2.5x clamp and
+  // per-room persistence as the corner-drag handle.
+  const [pinchId, setPinchId] = useState<string | null>(null);
+  const pinchRef = useRef<{ id: string; startDist: number; startScale: number } | null>(null);
+
   const handleTouchStart = (e: React.TouchEvent, componentId: string, currentPosition: Position) => {
+    if (e.touches.length >= 2) {
+      e.preventDefault();
+      const [a, b] = [e.touches[0], e.touches[1]];
+      const scale = (positionsRef.current as Record<string, ComponentState>)[componentId]?.scale
+        ?? extraBooksRef.current[componentId]?.scale ?? 1;
+      pinchRef.current = {
+        id: componentId,
+        startDist: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+        startScale: scale,
+      };
+      setDragState(null); // pinch replaces the one-finger drag
+      setHasDragged(true); // suppress click-to-open after pinching
+      setPinchId(componentId);
+      return;
+    }
     const touch = e.touches[0];
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     dragOffsetRef.current = {
@@ -1791,6 +1812,34 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resizeId, saveAllPositions]);
+
+  useEffect(() => {
+    if (!pinchId) return;
+    const onTouchMove = (e: TouchEvent) => {
+      e.preventDefault(); // keep the page itself from pinch-zooming
+      const p = pinchRef.current;
+      if (!p || e.touches.length < 2) return;
+      const [a, b] = [e.touches[0], e.touches[1]];
+      const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      const setter = setterFor(p.id);
+      if (setter) setter(prev => ({ ...prev, scale: clampScale(p.startScale * dist / p.startDist) }));
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length >= 2) return;
+      pinchRef.current = null;
+      setPinchId(null);
+      saveAllPositions();
+    };
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onEnd);
+    document.addEventListener('touchcancel', onEnd);
+    return () => {
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onEnd);
+      document.removeEventListener('touchcancel', onEnd);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinchId, saveAllPositions]);
 
   // --- Bottom-left drag rotation (persisted per room/widget via ComponentState.rotation) ---
   const [rotateId, setRotateId] = useState<string | null>(null);

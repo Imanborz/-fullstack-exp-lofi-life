@@ -447,6 +447,21 @@
 .room-toolbar[data-fullscreen="true"][data-show="true"] { opacity: 1; }
 .room-root:fullscreen { width: 100%; height: 100%; background: #000; }
 @media (prefers-reduced-motion: reduce) { .room-toolbar { transition: none; } }
+/* Top toolbar buttons/icons grow as the screen shrinks (phones and
+   tablets get proper thumb-sized targets; desktop keeps the compact bar).
+   Switches inside the menus keep their own size. */
+@media (max-width: 1024px) {
+  .room-toolbar > div > button { min-height: 44px; min-width: 44px; font-size: 15px; }
+  .room-toolbar > div > button svg { width: 20px; height: 20px; }
+  .room-toolbar > div > div > button { min-height: 44px; min-width: 44px; }
+  .room-toolbar > div > div > button svg { width: 20px; height: 20px; }
+}
+@media (max-width: 640px) {
+  .room-toolbar > div > button { min-height: 48px; min-width: 48px; font-size: 16px; }
+  .room-toolbar > div > button svg { width: 24px; height: 24px; }
+  .room-toolbar > div > div > button { min-height: 48px; min-width: 48px; }
+  .room-toolbar > div > div > button svg { width: 24px; height: 24px; }
+}
 
 /* Book reader windows: empty space drags the window, text selects,
    controls click. Compact heights shed chrome so text fills the

@@ -66,7 +66,7 @@ export const BooksMenu = ({ roomId }: { roomId: string }) => {
         <Book className="w-4 h-4" />
       </Button>
       {open && (
-        <Card className="absolute top-12 right-0 w-80 max-w-[90vw] max-h-[80vh] overflow-y-auto bg-black/85 backdrop-blur-sm border-white/20 text-white p-4">
+        <Card className="absolute top-14 lg:top-12 right-0 w-80 max-w-[90vw] max-h-[80vh] overflow-y-auto bg-black/85 backdrop-blur-sm border-white/20 text-white p-4">
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-2"><Book className="w-4 h-4" />{t('hadith.books.menu')}</h3>
           <p className="text-xs leading-relaxed bg-amber-400/10 border border-amber-300/30 rounded-md p-2.5 mb-3">{t('hadith.disclaimer')}</p>
           {GROUPS.map(g => (
