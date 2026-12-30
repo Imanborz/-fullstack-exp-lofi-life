@@ -364,7 +364,7 @@ const useWidgetPerspective = (id: string, roomId?: string) => {
         start.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
       }
       if (start.axis === 'x') {
-        const p = WIDGET_POV_AROUND[Math.min(2, Math.max(0, Math.round(start.around + dx / 56)))];
+        const p = WIDGET_POV_AROUND[Math.min(2, Math.max(0, Math.round(start.around + dx / 18)))];
         setPov(p); save(p, start.depth);
       } else {
         const p = start.pov === 'above' ? 'behind' : start.pov;
@@ -1415,7 +1415,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     }
     if (start.axis === 'x') {
       // Sideways only: viewpoint changes, depth stays exactly as it was.
-      const pov = MAT_POV_AROUND[Math.min(2, Math.max(0, Math.round(start.around + dx / 56)))];
+      const pov = MAT_POV_AROUND[Math.min(2, Math.max(0, Math.round(start.around + dx / 18)))];
       setMatPov(pov);
       save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, start.depth);
     } else {
@@ -2509,6 +2509,35 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     moveNode(drag.index, posePoint(e), drag.start);
   };
   const nodeDragEnd = (e: React.PointerEvent) => { e.stopPropagation(); poseDragRef.current = null; };
+  // --- Extras are movable too: grab the tassel bundle / strings /
+  // feather / end balls themselves and pull. Held particles follow
+  // the finger, the rest hangs and bends under gravity; on release
+  // they swing and settle. (Before, only balls + gold piece could
+  // be touched and every extra was stuck in one place.)
+  const extraDragRef = useRef<{ sim: RopeStrands } | null>(null);
+  const extraDragStart = (sim: RopeStrands | null, radius: number, onlyStrand?: number) => (e: React.PointerEvent) => {
+    if (!sim) return;
+    e.stopPropagation(); e.preventDefault();
+    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+    if (sim.grabAt(poseToSim(posePoint(e)), radius, onlyStrand)) {
+      extraDragRef.current = { sim };
+      setSimTick(t => t + 1);
+    }
+  };
+  const extraDragMove = (e: React.PointerEvent) => {
+    const drag = extraDragRef.current;
+    if (!drag) return;
+    e.stopPropagation(); e.preventDefault();
+    drag.sim.moveGrab(poseToSim(posePoint(e)));
+    setSimTick(t => t + 1);
+  };
+  const extraDragEnd = (e: React.PointerEvent) => {
+    if (!extraDragRef.current) return;
+    e.stopPropagation();
+    extraDragRef.current.sim.releaseGrab();
+    extraDragRef.current = null;
+    setSimTick(t => t + 1);
+  };
   const nodeKeyDown = (index: number) => (e: React.KeyboardEvent) => {
     const step = e.shiftKey ? 8 : 3;
     const cur = pose[index];
@@ -2866,9 +2895,9 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       <svg viewBox="0 0 190 160" role="img" aria-label={t('dhikr.tooltip')}
         className={editor ? 'block h-auto w-full' : 'w-28 h-[94px] sm:w-36 sm:h-[121px] drop-shadow-lg'}
         style={draggable ? { touchAction: 'none' } : undefined}
-        onPointerMove={draggable ? nodeDragMove : undefined}
-        onPointerUp={draggable ? nodeDragEnd : undefined}
-        onPointerCancel={draggable ? nodeDragEnd : undefined}>
+        onPointerMove={draggable ? (e) => { if (extraDragRef.current) extraDragMove(e); else nodeDragMove(e); } : undefined}
+        onPointerUp={draggable ? (e) => { extraDragEnd(e); nodeDragEnd(e); } : undefined}
+        onPointerCancel={draggable ? (e) => { extraDragEnd(e); nodeDragEnd(e); } : undefined}>
         {beadDefs(variant)}
         {/* The surface the beads lie on, seen from the camera:
             its far edge recedes and narrows as depth lowers the
@@ -2916,6 +2945,30 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         {extras === 'balls' && ball(chainPoint(1, 99), 4.6 * chainPoint(1, 99).s, DHIKR_END2, variant, true)}
         {(extras === 'feather' || extras === 'feather-no-balls') && leaf(chainPoint(0, 99), chainAngle(0), DHIKR_LEAF1)}
         {(extras === 'feather' || extras === 'feather-no-balls') && leaf(chainPoint(1, 99), chainAngle(1), DHIKR_LEAF2)}
+        {/* Grab handles on the extras themselves: every strand tip,
+            the bundle centre, feather leaves and end balls. Pulling
+            one moves that extra (physics + gravity do the rest). */}
+        {draggable && sim && extras !== 'none' && (() => {
+          const chain = extras === 'feather' || extras === 'feather-no-balls' || extras === 'balls';
+          const tips = strandPts.map((strand, k) => ({ k, pt: projectSim(strand[strand.length - 1]) }));
+          const mid = strandPts.length
+            ? projectSim(strandPts[Math.floor(strandPts.length / 2)][Math.floor(strandPts[0].length / 2)])
+            : cap;
+          const grabProps = (radius: number, onlyStrand?: number) => ({
+            fill: 'transparent', role: 'button' as const,
+            'aria-label': t('dhikr.pose.tail'),
+            style: { cursor: 'grab', touchAction: 'none' as const },
+            onPointerDown: extraDragStart(sim, radius, onlyStrand),
+            onMouseDown: stop, onTouchStart: stop, onClick: stop,
+          });
+          return (<>
+            {!chain && <circle key="extra-bundle" cx={mid.x} cy={mid.y} r={20 * mid.s} {...grabProps(24)} />}
+            {tips.map(({ k, pt }) => (
+              <circle key={`extra-tip-${k}`} cx={pt.x} cy={pt.y}
+                r={(chain ? 13 : 8) * pt.s} {...grabProps(chain ? 13 : 17, chain ? k : undefined)} />
+            ))}
+          </>);
+        })()}
         {/* Draggable handles: balls + imam + cap. The extras hang
             from the cap/pendant by physics, so dragging the gold
             piece is how they are moved — there is no tip to pose. */}
@@ -3084,11 +3137,11 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       // hole, and a top rim. Depth tilts the band: the hole closes
       // into an ellipse, the front band face grows taller, the inner
       // wall crescent widens — it is never a flat circle outline.
-      vb = '0 0 124 112'; cls = 'w-[84px] h-[76px] sm:w-[104px] sm:h-[94px] drop-shadow-lg';
+      vb = '0 0 124 112'; cls = 'w-[84px] h-[76px] sm:w-[104px] sm:h-[94px]';
       const plain = digitalStyle === 'ring-plain';
       const cx = 62, cy = 54;
       const tilt = persp.pov === 'above' ? 0.16 : 0.16 + d01 * 0.72; // 0 = face-on, 1 = edge-on
-      const rx = 44 - (side !== 0 ? 5 * d01 : 0);
+      const rx = 44 - (side !== 0 ? 11 * d01 : 0);
       const ry = rx * (1 - tilt * 0.58);
       const band = 10 + tilt * 13;              // visible band width (front face height)
       const irx = rx - 11 - tilt * 3;           // hole
@@ -3097,10 +3150,18 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       const holeCy = cy - band * 0.42;
       const gid = `dh-${variant}-ring`;
       const gems = Array.from({ length: 15 }, (_, i) => {
-        const a = Math.PI * (0.08 + 0.84 * i / 14); // along the front band
-        const gx = cx + Math.cos(a) * (rx - 5.5), gy = cy + Math.sin(a) * (ry - 2) + band * 0.34;
+        const a = Math.PI * (0.08 + 0.84 * i / 14); // along the FRONT band
+        const gx = cx + Math.cos(a) * (rx - 5.5);
+        const gy = cy + Math.sin(a) * (ry * 0.8) + band * 0.3;
         return { gx, gy, i };
       });
+      // Ellipse as a path, so the band can be one even-odd shape:
+      // outer ellipse MINUS inner ellipse = a real hollow hole the
+      // room shows through (a ring is for a finger — never paint the
+      // middle black).
+      const ell = (ex: number, ey: number, erx: number, ery: number) =>
+        `M${ex - erx} ${ey} A${erx} ${ery} 0 1 0 ${ex + erx} ${ey} A${erx} ${ery} 0 1 0 ${ex - erx} ${ey} Z`;
+      const frontBottom = cy + ry + band * 0.34;
       art = (<>
         <defs>
           <linearGradient id={`${gid}-band`} x1="0" y1="0" x2="1" y2="0">
@@ -3122,27 +3183,29 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
             <stop offset="100%" stopColor={mix(colour, 255, 0.18)} />
           </linearGradient>
         </defs>
-        <ellipse cx={cx} cy={cy + ry + band * 0.62} rx={rx * 0.92} ry="4.5" fill="#000" opacity="0.35" />
-        {/* full outer silhouette of the band (sides included) */}
-        <ellipse cx={cx} cy={cy + band * 0.17} rx={rx} ry={ry + band * 0.17}
-          fill={`url(#${gid}-band)`} stroke={mix(colour, 0, 0.55)} strokeWidth="0.9" />
-        {/* back rim of the band, behind the hole */}
-        <path d={`M${cx - rx} ${cy} A${rx} ${ry} 0 0 1 ${cx + rx} ${cy} L${cx + rx} ${cy + band * 0.34} A${rx} ${ry} 0 0 0 ${cx - rx} ${cy + band * 0.34} Z`}
-          fill={`url(#${gid}-rim)`} stroke={mix(colour, 0, 0.5)} strokeWidth="0.8" />
-        {/* outer silhouette / front band face (the WIDTH of the ring) */}
-        <path d={`M${cx - rx} ${cy} A${rx} ${ry} 0 0 0 ${cx + rx} ${cy} L${cx + rx} ${cy + band * 0.34} A${rx} ${ry} 0 0 1 ${cx - rx} ${cy + band * 0.34} Z`}
-          fill={`url(#${gid}-band)`} stroke={mix(colour, 0, 0.55)} strokeWidth="0.9" />
-        {/* polished highlight running around the band */}
-        <path d={`M${cx - rx + 5} ${cy + ry * 0.52 + band * 0.3} A${rx - 5} ${ry} 0 0 0 ${cx + rx - 5} ${cy + ry * 0.52 + band * 0.3}`}
-          fill="none" stroke="#fff" strokeWidth={2.2 + tilt * 2} opacity={0.28 + tilt * 0.2} strokeLinecap="round" />
-        {/* hole: inner wall crescent + dark opening */}
-        <ellipse cx={holeCx} cy={holeCy + band * 0.3} rx={irx} ry={iry} fill={`url(#${gid}-inner)`} />
-        <ellipse cx={holeCx + side * tilt * 4} cy={holeCy} rx={irx} ry={iry} fill="#0a0a0c" />
-        <path d={`M${holeCx - irx} ${holeCy} A${irx} ${iry} 0 0 0 ${holeCx + irx} ${holeCy} L${holeCx + irx} ${holeCy + band * 0.3} A${irx} ${iry} 0 0 1 ${holeCx - irx} ${holeCy + band * 0.3} Z`}
+        {/* THE BAND, hollow: outer silhouette minus the finger hole.
+            Nothing is drawn inside the hole except the inner-wall
+            crescent at its bottom, so the room shows through. */}
+        <path d={`${ell(cx, cy + band * 0.17, rx, ry + band * 0.17)} ${ell(holeCx, holeCy, irx, iry)}`}
+          fillRule="evenodd" fill={`url(#${gid}-band)`} stroke={mix(colour, 0, 0.55)} strokeWidth="0.9" />
+        {/* back rim highlight along the top arc */}
+        <path d={`M${cx - rx + 3} ${cy - ry * 0.35} A${rx - 3} ${ry} 0 0 1 ${cx + rx - 3} ${cy - ry * 0.35}`}
+          fill="none" stroke={`url(#${gid}-rim)`} strokeWidth={2 + tilt * 2.5} opacity="0.9" strokeLinecap="round" />
+        {/* inner wall: only the crescent at the bottom inside the
+            hole (the inside surface facing the viewer), rest hollow */}
+        <path d={`M${holeCx - irx} ${holeCy} A${irx} ${iry} 0 0 0 ${holeCx + irx} ${holeCy} A${irx} ${iry * 0.62} 0 0 1 ${holeCx - irx} ${holeCy} Z`}
           fill={`url(#${gid}-inner)`} opacity="0.95" />
-        <ellipse cx={holeCx} cy={holeCy} rx={irx} ry={iry} fill="none" stroke={mix(colour, 255, 0.45)} strokeWidth="1.4" opacity="0.8" />
+        {/* front band face (the WIDTH of the ring), near side */}
+        <path d={`M${cx - rx} ${cy} A${rx} ${ry + band * 0.34} 0 0 0 ${cx + rx} ${cy} L${holeCx + irx} ${holeCy} A${irx} ${iry} 0 0 1 ${holeCx - irx} ${holeCy} Z`}
+          fill={`url(#${gid}-band)`} stroke={mix(colour, 0, 0.55)} strokeWidth="0.9" />
+        {/* polished highlight running around the front band */}
+        <path d={`M${cx - rx + 6} ${cy + ry * 0.62 + band * 0.3} A${rx - 6} ${ry} 0 0 0 ${cx + rx - 6} ${cy + ry * 0.62 + band * 0.3}`}
+          fill="none" stroke="#fff" strokeWidth={2 + tilt * 2} opacity={0.25 + tilt * 0.2} strokeLinecap="round" />
+        {/* hole rim light */}
+        <ellipse cx={holeCx} cy={holeCy} rx={irx} ry={iry} fill="none"
+          stroke={mix(colour, 255, 0.45)} strokeWidth="1.3" opacity="0.75" />
         {plain ? (<>
-          {/* pavé diamonds set into the front band, like the rose-gold rings */}
+          {/* pavé diamonds set into the FRONT band, like the rose-gold rings */}
           {gems.map(({ gx, gy, i }) => (
             <g key={i}>
               <path d={`M${gx} ${gy - 3.6} L${gx + 2.8} ${gy} L${gx} ${gy + 3.6} L${gx - 2.8} ${gy} Z`}
@@ -3150,22 +3213,20 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
               <circle cx={gx - 0.8} cy={gy - 1.1} r="0.8" fill="#fff" />
             </g>
           ))}
-          {gems.filter((_, i) => i % 2 === 0).map(({ gx, gy, i }) => (
-            <circle key={`p-${i}`} cx={gx} cy={gy - band * 0.34} r="1.7" fill={mix(extraColour, 255, 0.55)} stroke="#fff" strokeWidth="0.4" />
-          ))}
         </>) : (<>
-          {/* iTasbih display: a curved black panel set into the top of
-              the band, count + tasbih mark, tilting with the band */}
-          <g transform={`translate(${cx + side * tilt * 9} ${cy - ry - band * 0.1}) scale(${1 - Math.abs(side) * tilt * 0.22} ${1 - tilt * 0.3}) skewX(${-side * tilt * 10})`}>
-            <path d="M-27 3 Q0 -6 27 3 L25 17 Q0 10 -25 17 Z" fill="#050505" stroke={extraColour} strokeWidth="1.7" />
-            <path d="M-27 3 Q0 -6 27 3" fill="none" stroke="#fff" strokeWidth="1.1" opacity="0.35" />
-            <text x="13" y="13.5" textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize="13" fill="#f8fafc">{count}</text>
-            <circle cx="20" cy="9" r="3.6" fill="none" stroke={extraColour} strokeWidth="1.5" />
-            <path d="M20 6.4 Q22.4 9 20 11.6 Q17.6 9 20 6.4 Z" fill={extraColour} />
+          {/* iTasbih display on the FRONT outside of the band (the
+              near arc facing the viewer, as in Iman's reference) —
+              never on the back arc, never inside the hole. */}
+          <g transform={`translate(${cx + side * tilt * 8} ${frontBottom - 10.5}) scale(${1 - Math.abs(side) * tilt * 0.18} 1) skewX(${-side * tilt * 8})`}>
+            <path d="M-28 -8 Q0 -13 28 -8 L26 8 Q0 4 -26 8 Z" fill="#050505" stroke={extraColour} strokeWidth="1.7" />
+            <path d="M-28 -8 Q0 -13 28 -8" fill="none" stroke="#fff" strokeWidth="1.1" opacity="0.35" />
+            <text x="12" y="4.5" textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize="13" fill="#f8fafc">{count}</text>
+            <circle cx="19.5" cy="0" r="3.6" fill="none" stroke={extraColour} strokeWidth="1.5" />
+            <path d="M19.5 -2.6 Q21.9 0 19.5 2.6 Q17.1 0 19.5 -2.6 Z" fill={extraColour} />
           </g>
-          {/* sensor dots inside the band, visible through the hole */}
-          <circle cx={holeCx - irx * 0.45} cy={holeCy + iry * 0.72} r="2" fill={extraColour} opacity="0.85" />
-          <circle cx={holeCx + irx * 0.45} cy={holeCy + iry * 0.72} r="2" fill={extraColour} opacity="0.85" />
+          {/* sensor dots on the inner wall crescent, inside the hole */}
+          <circle cx={holeCx - irx * 0.42} cy={holeCy + iry * 0.8} r="1.9" fill={extraColour} opacity="0.9" />
+          <circle cx={holeCx + irx * 0.42} cy={holeCy + iry * 0.8} r="1.9" fill={extraColour} opacity="0.9" />
         </>)}
       </>);
     } else if (digitalStyle === 'handheld') {
@@ -3227,7 +3288,10 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       </svg>
       <PatternOverlay pattern={pattern === 'plain' ? 'none' : pattern === 'wood' ? 'waves' : pattern === 'marble' ? 'waves' : pattern === 'stripes' ? 'diagonal' : pattern}
         colour={patternColour} clipPath="polygon(12% 5%, 88% 5%, 96% 50%, 82% 93%, 18% 93%, 4% 50%)"
-        style={{ transform: `scale(${frontSx} ${frontSy}) skewY(${frontSkew}deg)`, transformOrigin: 'center center' }} />
+        style={{ transform: `scale(${frontSx} ${frontSy}) skewY(${frontSkew}deg)`, transformOrigin: 'center center',
+          ...(digitalStyle === 'ring' || digitalStyle === 'ring-plain'
+            ? { WebkitMaskImage: 'radial-gradient(ellipse 36% 32% at 50% 44%, transparent 97%, black 100%)',
+                maskImage: 'radial-gradient(ellipse 36% 32% at 50% 44%, transparent 97%, black 100%)' } : {}) }} />
     </div>
     );
   };

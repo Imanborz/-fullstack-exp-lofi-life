@@ -88,6 +88,11 @@ export class RopeStrands {
   private maxSpeed = Infinity;
   private calmFrames = 0;
   private started = false;
+  /** Particles currently held by the user's finger (extras are
+   *  movable: grab the tassel/strings/feather tip and pull; on
+   *  release gravity takes them again). */
+  private grab: { target: Vec3; lastTarget: Vec3;
+    parts: { s: number; i: number; offset: Vec3 }[] } | null = null;
 
   constructor(options: RopeStrandOptions) {
     this.options = {
@@ -135,7 +140,65 @@ export class RopeStrands {
 
   /** True while the strands are still swinging / the root is moving. */
   awake(): boolean {
-    return !this.started || this.rootMoved || this.calmFrames < 18;
+    return !this.started || this.rootMoved || this.calmFrames < 18 || this.grab !== null;
+  }
+
+  /** Grab every free particle within `radius` of `center` (optionally
+   *  only one strand, e.g. one feather chain). Held particles follow
+   *  the finger; the rest of each strand hangs/bends from them under
+   *  gravity, so extras can be pulled anywhere and settle naturally. */
+  grabAt(center: Vec3, radius: number, onlyStrand?: number): boolean {
+    const parts: { s: number; i: number; offset: Vec3 }[] = [];
+    this.strands.forEach((strand, si) => {
+      if (onlyStrand !== undefined && si !== onlyStrand) return;
+      strand.forEach((pt, i) => {
+        if (i === 0) return;
+        const d = Math.hypot(pt.p[0]-center[0], pt.p[1]-center[1], pt.p[2]-center[2]);
+        if (d <= radius) parts.push({ s: si, i,
+          offset: [pt.p[0]-center[0], pt.p[1]-center[1], pt.p[2]-center[2]] });
+      });
+    });
+    if (!parts.length) {
+      // Nothing in reach: grab the single nearest free particle so a
+      // press on the extra always does something.
+      let best: { s: number; i: number; offset: Vec3 } | null = null; let bd = Infinity;
+      this.strands.forEach((strand, si) => {
+        if (onlyStrand !== undefined && si !== onlyStrand) return;
+        strand.forEach((pt, i) => {
+          if (i === 0) return;
+          const d = Math.hypot(pt.p[0]-center[0], pt.p[1]-center[1], pt.p[2]-center[2]);
+          if (d < bd) { bd = d; best = { s: si, i,
+            offset: [pt.p[0]-center[0], pt.p[1]-center[1], pt.p[2]-center[2]] }; }
+        });
+      });
+      if (best) parts.push(best);
+    }
+    if (!parts.length) return false;
+    this.grab = { target: [...center] as Vec3, lastTarget: [...center] as Vec3, parts };
+    this.calmFrames = 0;
+    return true;
+  }
+  moveGrab(target: Vec3) {
+    if (!this.grab) return;
+    this.grab.lastTarget = this.grab.target;
+    this.grab.target = [...target] as Vec3;
+    this.calmFrames = 0;
+  }
+  releaseGrab() { this.grab = null; this.calmFrames = 0; }
+  get grabbing() { return this.grab !== null; }
+  private applyGrab(bounds: RopeBounds) {
+    if (!this.grab) return;
+    const { target, lastTarget, parts } = this.grab;
+    // Finger velocity, so letting go mid-swing throws the extra.
+    const vx = (target[0]-lastTarget[0]) * 0.55;
+    const vy = (target[1]-lastTarget[1]) * 0.55;
+    for (const { s, i, offset } of parts) {
+      const pt = this.strands[s][i];
+      pt.p[0] = Math.min(bounds.max[0], Math.max(bounds.min[0], target[0] + offset[0]));
+      pt.p[1] = Math.min(bounds.max[1], Math.max(bounds.min[1], target[1] + offset[1]));
+      pt.p[2] = Math.min(bounds.max[2], Math.max(bounds.min[2], target[2] + offset[2]));
+      pt.prev[0] = pt.p[0] - vx; pt.prev[1] = pt.p[1] - vy; pt.prev[2] = pt.p[2];
+    }
   }
 
   private rootFor(roots: Vec3 | Vec3[], s: number): Vec3 {
@@ -212,7 +275,9 @@ export class RopeStrands {
       for (let iter = 0; iter < iterations; iter++) {
         this.pinRoots(rootPts);
         this.satisfyDistances();
+        this.applyGrab(bounds);
         if (iter >= iterations - 2) this.collide(bounds, colliders, particleRadius);
+        this.applyGrab(bounds);
         if (iter === iterations - 2) this.separate(particleRadius, bounds);
       }
       this.pinRoots(rootPts);
