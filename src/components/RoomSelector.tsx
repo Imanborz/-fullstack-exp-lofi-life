@@ -76,8 +76,12 @@ export const RoomSelector = ({ onSelectRoom }: RoomSelectorProps) => {
   const current = filtered.slice(safePage * PER_PAGE, (safePage + 1) * PER_PAGE);
 
   useEffect(() => {
-    const params = new URLSearchParams();
+    // Start from the real address-bar params so ?lang= (the shareable
+    // language, synced via replaceState outside the router) and any
+    // other params survive a filter change.
+    const params = new URLSearchParams(window.location.search);
     if (filter !== 'all') params.set('filter', filter);
+    else params.delete('filter');
     setSearchParams(params, { replace: true });
   }, [filter, setSearchParams]);
 

@@ -1087,8 +1087,42 @@ const DICT_LANGUAGES = ['en', 'ru', 'nl', 'fr', 'de'];
 // use dir="auto" so RTL text still renders correctly.
 export const RTL_LANGUAGES = ['ur', 'fa', 'ps', 'ug', 'he', 'ku'];
 
+// Shareable language links: the current language always lives in the
+// URL as ?lang=<code>, so copying the link and sending it to someone
+// opens the site for them in that same language. Only the language
+// travels — every other setting stays whatever the receiver already
+// had (or the defaults if they have never visited). A language that
+// arrives via the URL is NOT written to the receiver's saved
+// preference; only picking a language in the picker saves it, so a
+// shared link never permanently overrides their own choice.
+const languageFromUrl = (): Language | null => {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const code = (params.get('lang') ?? params.get('language'))?.toLowerCase();
+    return code && LANGUAGE_CODES.includes(code) ? code : null;
+  } catch {
+    return null;
+  }
+};
+
+const syncLanguageToUrl = (lang: Language) => {
+  try {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('lang') === lang && !url.searchParams.has('language')) return;
+    url.searchParams.set('lang', lang);
+    url.searchParams.delete('language');
+    // replaceState (not push) so changing language adds no history
+    // entries; keep the router's history state untouched.
+    window.history.replaceState(window.history.state, '', url);
+  } catch { /* URL sync is best-effort */ }
+};
+
 export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguage] = useState<Language>(() => {
+    // A shared link's language wins over the saved preference for
+    // this visit; without one, the saved preference (or English).
+    const fromUrl = languageFromUrl();
+    if (fromUrl) return fromUrl;
     const saved = localStorage.getItem('app-language');
     return saved && LANGUAGE_CODES.includes(saved) ? saved : 'en';
   });
@@ -1105,6 +1139,10 @@ export const TranslationProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   useEffect(() => {
     document.documentElement.lang = language;
+    // Keep ?lang= in the address bar in step with the language on
+    // screen (including on first load), so a copied link always
+    // carries the language the sender was using.
+    syncLanguageToUrl(language);
   }, [language]);
 
   useEffect(() => {
