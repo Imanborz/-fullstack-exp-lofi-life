@@ -11,6 +11,8 @@ const checks = [
   ['no drop-shadow on icons', !ic.includes('drop-shadow')],
   ['plain ring blank unless pattern', ic.includes("pattern !== 'plain' && (<>")],
   ['tassel verlet strands', rope.includes('strandCount') && rope.includes('makeTassel')],
+  ['books individual, no shared form sync', !ic.includes('saveSharedBookForm') && !ic.includes('loadSharedBookForm')],
+  ['book art aligned once to Qur\u2019an', ic.includes('alignBookArtOnce(bookId, roomId)')],
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }

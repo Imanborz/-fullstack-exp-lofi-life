@@ -940,28 +940,31 @@ const normalizeRotation = (v: unknown) => typeof v === 'number' && Number.isFini
 
 // --- Book widget: original / flat (stackable) / standing spine, colour picker ---
 type BookForm = 'original' | 'flat' | 'standing';
-// All books share ONE form/image set (the Qur'an's): original / flat /
-// standing is the same for every book in every room — changing the
-// style on one book changes them all, never one singular book alone.
-// (Colour/pattern stay per book.)
-const BOOK_FORM_KEY = 'book-form-shared-v1';
-const loadSharedBookForm = (fallback: BookForm): BookForm => {
+// Every book (Qur'an, Bukhari, Muslim, all others) uses the SAME 2D
+// art set — no book gets a different/3D-looking image. Form,
+// colour, pattern and perspective are still selected INDIVIDUALLY per
+// book per room: changing one book never changes another.
+// One-time alignment: Sahih Muslim (and any other book) could be left
+// in a different form/perspective than the Qur'an/Bukhari in a room,
+// which made it look like a completely different book image. Align
+// each book once per room to the Qur'an's form + perspective in that
+// room, then leave it fully individual from then on.
+const alignBookArtOnce = (bookId: string, roomId: string) => {
   try {
-    const v = localStorage.getItem(BOOK_FORM_KEY);
-    if (v === 'original' || v === 'flat' || v === 'standing') return v;
-    // First run: adopt the Qur'an book's saved form as the shared one.
-    for (const k of Object.keys(localStorage)) {
-      if (k.startsWith('widget-style-v1-book-quran-')) {
-        const f = JSON.parse(localStorage.getItem(k) || '{}').form;
-        if (f === 'original' || f === 'flat' || f === 'standing') return f;
-      }
-    }
+    localStorage.removeItem('book-form-shared-v1');
+    if (bookId === 'quran') return;
+    const mark = `book-art-align-v1-book-${bookId}-${roomId}`;
+    if (localStorage.getItem(mark)) return;
+    const q = loadWidgetStyle('book-quran', roomId, 'book-style-quran-v1');
+    const form: BookForm = q.form === 'flat' || q.form === 'standing' ? q.form : 'original';
+    const own = loadWidgetStyle(`book-${bookId}`, roomId, `book-style-${bookId}-v1`);
+    localStorage.setItem(widgetStyleKey(`book-${bookId}`, roomId), JSON.stringify({ ...own, form }));
+    const qp = localStorage.getItem(widgetPerspKey('book-quran', roomId))
+      ?? localStorage.getItem('widget-perspective-book-quran-v1');
+    localStorage.setItem(widgetPerspKey(`book-${bookId}`, roomId),
+      qp ?? JSON.stringify({ pov: 'above', depth: 0, rotX: 0, rotY: 0 }));
+    localStorage.setItem(mark, '1');
   } catch { /* ignore */ }
-  return fallback;
-};
-const saveSharedBookForm = (f: BookForm) => {
-  try { localStorage.setItem(BOOK_FORM_KEY, f); } catch { /* ignore */ }
-  window.dispatchEvent(new CustomEvent('book-form-shared', { detail: f }));
 };
 const hexRgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const mix = (hex: string, target: number, amt: number) => {
@@ -980,22 +983,11 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
 }) => {
   const { t } = useTranslation();
   const key = widgetStyleKey(`book-${bookId}`, roomId);
+  alignBookArtOnce(bookId, roomId);
   const load = () => loadWidgetStyle(`book-${bookId}`, roomId, `book-style-${bookId}-v1`);
   const [form, setForm] = useState<BookForm>(() => {
-    try { const v = load(); return loadSharedBookForm(v.form === 'flat' || v.form === 'standing' ? v.form : 'original'); } catch { return 'original'; }
+    try { const v = load(); return v.form === 'flat' || v.form === 'standing' ? v.form : 'original'; } catch { return 'original'; }
   });
-  useEffect(() => {
-    const onShared = (e: Event) => {
-      const f = (e as CustomEvent).detail;
-      if (f === 'original' || f === 'flat' || f === 'standing') setForm(f);
-    };
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === BOOK_FORM_KEY && (e.newValue === 'original' || e.newValue === 'flat' || e.newValue === 'standing')) setForm(e.newValue);
-    };
-    window.addEventListener('book-form-shared', onShared);
-    window.addEventListener('storage', onStorage);
-    return () => { window.removeEventListener('book-form-shared', onShared); window.removeEventListener('storage', onStorage); };
-  }, []);
   const [colour, setColour] = useState<string>(() => {
     try { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : defaultColour; } catch { return defaultColour; }
   });
@@ -1013,17 +1005,17 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
     const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : defaultColour;
     const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
-    setForm(f); saveSharedBookForm(f); setColour(c); setPattern(pat); setPatternColour(pc);
+    setForm(f); setColour(c); setPattern(pat); setPatternColour(pc);
     const pp = v.__persp as { pov?: WidgetPov; depth?: number; rotX?: number; rotY?: number } | undefined;
     if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, pp.rotX, pp.rotY);
     try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const cycleForm = () => {
     const next: BookForm = form === 'original' ? 'flat' : form === 'flat' ? 'standing' : 'original';
-    setForm(next); saveSharedBookForm(next); save(next, colour);
+    setForm(next); save(next, colour);
   };
   const pickColour = (c: string) => { setColour(c); save(form, c); };
-  const pickForm = (f: BookForm) => { setForm(f); saveSharedBookForm(f); save(f, colour); };
+  const pickForm = (f: BookForm) => { setForm(f); save(f, colour); };
   const pickPattern = (pat: WidgetPattern) => { setPattern(pat); save(form, colour, pat, patternColour); };
   const pickPatternColour = (c: string) => { setPatternColour(c); save(form, colour, pattern, c); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
