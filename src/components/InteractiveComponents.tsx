@@ -1,6 +1,6 @@
 import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Book, BookOpen, Circle, Layers, PanelLeft, PanelRight, Play, SlidersHorizontal, Square } from 'lucide-react';
+import { Book, BookOpen, Circle, Layers, Move3d, PanelLeft, PanelRight, Play, SlidersHorizontal, Square } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
 import { HADITH_BOOKS, type HadithBookId } from '@/lib/hadithBooks';
@@ -884,6 +884,18 @@ const RECT_PATTERNS: RectPattern[] = ['classic', 'circles', 'vine', 'triangles',
   'diamonds', 'dots', 'stars', 'stripes', 'checker', 'lattice', 'plain'];
 type ArchPattern = 'classic' | 'triangles' | 'floral' | 'stars' | 'crescent' | 'diamonds'
   | 'medallion' | 'vine' | 'dots' | 'mosque' | 'geometric' | 'plain';
+
+// Ground perspective for the unrolled mats (rectangle + arch), like a
+// mat lying on the floor in Iman's photo: seen from above (flat, the
+// original look), from behind (foot end, looking along its length), or
+// from the left / right side (long side across the view, head end
+// pointing left / right). Depth (0-100) is how strongly the ground
+// plane tilts away; it is draggable in the settings screen and by
+// dragging the mat's bottom-left handle (sideways = viewpoint,
+// up/down = depth).
+type MatPov = 'above' | 'behind' | 'left' | 'right';
+const MAT_POVS: MatPov[] = ['above', 'behind', 'left', 'right'];
+const MAT_POV_AROUND: MatPov[] = ['left', 'behind', 'right'];
 const ARCH_PATTERNS: ArchPattern[] = ['classic', 'triangles', 'floral', 'stars', 'crescent',
   'diamonds', 'medallion', 'vine', 'dots', 'mosque', 'geometric', 'plain'];
 
@@ -904,8 +916,10 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   const [rolledPattern, setRolledPattern] = useState<RolledPattern>(() => { const v = load(); return ROLLED_PATTERNS.includes(v.rolledPattern) ? v.rolledPattern : 'flowers'; });
   const [rectPattern, setRectPattern] = useState<RectPattern>(() => { const v = load(); return RECT_PATTERNS.includes(v.rectPattern) ? v.rectPattern : 'classic'; });
   const [archPattern, setArchPattern] = useState<ArchPattern>(() => { const v = load(); return ARCH_PATTERNS.includes(v.archPattern) ? v.archPattern : 'classic'; });
+  const [matPov, setMatPov] = useState<MatPov>(() => { const v = load(); return MAT_POVS.includes(v.matPov) ? v.matPov : 'above'; });
+  const [matDepth, setMatDepth] = useState<number>(() => { const v = load(); return typeof v.matDepth === 'number' && Number.isFinite(v.matDepth) ? Math.min(100, Math.max(0, Math.round(v.matDepth))) : 55; });
   const [showSettings, setShowSettings] = useState(false);
-  const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean, rp: RolledPattern = rolledPattern, rect: RectPattern = rectPattern, arch: ArchPattern = archPattern) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu, rolledPattern: rp, rectPattern: rect, archPattern: arch })); } catch { /* ignore */ } };
+  const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean, rp: RolledPattern = rolledPattern, rect: RectPattern = rectPattern, arch: ArchPattern = archPattern, pov: MatPov = matPov, depth: number = matDepth) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu, rolledPattern: rp, rectPattern: rect, archPattern: arch, matPov: pov, matDepth: depth })); } catch { /* ignore */ } };
   const pickDesign = (next: MatDesign) => {
     const c = custom ? colour : MAT_DEFAULTS[next];
     const pc = patternCustom ? patternColour : MAT_PATTERN_DEFAULTS[next];
@@ -917,6 +931,43 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   const pickRolledPattern = (rp: RolledPattern) => { setRolledPattern(rp); save(design, colour, custom, patternColour, patternCustom, rp); };
   const pickRectPattern = (rp: RectPattern) => { setRectPattern(rp); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rp); };
   const pickArchPattern = (ap: ArchPattern) => { setArchPattern(ap); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, ap); };
+  const pickPov = (pov: MatPov) => { setMatPov(pov); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, matDepth); };
+  const pickDepth = (depth: number, pov: MatPov = matPov) => {
+    const d = Math.min(100, Math.max(0, Math.round(depth)));
+    if (pov !== matPov) setMatPov(pov);
+    setMatDepth(d); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, d);
+  };
+  // Draggable perspective handle (bottom-left of an unrolled mat):
+  // drag sideways to move the viewpoint around the mat
+  // (left <-> behind <-> right), drag up/down for depth.
+  const povDragRef = useRef<{ x: number; y: number; depth: number; around: number } | null>(null);
+  const povDragStart = (e: React.PointerEvent) => {
+    e.stopPropagation(); e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    povDragRef.current = { x: e.clientX, y: e.clientY, depth: matDepth,
+      around: Math.max(0, MAT_POV_AROUND.indexOf(matPov === 'above' ? 'behind' : matPov)) };
+    revealControls(e.currentTarget as HTMLElement);
+  };
+  const povDragMove = (e: React.PointerEvent) => {
+    const start = povDragRef.current;
+    if (!start) return;
+    e.stopPropagation(); e.preventDefault();
+    const pov = MAT_POV_AROUND[Math.min(2, Math.max(0, Math.round(start.around + (e.clientX - start.x) / 56)))];
+    const depth = Math.min(100, Math.max(0, Math.round(start.depth + (start.y - e.clientY) * 0.5)));
+    setMatPov(pov); setMatDepth(depth);
+    save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, depth);
+  };
+  const povDragEnd = (e: React.PointerEvent) => { e.stopPropagation(); povDragRef.current = null; };
+  const povKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault(); e.stopPropagation();
+      pickDepth(matDepth + (e.key === 'ArrowUp' ? 5 : -5), matPov === 'above' ? 'behind' : matPov);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault(); e.stopPropagation();
+      const around = Math.max(0, MAT_POV_AROUND.indexOf(matPov === 'above' ? 'behind' : matPov));
+      pickPov(MAT_POV_AROUND[Math.min(2, Math.max(0, around + (e.key === 'ArrowRight' ? 1 : -1)))]);
+    }
+  };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   // Pattern colour is user-chosen; keep it visible against the mat base by
@@ -1223,15 +1274,44 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
     </svg>
   );
 
+  // Ground perspective for an unrolled mat: the flat artwork is laid
+  // on the floor plane. Behind = foot end towards the viewer, far end
+  // receding; left/right = long side across the view with the head
+  // end pointing left/right (the mat is turned sideways, then the
+  // ground plane tilts away). Depth drives the tilt angle and the
+  // perspective distance, so dragging it visibly deepens the floor.
+  const groundMat = (content: React.ReactNode, variant: 'room' | 'example') => {
+    const side = matPov === 'left' || matPov === 'right';
+    const angle = 8 + matDepth * 0.6;
+    const persp = Math.round(460 - matDepth * 2.6);
+    const grow = 1 + matDepth / 500;
+    const transform = matPov === 'above' ? undefined
+      : matPov === 'behind' ? `perspective(${persp}px) rotateX(${angle}deg) scale(${grow})`
+      : `translate(-50%, -50%) perspective(${persp}px) rotateX(${angle}deg) rotate(${matPov === 'right' ? 90 : -90}deg) scale(${grow})`;
+    const outer = variant === 'room'
+      ? (side ? 'relative w-[88px] h-11 sm:w-32 sm:h-16' : 'relative w-11 h-[88px] sm:w-16 sm:h-32')
+      : (side ? 'relative w-32 h-16 sm:w-40 sm:h-20' : 'relative w-20 h-40 sm:w-24 sm:h-48');
+    const inner = side
+      ? (variant === 'room' ? 'absolute left-1/2 top-1/2 w-11 h-[88px] sm:w-16 sm:h-32' : 'absolute left-1/2 top-1/2 w-16 h-32 sm:w-20 sm:h-40')
+      : 'absolute inset-0';
+    return (
+      <div className={outer} role={variant === 'room' ? 'img' : undefined} aria-label={variant === 'room' ? tooltip : undefined}>
+        {matPov !== 'above' && (
+          <div aria-hidden className="absolute left-[6%] right-[6%] bottom-[1%] h-[12%] rounded-[50%] bg-black/40 blur-md" />
+        )}
+        <div className={inner} style={{ transform, transformOrigin: 'center center',
+          filter: matPov === 'above' ? undefined : 'drop-shadow(0 10px 8px rgba(0,0,0,0.35))' }}>
+          {content}
+        </div>
+      </div>
+    );
+  };
+
   // Live example for the left of the centred settings screen:
   // exactly how the mat in the room looks with the current choices.
-  const matExample = design === 'ornate' ? (
-    <div className="w-20 h-40 sm:w-24 sm:h-48">{rectMat(rectPattern, 'mat-example-rect')}</div>
-  ) : design === 'quilted' ? (
-    <div className="w-20 h-40 sm:w-24 sm:h-48">{archMat(archPattern, 'mat-example-arch')}</div>
-  ) : (
-    rolledMat('mat-example', 'w-32 h-16 sm:w-48 sm:h-24')
-  );
+  const matExample = design === 'ornate' ? groundMat(rectMat(rectPattern, 'mat-example-rect'), 'example')
+    : design === 'quilted' ? groundMat(archMat(archPattern, 'mat-example-arch'), 'example')
+    : rolledMat('mat-example', 'w-32 h-16 sm:w-48 sm:h-24');
   const patternName = design === 'rolled' ? t(`mat.pattern.${rolledPattern}`)
     : design === 'ornate' ? t(`mat.pattern.rect.${rectPattern}`) : t(`mat.pattern.arch.${archPattern}`);
 
@@ -1250,23 +1330,25 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
         <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {design === 'ornate' && (
-        <div className="w-11 h-[88px] sm:w-16 sm:h-32 drop-shadow-lg" role="img" aria-label={tooltip}>
-          {rectMat(rectPattern, 'mat-rect-main')}
-        </div>
-      )}
-      {design === 'quilted' && (
-        <div className="w-11 h-[88px] sm:w-16 sm:h-32 drop-shadow-lg" role="img" aria-label={tooltip}>
-          {archMat(archPattern, 'mat-arch-main')}
-        </div>
-      )}
+      {design === 'ornate' && groundMat(rectMat(rectPattern, 'mat-rect-main'), 'room')}
+      {design === 'quilted' && groundMat(archMat(archPattern, 'mat-arch-main'), 'room')}
       {design === 'rolled' && rolledMat('mat-rolled-main', 'w-[88px] h-11 sm:w-32 sm:h-16')}
+      {design !== 'rolled' && (
+        <button type="button" aria-label={t('mat.perspective.drag')} title={t('mat.perspective.drag')}
+          className={`${btn} -bottom-2 -left-2 cursor-grab active:cursor-grabbing`}
+          style={{ touchAction: 'none' }}
+          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}
+          onPointerDown={povDragStart} onPointerMove={povDragMove}
+          onPointerUp={povDragEnd} onPointerCancel={povDragEnd} onKeyDown={povKeyDown}>
+          <Move3d className="w-3 h-3" />
+        </button>
+      )}
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={matExample}
-      caption={`${t(`mat.design.${design}`)}\n${patternName}`}
+      caption={`${t(`mat.design.${design}`)}\n${patternName}${design !== 'rolled' && matPov !== 'above' ? `\n${t(`mat.pov.${matPov}`)} · ${matDepth}%` : ''}`}
       sections={[
         { kind: 'patterns', children: (
     design === 'rolled' ? (
@@ -1311,9 +1393,30 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
           </div>
         ) },
         { kind: 'styles', children: (
-          <StyleOptions options={MAT_CYCLE.map(d => ({
-            id: d, label: t(`mat.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
-          }))} />
+          <div className="space-y-5">
+            <StyleOptions options={MAT_CYCLE.map(d => ({
+              id: d, label: t(`mat.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
+            }))} />
+            {design !== 'rolled' && (
+              <div>
+                <div className="mb-2 text-sm font-medium text-white">{t('mat.perspective')}</div>
+                <StyleOptions options={MAT_POVS.map(pov => ({
+                  id: pov, label: t(`mat.pov.${pov}`), selected: matPov === pov, onPick: () => pickPov(pov),
+                }))} />
+                <div className="mt-4">
+                  <div className="mb-1 flex items-center justify-between text-sm font-medium text-white">
+                    <label htmlFor="mat-depth">{t('mat.perspective.depth')}</label>
+                    <span className="font-mono text-xs text-white/60">{matDepth}%</span>
+                  </div>
+                  <input id="mat-depth" type="range" min={0} max={100} step={1} value={matDepth}
+                    aria-label={t('mat.perspective.depth')}
+                    onChange={e => pickDepth(Number(e.target.value), matPov === 'above' ? 'behind' : matPov)}
+                    className="w-full accent-white" />
+                  <p className="mt-1 text-xs leading-tight text-white/60">{t('mat.perspective.hint')}</p>
+                </div>
+              </div>
+            )}
+          </div>
         ) },
       ]} />
    </>
