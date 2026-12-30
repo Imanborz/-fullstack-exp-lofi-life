@@ -96,6 +96,82 @@ export function loadBookFontScale(): number {
   } catch { return defaultBookFontScale(); }
 }
 
+/**
+ * Separate UI size for the book screen only: buttons, icons,
+ * toolbar/header, dropdowns, search, switches, list rows, gaps
+ * and the bottom bar. It never touches Arabic / transliteration /
+ * translation text — that is the A-/A+ text size alone — and
+ * nothing outside the open book. 50%-300% in 10% steps, default
+ * 100%, remembered under its own key, shared by every book.
+ * Applied as the --ui-scale CSS variable on the book container;
+ * sizes derive from it with calc() (no transform/zoom, which
+ * would scale the reading text too).
+ */
+export const BOOK_UI_SCALE_KEY = 'bookUiScale';
+const BOOK_UI_EVENT = 'book-ui-scale-change';
+
+export function clampBookUiScale(v: number): number {
+  if (!Number.isFinite(v)) return 1;
+  return Math.min(3, Math.max(0.5, Math.round(v * 10) / 10));
+}
+
+export function loadBookUiScale(): number {
+  try {
+    const raw = localStorage.getItem(BOOK_UI_SCALE_KEY);
+    return raw === null ? 1 : clampBookUiScale(Number(raw));
+  } catch { return 1; }
+}
+
+interface BookUiSize { scale: number; setScale: (next: number) => void }
+const BookUiSizeContext = createContext<BookUiSize | null>(null);
+
+export function useBookUiSize(): BookUiSize | null {
+  return useContext(BookUiSizeContext);
+}
+
+/** "UI size" - / % / + with Compact/Normal/Large presets, for the
+ *  bottom bar next to A-/A+. Tapping the % resets to 100%. */
+export function BookUiSizeControl() {
+  const ctx = useBookUiSize();
+  const { t } = useTranslation();
+  if (!ctx) return null;
+  const { scale, setScale } = ctx;
+  const presets: { label: string; value: number }[] = [
+    { label: t('book.ui.size.compact'), value: 0.8 },
+    { label: t('book.ui.size.normal'), value: 1 },
+    { label: t('book.ui.size.large'), value: 1.2 },
+  ];
+  return (
+    <div className="book-ui-controls" data-no-window-drag>
+      <span className="book-ui-label">{t('book.ui.size')}</span>
+      <div className="book-ui-stepper">
+        <Button variant="outline" onClick={() => setScale(scale - 0.1)}
+          disabled={scale <= 0.5} aria-label={t('book.ui.size.decrease')}
+          className="book-ui-btn font-semibold">-</Button>
+        <Button variant="ghost" onClick={() => setScale(1)}
+          aria-label={t('book.ui.size.reset')} title={t('book.ui.size.reset')}
+          className="book-ui-btn book-ui-percent font-semibold tabular-nums">
+          {Math.round(scale * 100)}%
+        </Button>
+        <Button variant="outline" onClick={() => setScale(scale + 0.1)}
+          disabled={scale >= 3} aria-label={t('book.ui.size.increase')}
+          className="book-ui-btn font-semibold">+</Button>
+      </div>
+      <div className="book-ui-presets">
+        {presets.map((preset) => (
+          <Button key={preset.value}
+            variant={scale === preset.value ? 'default' : 'outline'}
+            onClick={() => setScale(preset.value)}
+            aria-pressed={scale === preset.value}
+            className="book-ui-preset-btn">
+            {preset.label} {Math.round(preset.value * 100)}%
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const BOOK_NIGHT_KEY = 'book-night-mode-v1';
 const BOOK_NIGHT_EVENT = 'book-night-mode-change';
 
@@ -155,6 +231,7 @@ export function BookWindow({
 }) {
   const [geom, setGeom] = useState<WindowGeom>(() => loadGeom(storageKey));
   const [night, setNight] = useState<boolean>(loadBookNight);
+  const [uiScale, setUiScaleState] = useState<number>(loadBookUiScale);
   const [viewport, setViewport] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   const viewportH = viewport.h;
   // Phone / tablet / other touch screens: the book takes the whole
@@ -216,6 +293,36 @@ export function BookWindow({
       window.removeEventListener('storage', onStorage);
     };
   }, []);
+
+  // Keep every open book (and other tabs) on the same UI size.
+  useEffect(() => {
+    const onChange = (e: Event) => setUiScaleState(clampBookUiScale((e as CustomEvent<number>).detail));
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === BOOK_UI_SCALE_KEY) setUiScaleState(loadBookUiScale());
+    };
+    window.addEventListener(BOOK_UI_EVENT, onChange);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(BOOK_UI_EVENT, onChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const setUiScale = useCallback((next: number) => {
+    const v = clampBookUiScale(next);
+    setUiScaleState(v);
+    try { localStorage.setItem(BOOK_UI_SCALE_KEY, String(v)); } catch { /* ignore */ }
+    window.dispatchEvent(new CustomEvent<number>(BOOK_UI_EVENT, { detail: v }));
+  }, []);
+
+  // Dropdowns / the language picker portal to <body>, outside the
+  // book window: mirror --ui-scale there while a book is open so
+  // they scale too, and remove it on close so nothing outside the
+  // book screen is affected.
+  useEffect(() => {
+    document.body.style.setProperty('--ui-scale', String(uiScale));
+    return () => { document.body.style.removeProperty('--ui-scale'); };
+  }, [uiScale]);
 
   const toggleNight = useCallback(() => {
     const next = !night;
@@ -393,7 +500,8 @@ export function BookWindow({
         width: effectiveGeom.width, height: effectiveGeom.height,
         colorScheme: night ? 'dark' : 'light',
         ...style,
-      }}
+        ['--ui-scale' as string]: uiScale,
+      } as React.CSSProperties}
       onPointerDown={onBlankPointerDown}
       onClickCapture={onClickCapture}
       onPointerMove={onPointerMove}
@@ -401,7 +509,9 @@ export function BookWindow({
       onPointerCancel={endDrag}
     >
       <BookNightModeContext.Provider value={{ night, toggle: toggleNight }}>
-        {children}
+        <BookUiSizeContext.Provider value={{ scale: uiScale, setScale: setUiScale }}>
+          {children}
+        </BookUiSizeContext.Provider>
       </BookNightModeContext.Provider>
 
       {!forcedFull && (<>

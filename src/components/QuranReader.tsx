@@ -15,7 +15,7 @@ import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } fro
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
 import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
-import { BookNightModeToggle, BookWindow, defaultBookFontScale, loadBookFontScale } from "./BookWindow";
+import { BookNightModeToggle, BookUiSizeControl, BookWindow, defaultBookFontScale, loadBookFontScale } from "./BookWindow";
 import { getLanguage, isRtlLanguage } from "@/lib/languages";
 import { ArrowLeft, Loader2, Pause, Play, Repeat, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
@@ -877,6 +877,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
               disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
               className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
           </div>
+          <BookUiSizeControl />
           {view === 'topics' && (
             <Button variant="outline" size="icon" onClick={onClose}
               aria-label={t('quran.close')} title={t('quran.close')}

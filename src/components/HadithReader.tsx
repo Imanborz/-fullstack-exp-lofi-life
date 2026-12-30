@@ -10,7 +10,7 @@ import {
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, Star, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BookNightModeToggle, BookWindow, defaultBookFontScale, loadBookFontScale } from './BookWindow';
+import { BookNightModeToggle, BookUiSizeControl, BookWindow, defaultBookFontScale, loadBookFontScale } from './BookWindow';
 import { LanguageSelector } from './LanguageSelector';
 import { getLanguage, isRtlLanguage } from '@/lib/languages';
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from '@/lib/bookSearch';
@@ -651,6 +651,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
                 className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
             </div>
+                <BookUiSizeControl />
                 <Button variant="outline" size="icon" onClick={onClose}
                   aria-label={t('quran.close')} title={t('quran.close')}
                   className="quran-round-btn"><X /></Button>
@@ -765,6 +766,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
                 className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
             </div>
+                <BookUiSizeControl />
               </div>
               <div className="quran-playback-bar">
                 <BookNightModeToggle className="quran-round-btn" />
