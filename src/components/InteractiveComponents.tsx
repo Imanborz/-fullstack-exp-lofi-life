@@ -940,6 +940,29 @@ const normalizeRotation = (v: unknown) => typeof v === 'number' && Number.isFini
 
 // --- Book widget: original / flat (stackable) / standing spine, colour picker ---
 type BookForm = 'original' | 'flat' | 'standing';
+// All books share ONE form/image set (the Qur'an's): original / flat /
+// standing is the same for every book in every room — changing the
+// style on one book changes them all, never one singular book alone.
+// (Colour/pattern stay per book.)
+const BOOK_FORM_KEY = 'book-form-shared-v1';
+const loadSharedBookForm = (fallback: BookForm): BookForm => {
+  try {
+    const v = localStorage.getItem(BOOK_FORM_KEY);
+    if (v === 'original' || v === 'flat' || v === 'standing') return v;
+    // First run: adopt the Qur'an book's saved form as the shared one.
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith('widget-style-v1-book-quran-')) {
+        const f = JSON.parse(localStorage.getItem(k) || '{}').form;
+        if (f === 'original' || f === 'flat' || f === 'standing') return f;
+      }
+    }
+  } catch { /* ignore */ }
+  return fallback;
+};
+const saveSharedBookForm = (f: BookForm) => {
+  try { localStorage.setItem(BOOK_FORM_KEY, f); } catch { /* ignore */ }
+  window.dispatchEvent(new CustomEvent('book-form-shared', { detail: f }));
+};
 const hexRgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const mix = (hex: string, target: number, amt: number) => {
   const [r, g, b] = hexRgb(hex);
@@ -959,8 +982,20 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
   const key = widgetStyleKey(`book-${bookId}`, roomId);
   const load = () => loadWidgetStyle(`book-${bookId}`, roomId, `book-style-${bookId}-v1`);
   const [form, setForm] = useState<BookForm>(() => {
-    try { const v = load(); return v.form === 'flat' || v.form === 'standing' ? v.form : 'original'; } catch { return 'original'; }
+    try { const v = load(); return loadSharedBookForm(v.form === 'flat' || v.form === 'standing' ? v.form : 'original'); } catch { return 'original'; }
   });
+  useEffect(() => {
+    const onShared = (e: Event) => {
+      const f = (e as CustomEvent).detail;
+      if (f === 'original' || f === 'flat' || f === 'standing') setForm(f);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === BOOK_FORM_KEY && (e.newValue === 'original' || e.newValue === 'flat' || e.newValue === 'standing')) setForm(e.newValue);
+    };
+    window.addEventListener('book-form-shared', onShared);
+    window.addEventListener('storage', onStorage);
+    return () => { window.removeEventListener('book-form-shared', onShared); window.removeEventListener('storage', onStorage); };
+  }, []);
   const [colour, setColour] = useState<string>(() => {
     try { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : defaultColour; } catch { return defaultColour; }
   });
@@ -978,17 +1013,17 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
     const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : defaultColour;
     const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
-    setForm(f); setColour(c); setPattern(pat); setPatternColour(pc);
+    setForm(f); saveSharedBookForm(f); setColour(c); setPattern(pat); setPatternColour(pc);
     const pp = v.__persp as { pov?: WidgetPov; depth?: number; rotX?: number; rotY?: number } | undefined;
     if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, pp.rotX, pp.rotY);
     try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const cycleForm = () => {
     const next: BookForm = form === 'original' ? 'flat' : form === 'flat' ? 'standing' : 'original';
-    setForm(next); save(next, colour);
+    setForm(next); saveSharedBookForm(next); save(next, colour);
   };
   const pickColour = (c: string) => { setColour(c); save(form, c); };
-  const pickForm = (f: BookForm) => { setForm(f); save(f, colour); };
+  const pickForm = (f: BookForm) => { setForm(f); saveSharedBookForm(f); save(f, colour); };
   const pickPattern = (pat: WidgetPattern) => { setPattern(pat); save(form, colour, pat, patternColour); };
   const pickPatternColour = (c: string) => { setPatternColour(c); save(form, colour, pattern, c); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -1017,7 +1052,6 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
           <circle cx="1" cy="1" r="0.7" fill="#ffffff" opacity="0.10" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000000" opacity="0.14" />
         </pattern>
       </defs>
-      <ellipse cx="42" cy="92" rx="34" ry="3.5" fill="#000" opacity="0.35" />
       {/* page block peeking right + bottom */}
       <path d="M12 8 L74 5 L74 86 L12 90 Z" fill={`url(#bk-${bookId}-pages)`} stroke="#c9b98f" strokeWidth="0.7" />
       {Array.from({ length: 16 }, (_, i) => <line key={i} x1="70" y1={10 + i * 4.8} x2="73.6" y2={9.6 + i * 4.8} stroke="#cbbd97" strokeWidth="0.55" />)}
@@ -1051,7 +1085,6 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
           <circle cx="1" cy="1" r="0.7" fill="#fff" opacity="0.1" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000" opacity="0.14" />
         </pattern>
       </defs>
-      <ellipse cx="64" cy="45" rx="58" ry="3" fill="#000" opacity="0.35" />
       {/* bottom cover + page block */}
       <path d="M6 30 L122 30 L118 42 Q117 45 112 45 L14 45 Q8 45 7 40 Z" fill={mix(colour, 0, 0.3)} />
       <path d="M9 24 L120 24 L118 38 L11 38 Z" fill="#f4ecd6" stroke="#c9b98f" strokeWidth="0.7" />
@@ -1078,7 +1111,6 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
           <circle cx="1" cy="1" r="0.7" fill="#fff" opacity="0.1" /><circle cx="3.6" cy="3.8" r="0.6" fill="#000" opacity="0.15" />
         </pattern>
       </defs>
-      <ellipse cx="20" cy="93" rx="16" ry="3" fill="#000" opacity="0.35" />
       {/* spine body (no page edge: paper isn't visible from this angle) */}
       <path d="M8 3 L32 3 Q36 3 36 8 L36 85 Q36 90 31 90 L8 90 Q4 90 4 85 L4 8 Q4 3 8 3 Z" fill={`url(#bk-${bookId}-spine)`} stroke={mix(colour, 0, 0.5)} />
       <path d="M8 3 L32 3 Q36 3 36 8 L36 85 Q36 90 31 90 L8 90 Q4 90 4 85 L4 8 Q4 3 8 3 Z" fill={`url(#bk-${bookId}-spineleather)`} />
@@ -1862,7 +1894,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
   // exactly how the mat in the room looks with the current choices.
   const matExample = design === 'ornate' ? groundMat(rectMat(rectPattern, 'mat-example-rect', 'example'), 'example')
     : design === 'quilted' ? groundMat(archMat(archPattern, 'mat-example-arch'), 'example')
-    : (<div style={{ transform: matPov === 'above' ? undefined : `perspective(420px) rotateX(${matPov === 'behind' ? 6 + matDepth * 0.58 : (6 + matDepth * 0.58) * 0.45}deg) rotateY(${matPov === 'left' ? 6 + matDepth * 0.58 : matPov === 'right' ? -(6 + matDepth * 0.58) : 0}deg)`, transformOrigin: 'center center' }}>{rolledMat('mat-example', 'w-32 h-16 sm:w-48 sm:h-24')}</div>);
+    : rolledMat('mat-example', 'w-32 h-16 sm:w-48 sm:h-24');
   const patternName = design === 'rolled' ? t(`mat.pattern.${rolledPattern}`)
     : design === 'ornate' ? t(`mat.pattern.rect.${rectPattern}`) : t(`mat.pattern.arch.${archPattern}`);
 
@@ -1883,8 +1915,8 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
       </button>
       {design === 'ornate' && groundMat(rectMat(rectPattern, 'mat-rect-main', 'room'), 'room')}
       {design === 'quilted' && groundMat(archMat(archPattern, 'mat-arch-main'), 'room')}
-      {design === 'rolled' && (<div style={{ transform: matPov === 'above' ? undefined : `perspective(420px) rotateX(${matPov === 'behind' ? 6 + matDepth * 0.58 : (6 + matDepth * 0.58) * 0.45}deg) rotateY(${matPov === 'left' ? 6 + matDepth * 0.58 : matPov === 'right' ? -(6 + matDepth * 0.58) : 0}deg)`, transformOrigin: 'center center' }}>{rolledMat('mat-rolled-main', 'w-[88px] h-11 sm:w-32 sm:h-16')}</div>)}
-      {(
+      {design === 'rolled' && rolledMat('mat-rolled-main', 'w-[88px] h-11 sm:w-32 sm:h-16')}
+      {design !== 'rolled' && (
         <button type="button" aria-label={t('mat.perspective.drag')} title={t('mat.perspective.drag')}
           className={`${btn} -bottom-2 -left-2 cursor-grab active:cursor-grabbing`}
           style={{ touchAction: 'none' }}
@@ -1899,7 +1931,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={matExample}
-      caption={`${t(`mat.design.${design}`)}\n${patternName}${matPov !== 'above' ? `\n${t(`mat.pov.${matPov}`)} · ${matDepth}%` : ''}`}
+      caption={`${t(`mat.design.${design}`)}\n${patternName}${design !== 'rolled' && matPov !== 'above' ? `\n${t(`mat.pov.${matPov}`)} · ${matDepth}%` : ''}`}
       preset={{ iconId: 'prayer-mat', roomId, applyStyle, getStyle: () => ({ design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, matPov, matDepth }) }}
       sections={[
         { kind: 'patterns', children: (
@@ -1949,7 +1981,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
             <StyleOptions options={MAT_CYCLE.map(d => ({
               id: d, label: t(`mat.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
             }))} />
-            {(
+            {design !== 'rolled' && (
               <div>
                 <div className="mb-2 text-sm font-medium text-white">{t('mat.perspective')}</div>
                 <StyleOptions options={MAT_POVS.map(pov => ({
@@ -2600,8 +2632,8 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   const makeExtrasSim = (ex: DhikrExtras): RopeStrands | null => ex === 'tassel'
     ? makeTassel({ strandLength: 44, thickness: 0.85, rootSpread: 4, particleRadius: 0.85, seed: 11 })
     : ex === 'strings' ? makeRopeStrands({ strandCount: 24, strandLength: 48, segmentsPerStrand: 12, thickness: 0.8, rootSpread: 7, particleRadius: 0.8, spreadAmount: 0.8, seed: 23 })
-    : ex === 'feather' ? makeRopeStrands({ strandCount: 2, strandLength: 36, segmentsPerStrand: 10, thickness: 0.9, particleRadius: 0.9, damping: 0.95, spreadAmount: 0.4, seed: 37 })
-    : ex === 'feather-no-balls' ? makeRopeStrands({ strandCount: 2, strandLength: 44, segmentsPerStrand: 11, thickness: 0.9, particleRadius: 0.9, damping: 0.95, spreadAmount: 0.4, seed: 41 })
+    : ex === 'feather' ? makeRopeStrands({ strandCount: 2, strandLength: 19, segmentsPerStrand: 8, thickness: 0.9, particleRadius: 0.9, damping: 0.95, spreadAmount: 0.4, seed: 37 })
+    : ex === 'feather-no-balls' ? makeRopeStrands({ strandCount: 2, strandLength: 23, segmentsPerStrand: 9, thickness: 0.9, particleRadius: 0.9, damping: 0.95, spreadAmount: 0.4, seed: 41 })
     : ex === 'balls' ? makeRopeStrands({ strandCount: 2, strandLength: 24, segmentsPerStrand: 8, thickness: 0.9, particleRadius: 0.9, damping: 0.95, spreadAmount: 0.4, seed: 43 })
     : null;
   const getExtrasSim = (surface: string, ex: DhikrExtras): RopeStrands | null => {
@@ -2774,7 +2806,6 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       const w = r * 2.5, h = r * 1.85;
       return (
         <g key={i} transform={`rotate(${angle} ${pt.x} ${pt.y})`}>
-          <ellipse cx={pt.x + 1} cy={pt.y + h * 0.52} rx={w * 0.42} ry={r * 0.24} fill="#000" opacity="0.28" />
           <rect x={pt.x - w / 2} y={pt.y - h / 2} width={w} height={h} rx={h * 0.42}
             fill={fill} stroke={stroke} strokeWidth="0.7" />
           {beadPattern(pt.x, pt.y, r * 1.05, i, variant)}
@@ -2871,11 +2902,16 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       return projectSim(sim.pointAt(strand, index));
     };
     const chainAngle = (strand: number) => {
+      // Feathers hang VERTICAL (tip down) like real feather charms,
+      // never horizontal when the chain tip rests sideways: only a
+      // slight tilt towards the chain direction is allowed.
       if (!sim) return 90;
       const tip = sim.tip(strand);
       const prev = sim.pointAt(strand, 99);
       const a = projectSim(prev), b = projectSim(tip);
-      return angleTo(a, b);
+      let dev = angleTo(a, b) - 90;
+      dev = ((dev + 540) % 360) - 180;
+      return 90 + Math.max(-22, Math.min(22, dev * 0.4));
     };
     const leaf = (pt: PoseNode & { s: number }, angle: number, i: number) => (
       <g key={i} transform={`translate(${pt.x} ${pt.y}) scale(${pt.s}) translate(${-pt.x} ${-pt.y}) rotate(${angle - 90} ${pt.x} ${pt.y})`}>
@@ -2967,8 +3003,8 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
           <circle cx={cap.x} cy={cap.y} r="1.3" fill={holder === 'gold' ? '#7c4a03' : '#565d68'} />
         </g>
         )}
-        {extras === 'feather' && ball(chainPoint(0, 6), 4.6 * chainPoint(0, 6).s, DHIKR_END1, variant, true)}
-        {extras === 'feather' && ball(chainPoint(1, 6), 4.6 * chainPoint(1, 6).s, DHIKR_END2, variant, true)}
+        {extras === 'feather' && ball(chainPoint(0, 4), 4.6 * chainPoint(0, 4).s, DHIKR_END1, variant, true)}
+        {extras === 'feather' && ball(chainPoint(1, 4), 4.6 * chainPoint(1, 4).s, DHIKR_END2, variant, true)}
         {extras === 'balls' && ball(chainPoint(0, 99), 4.6 * chainPoint(0, 99).s, DHIKR_END1, variant, true)}
         {extras === 'balls' && ball(chainPoint(1, 99), 4.6 * chainPoint(1, 99).s, DHIKR_END2, variant, true)}
         {(extras === 'feather' || extras === 'feather-no-balls') && leaf(chainPoint(0, 99), chainAngle(0), DHIKR_LEAF1)}
@@ -3612,7 +3648,6 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         <pattern id="hpMesh" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><circle cx="1.5" cy="1.5" r="0.75" fill="#000" opacity="0.34" /><circle cx="0" cy="0" r="0.5" fill="#fff" opacity="0.22" /></pattern>
         <filter id="hpBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.7" /></filter>
       </defs>
-      <ellipse cx="60" cy="112" rx="42" ry="5" fill="#000" opacity="0.28" filter="url(#hpBlur)" />
       <path d="M22 76 L22 54 Q22 13 60 11 Q98 13 98 54 L98 76" fill="none" stroke={darker} strokeWidth="13" strokeLinecap="round" />
       <path d="M22 76 L22 54 Q22 13 60 11 Q98 13 98 54 L98 76" fill="none" stroke="url(#hpBand)" strokeWidth="10.5" strokeLinecap="round" />
       <path d="M30 43 Q37 20 60 18 Q83 20 90 43" fill="none" stroke={shade} strokeWidth="8" strokeLinecap="round" />
@@ -3651,7 +3686,6 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         <linearGradient id="ebMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#6b7280" /><stop offset="48%" stopColor="#f3f4f6" /><stop offset="100%" stopColor="#4b5563" /></linearGradient>
         <filter id="ebBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
       </defs>
-      <ellipse cx="60" cy="113" rx="38" ry="4.5" fill="#000" opacity="0.25" filter="url(#ebBlur)" />
       <path d="M36 46 L34 103 Q34 110 41 110 L45 110 Q51 110 51 103 L50 50 Q43 54 36 46 Z" fill="url(#ebStem)" />
       <path d="M84 46 L86 103 Q86 110 79 110 L75 110 Q69 110 69 103 L70 50 Q77 54 84 46 Z" fill="url(#ebStem)" />
       <rect x="34" y="104" width="17" height="6" rx="3" fill="url(#ebMetal)" />
@@ -3681,7 +3715,6 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         <linearGradient id="spBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#bfdbfe" /><stop offset="38%" stopColor="#3b82c4" /><stop offset="100%" stopColor="#123a5e" /></linearGradient>
         <filter id="spBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
       </defs>
-      <ellipse cx="60" cy="113" rx="42" ry="4.5" fill="#000" opacity="0.28" filter="url(#spBlur)" />
       <path d="M38 57 Q14 52 15 28 Q16 7 38 7 Q57 8 55 30" fill="none" stroke={darker} strokeWidth="11" strokeLinecap="round" />
       <path d="M38 57 Q14 52 15 28 Q16 7 38 7 Q57 8 55 30" fill="none" stroke="url(#spHook)" strokeWidth="8.6" strokeLinecap="round" />
       <path d="M82 66 Q106 61 105 37 Q104 16 82 16 Q63 17 65 39" fill="none" stroke={darker} strokeWidth="11" strokeLinecap="round" />
@@ -3718,7 +3751,6 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         <clipPath id="skClip"><rect x="16" y="13" width="116" height="66" rx="30" /></clipPath>
         <filter id="skBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.8" /></filter>
       </defs>
-      <ellipse cx="74" cy="88" rx="58" ry="5" fill="#000" opacity="0.3" filter="url(#skBlur)" />
       <rect x="16" y="13" width="116" height="66" rx="30" fill="url(#skBody)" />
       <g clipPath="url(#skClip)">
         <rect x="16" y="13" width="116" height="66" rx="30" fill="url(#skMesh)" />
@@ -3752,7 +3784,6 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         <linearGradient id="wdMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f3f4f6" /><stop offset="45%" stopColor="#9ca3af" /><stop offset="100%" stopColor="#374151" /></linearGradient>
         <filter id="wdBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.5" /></filter>
       </defs>
-      <ellipse cx="60" cy="114" rx="40" ry="4.5" fill="#000" opacity="0.24" filter="url(#wdBlur)" />
       {[
         'M28 82 Q10 48 34 28 Q62 6 88 24 Q108 40 92 60 Q74 80 48 70 Q26 61 34 42 Q42 24 66 28 Q88 32 84 50',
         'M92 82 Q108 52 88 34 Q66 15 42 26 Q18 38 28 58 Q38 76 62 70',

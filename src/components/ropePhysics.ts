@@ -239,10 +239,17 @@ export class RopeStrands {
   step(dt: number, roots: Vec3 | Vec3[], bounds: RopeBounds, colliders: SphereCollider[] = []) {
     if (!this.started) this.reset(roots);
     const rootPts = this.strands.map((_, s) => this.rootFor(roots, s));
-    this.rootMoved = rootPts.some((r, s) => {
+    const rootChanged = rootPts.some((r, s) => {
       const last = this.lastRoots[s];
       return !last || Math.hypot(r[0] - last[0], r[1] - last[1], r[2] - last[2]) > 0.02;
     });
+    // A dt=0 re-pin (static render) must NOT consume the movement:
+    // renders happen between the drag and the animation frame, and
+    // clearing the flag there left the sim asleep with the root
+    // already moved — strands stretched/stuck instead of following
+    // the gold piece. Only a real physics step clears it.
+    this.rootMoved = dt <= 0 ? (this.rootMoved || rootChanged) : rootChanged;
+    if (rootChanged) this.calmFrames = 0;
     this.lastRoots = rootPts;
     if (dt <= 0) {
       // Re-pin roots so a static render already shows them attached.
