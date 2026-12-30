@@ -591,7 +591,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 )
               ) : filteredChapter ? (
                 <>
-                  <button onClick={() => setFilteredChapter(null)} className="px-3 py-2 text-sm text-muted-foreground hover:text-foreground">← {t('hadith.go.back')}</button>
+                  <button onClick={() => setFilteredChapter(null)} className="book-back-btn book-back-btn-full"><ArrowLeft /> {t('hadith.go.back')}</button>
                   {filteredChapter.rows.length ? filteredChapter.rows.map(r => (
                     <button key={r.num} onClick={() => openAt(r.num)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
                       <span className="book-list-name flex-1">{book.name} {r.num}</span>
@@ -661,13 +661,13 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
           <>
             {/* Reader header: go back | title + chapter + Hadith X of Y | star */}
             <div data-window-drag data-book-chrome="top" className="hadith-top flex flex-col gap-2 p-4 border-b border-border shrink-0 cursor-grab active:cursor-grabbing select-none">
-             <div className="flex items-center gap-2">
+             <div className="hadith-header-row flex items-center gap-2">
               <Button variant="ghost" size="sm" onClick={() => setView('topics')}
-                className="text-muted-foreground hover:text-foreground shrink-0">
-                <ArrowLeft className="w-4 h-4 mr-1" />
-                <span className="hidden sm:inline">{t('hadith.go.back')}</span>
+                className="book-back-btn shrink-0">
+                <ArrowLeft />
+                <span>{t('hadith.go.back')}</span>
               </Button>
-              <div className="flex-1 text-center min-w-0">
+              <div className="hadith-header-title flex-1 text-center min-w-0">
                 <h2 className="text-lg font-bold text-foreground truncate">{book.name}</h2>
                 <p className="text-sm text-muted-foreground truncate">
                   {chapter.en || chapter.ar}

@@ -903,7 +903,11 @@ body.book-open { overflow: hidden; overscroll-behavior: none; }
 .quran-book-window .quran-controls-row [role="combobox"],
 .quran-book-window .quran-controls-row > button,
 .hadith-book-window .hadith-top [role="combobox"],
-.hadith-book-window .hadith-top > div > button {
+/* Only the language row's button stretches full width. Applying
+   this to the header row too stretched Go back across the whole
+   top and pushed the title/star off-screen, leaving its small
+   label alone in a huge empty box. */
+.hadith-book-window .hadith-top > div:not(:first-child) > button {
   min-height: 3.5rem; font-size: clamp(1rem, 3.8vw, 1.1875rem); width: 100%;
 }
 .quran-book-window .quran-top > div:first-child > button,
@@ -1284,4 +1288,72 @@ body.book-open { overflow: hidden; overscroll-behavior: none; }
   .book-language-option { min-height: 4.5rem; padding: 0.75rem 1rem; }
   .book-language-name { font-size: 1.4375rem; }
   .book-language-native { font-size: 1.1875rem; }
+}
+
+/* ---- Way bigger Go back button in the other (hadith) books ----
+   It was a small ghost label alone in a huge empty top area (and a
+   width:100% rule pushed the title/star off-screen). Now it is a
+   big bordered button like the other book controls; on phone /
+   tablet it takes its own full-width row at the top, filling that
+   empty space, with the title + star on the row underneath. */
+.hadith-book-window .book-back-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 0.625rem;
+  min-height: 3.5rem; padding: 0 1.25rem;
+  border: 1px solid hsl(var(--border)); border-radius: 0.875rem;
+  background: hsl(var(--muted) / 0.4);
+  color: hsl(var(--foreground));
+  font-size: 1.125rem; font-weight: 700; line-height: 1.2;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.hadith-book-window .book-back-btn:hover,
+.hadith-book-window .book-back-btn:active,
+.hadith-book-window .book-back-btn:focus {
+  background: hsl(var(--muted) / 0.65);
+  color: hsl(var(--foreground));
+  box-shadow: none;
+}
+.hadith-book-window .book-back-btn svg {
+  width: 1.75rem; height: 1.75rem; flex-shrink: 0;
+}
+.book-window.hadith-book-window .book-back-btn-full {
+  width: 100%; margin-bottom: 0.5rem;
+}
+
+@media (max-width: 1024px) {
+  /* Fill the top edge to edge, tiny gaps only, like the bottom bar. */
+  .hadith-book-window .hadith-top { padding: 0.375rem; }
+  .book-window.hadith-book-window .hadith-header-row { flex-wrap: wrap; gap: 0.375rem; }
+  .book-window.hadith-book-window .hadith-header-row .book-back-btn {
+    flex: 1 1 100%; width: 100%;
+    min-height: clamp(5.5rem, 22vw, 7rem);
+    font-size: clamp(2rem, 8vw, 2.625rem);
+    border-radius: 1.125rem;
+  }
+  .book-window.hadith-book-window .hadith-header-row .book-back-btn svg {
+    width: clamp(2.75rem, 11vw, 3.5rem);
+    height: clamp(2.75rem, 11vw, 3.5rem);
+  }
+  .hadith-book-window .hadith-header-title { flex: 1 1 0; min-width: 0; }
+  .book-window.hadith-book-window .book-back-btn-full {
+    min-height: clamp(5.5rem, 22vw, 7rem);
+    font-size: clamp(2rem, 8vw, 2.625rem);
+    border-radius: 1.125rem;
+  }
+  .book-window.hadith-book-window .book-back-btn-full svg {
+    width: clamp(2.75rem, 11vw, 3.5rem);
+    height: clamp(2.75rem, 11vw, 3.5rem);
+  }
+}
+
+/* Phone landscape: still way bigger, but fit the short height. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .book-window.hadith-book-window .hadith-header-row .book-back-btn,
+  .book-window.hadith-book-window .book-back-btn-full {
+    min-height: 4rem; font-size: 1.75rem;
+  }
+  .book-window.hadith-book-window .hadith-header-row .book-back-btn svg,
+  .book-window.hadith-book-window .book-back-btn-full svg {
+    width: 2.5rem; height: 2.5rem;
+  }
 }
