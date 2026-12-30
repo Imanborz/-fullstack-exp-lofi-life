@@ -84,3 +84,9 @@ equal-power crossfade loop. Long activity recordings (kitchen, sports,
 cafe, traffic, train, city, pool/lake, transport bus/plane/tram/train/boat/car; 2026-12-29) are 5-minute natural
 segments with only a gentle fade at the loop seam — never ping-pong;
 ping-pong is kept only for natural sounds (wind, rain/water, fire). One-shots (pages, thunder, ball) are unchanged.
+
+Adhan recordings (clock alarm choices, 2026-12-30), Wikimedia Commons,
+re-encoded mono 64kbps MP3, otherwise unchanged:
+| `adhan-madinah.mp3` | Call to prayer from the Prophet's Mosque, Madinah — ejaz215 | https://commons.wikimedia.org/wiki/File:33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg | CC BY 3.0 |
+| `adhan-azeez.mp3` | The Adhan – Muslim Call to Prayer – Aaqib Azeez — Atcovi | https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3 | CC BY-SA 4.0 |
+| `adhan-beautiful.mp3` | Beautiful adhan — Adam-synagda | https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg | CC0 1.0 |

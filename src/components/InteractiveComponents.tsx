@@ -8,6 +8,7 @@ import { IslamicCalendar } from './IslamicCalendar';
 import { PrayerTimes } from './PrayerTimes';
 import QuranReader from './QuranReader';
 import { SoundControls } from './SoundControls';
+import { fetchTodayPrayers, prayerOffsetMinutes, type PrayerSlot } from '@/lib/prayerSchedule';
 
 // Reveal widget corner controls on touch (no hover): show ~4s, reset on each touch
 const revealControls = (el: HTMLElement | null) => {
@@ -55,6 +56,21 @@ const CLOCK_STYLES: Record<ClockColour, { bg: string; fg: string; sub: string; b
 type ClockFormat = 'square-text' | 'round-analog' | 'round-digital' | 'square-digital';
 const CLOCK_CYCLE: ClockFormat[] = ['square-text', 'round-analog', 'round-digital', 'square-digital'];
 
+const ADHAN_OPTIONS = [
+  { id: 'madinah', label: 'Madinah (Prophet’s Mosque)', src: '/sounds/adhan-madinah.mp3' },
+  { id: 'azeez', label: 'Aaqib Azeez', src: '/sounds/adhan-azeez.mp3' },
+  { id: 'beautiful', label: 'Beautiful adhan', src: '/sounds/adhan-beautiful.mp3' },
+] as const;
+type AdhanId = typeof ADHAN_OPTIONS[number]['id'];
+interface ClockAlarmPrefs { alarm: boolean; movement: boolean; adhan: AdhanId }
+const loadClockAlarmPrefs = (): ClockAlarmPrefs => {
+  try {
+    const v = JSON.parse(localStorage.getItem('clock-alarm-v1') || '{}');
+    return { alarm: v.alarm === true, movement: v.movement !== false,
+      adhan: ADHAN_OPTIONS.some(o => o.id === v.adhan) ? v.adhan : 'madinah' };
+  } catch { return { alarm: false, movement: true, adhan: 'madinah' }; }
+};
+
 const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart, onRotateMouseDown, onRotateTouchStart, onRotateReset }: {
   position: Position;
   scale: number;
@@ -75,6 +91,42 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
     try { const v = localStorage.getItem('clock-colour-v1'); return v === 'transparent' || v === 'white' || v === 'gold' ? v : 'black'; } catch { return 'black'; }
   });
   const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
+  const [prefs, setPrefs] = useState<ClockAlarmPrefs>(loadClockAlarmPrefs);
+  const [showMenu, setShowMenu] = useState(false);
+  const [slots, setSlots] = useState<PrayerSlot[]>([]);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const firedRef = useRef<string>('');
+  const downPosRef = useRef<{ x: number; y: number } | null>(null);
+  const updatePrefs = (patch: Partial<ClockAlarmPrefs>) => setPrefs(prev => {
+    const next = { ...prev, ...patch };
+    try { localStorage.setItem('clock-alarm-v1', JSON.stringify(next)); } catch { /* ignore */ }
+    return next;
+  });
+  useEffect(() => { fetchTodayPrayers().then(setSlots).catch(() => {}); }, []);
+  const offset = prayerOffsetMinutes();
+  const nowMinutes = time.getHours() * 60 + time.getMinutes();
+  const activePrayer = slots.find(sl => ((sl.minutes + offset) % 1440 + 1440) % 1440 === nowMinutes);
+  const moving = !!activePrayer && prefs.movement;
+  useEffect(() => {
+    if (!activePrayer || !prefs.alarm) return;
+    const key = `${time.toDateString()}-${activePrayer.name}`;
+    if (firedRef.current === key) return;
+    firedRef.current = key;
+    const src = ADHAN_OPTIONS.find(o => o.id === prefs.adhan)?.src;
+    if (!src) return;
+    audioRef.current?.pause();
+    const audio = new Audio(src);
+    audioRef.current = audio;
+    audio.play().catch(() => { /* autoplay blocked until user interacts */ });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePrayer?.name, prefs.alarm, prefs.adhan]);
+  const previewAdhan = (id: AdhanId) => {
+    updatePrefs({ adhan: id });
+    audioRef.current?.pause();
+    const audio = new Audio(ADHAN_OPTIONS.find(o => o.id === id)!.src);
+    audioRef.current = audio;
+    audio.play().catch(() => {});
+  };
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(timer);
@@ -102,10 +154,11 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
     <div
       className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: position.x, top: position.y, transform: `scale(${scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
-      onMouseDown={onMouseDown}
-      onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
+      onMouseDown={(e) => { downPosRef.current = { x: e.clientX, y: e.clientY }; onMouseDown(e); }}
+      onTouchStart={(e) => { const t0 = e.touches[0]; downPosRef.current = t0 ? { x: t0.clientX, y: t0.clientY } : null; revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
+      onClick={(e) => { const d = downPosRef.current; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) setShowMenu(v => !v); }}
     >
-     <div className="relative" style={{ transform: `rotate(${rotation}deg)`, transformOrigin: 'center center' }}>
+     <div className={`relative ${moving ? 'clock-prayer-moving' : ''}`} style={{ transform: `rotate(${rotation}deg)`, transformOrigin: 'center center' }}>
       <button type="button" aria-label={t(`clock.format.${nextFormat}`)}
         className={`${btn} -top-2 -left-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleFormat(); }}>
         {nextFormat.startsWith('round') ? <Circle className="w-3 h-3" /> : <Square className="w-3 h-3" />}
@@ -123,6 +176,36 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
               className={`w-5 h-5 rounded-full border ${colour === c ? 'ring-2 ring-white' : 'border-white/40'}`}
               style={{ background: c === 'transparent' ? 'repeating-conic-gradient(#999 0% 25%, #fff 0% 50%) 50% / 8px 8px' : CLOCK_STYLES[c].bg }} />
           ))}
+        </div>
+      )}
+      {showMenu && (
+        <div className="absolute left-1/2 top-full z-50 mt-2 w-56 -translate-x-1/2 rounded-xl border border-white/20 bg-black/85 p-2 text-white shadow-xl backdrop-blur-sm"
+          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
+          <button type="button" onClick={() => updatePrefs({ alarm: !prefs.alarm })}
+            className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs font-semibold hover:bg-white/10 cursor-pointer">
+            <span>{t(prefs.alarm ? 'clock.alarm.off' : 'clock.alarm.on')}</span>
+            <span aria-hidden="true">{prefs.alarm ? '🔔' : '🔕'}</span>
+          </button>
+          <button type="button" onClick={() => updatePrefs({ movement: !prefs.movement })}
+            className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs font-semibold hover:bg-white/10 cursor-pointer">
+            <span>{t(prefs.movement ? 'clock.movement.off' : 'clock.movement.on')}</span>
+            <span aria-hidden="true">{prefs.movement ? '〰️' : '—'}</span>
+          </button>
+          <div className="mt-1 border-t border-white/15 px-2 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-white/60">{t('clock.adhan.choose')}</div>
+          {ADHAN_OPTIONS.map(o => (
+            <div key={o.id} className="flex items-center gap-1">
+              <button type="button" onClick={() => updatePrefs({ adhan: o.id })}
+                className={`flex-1 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-white/10 cursor-pointer ${prefs.adhan === o.id ? 'font-bold text-amber-300' : ''}`}>
+                {prefs.adhan === o.id ? '✓ ' : ''}{o.label}
+              </button>
+              <button type="button" aria-label={`▶ ${o.label}`} onClick={() => previewAdhan(o.id)}
+                className="rounded-lg px-2 py-1.5 text-xs hover:bg-white/10 cursor-pointer">▶</button>
+            </div>
+          ))}
+          {audioRef.current && !audioRef.current.paused && (
+            <button type="button" onClick={() => { audioRef.current?.pause(); setShowMenu(false); }}
+              className="mt-1 w-full rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-white/10 cursor-pointer">⏹ {t('clock.adhan.stop')}</button>
+          )}
         </div>
       )}
       {format === 'round-analog' ? (
