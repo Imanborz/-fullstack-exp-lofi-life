@@ -1141,3 +1141,22 @@ body.book-open { overflow: hidden; overscroll-behavior: none; }
     background: transparent;
   }
 }
+
+/* Header/topic star buttons: like the verse stars, no background
+   highlight. The ghost variant's hover:bg-accent (yellow) sticks
+   after a tap on touch screens until tapping elsewhere. */
+.book-star-btn {
+  background: transparent !important;
+  -webkit-tap-highlight-color: transparent;
+}
+.book-star-btn:hover,
+.book-star-btn:active,
+.book-star-btn:focus {
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none;
+}
+.book-star-btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

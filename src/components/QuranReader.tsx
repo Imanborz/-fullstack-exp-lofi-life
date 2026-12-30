@@ -486,8 +486,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   }, [search, language, view]);
 
   const starButton = (active: boolean, onClick: () => void, label: string) => (
-    <Button variant="ghost" size="sm" onClick={onClick} aria-label={label}
-      className={active ? 'text-amber-400 hover:text-amber-300' : 'text-muted-foreground hover:text-foreground'}>
+    <Button variant="ghost" size="sm" onClick={onClick} aria-label={label} aria-pressed={active}
+      className={`book-star-btn ${active ? 'text-amber-400' : 'text-muted-foreground'}`}>
       <Star className="w-5 h-5" fill={active ? 'currentColor' : 'none'} />
     </Button>
   );
