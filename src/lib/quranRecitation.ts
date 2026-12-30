@@ -155,24 +155,44 @@ export function fetchChapterRecitation(
     if (!file?.audio_url || !Array.isArray(file.timestamps)) {
       throw new Error("Recitation data unavailable for this surah");
     }
-    const timings: VerseTiming[] = file.timestamps.map((t: any) => ({
-      verseKey: String(t.verse_key),
-      verseNumber: Number(String(t.verse_key).split(":")[1]) || 0,
-      fromMs: Number(t.timestamp_from) || 0,
-      toMs: Number(t.timestamp_to) || 0,
-      segments: (Array.isArray(t.segments) ? t.segments : [])
+    const timings: VerseTiming[] = file.timestamps.map((t: any) => {
+      const fromMs = Number(t.timestamp_from) || 0;
+      const toMs = Number(t.timestamp_to) || 0;
+      // Segment shapes vary by reciter: Mishary uses ints, Abdul Basit
+      // floats; both have a few [position, start] pairs with no end and
+      // stray [position] repeats, and repeated words can arrive out of
+      // start order. Normalise all of it so word highlighting works the
+      // same for every reciter (verified 2026-12-30: both reciters have
+      // segments for all 6,236 verses / 114 surahs).
+      const segments: WordSegment[] = (Array.isArray(t.segments)
+        ? t.segments
+        : []
+      )
         .filter(
           (s: any) =>
             Array.isArray(s) &&
-            s.length >= 3 &&
-            s.every((n: any) => typeof n === "number")
+            s.length >= 2 &&
+            Number.isFinite(Number(s[0])) &&
+            Number.isFinite(Number(s[1]))
         )
-        .map((s: number[]) => ({
-          position: s[0],
-          startMs: s[1],
-          endMs: s[2],
-        })),
-    }));
+        .map((s: any[]) => ({
+          position: Number(s[0]),
+          startMs: Number(s[1]),
+          endMs:
+            s.length >= 3 && Number.isFinite(Number(s[2]))
+              ? Number(s[2])
+              : toMs,
+        }))
+        .filter((s: WordSegment) => s.position >= 1 && s.endMs > s.startMs)
+        .sort((a: WordSegment, b: WordSegment) => a.startMs - b.startMs);
+      return {
+        verseKey: String(t.verse_key),
+        verseNumber: Number(String(t.verse_key).split(":")[1]) || 0,
+        fromMs,
+        toMs,
+        segments,
+      };
+    });
     timings.sort((a, b) => a.verseNumber - b.verseNumber);
     return { audioUrl: String(file.audio_url), timings };
   })();
@@ -307,20 +327,27 @@ export function locateInTimings(
   }
 
   const segments = timings[verseIndex].segments;
+  // Latest-starting segment containing the time wins (repeated words
+  // overlap the original segment; never break early on order).
   let wordPosition: number | null = null;
+  let bestStart = -Infinity;
   for (const seg of segments) {
-    if (timeMs >= seg.startMs && timeMs < seg.endMs) {
+    if (
+      timeMs >= seg.startMs &&
+      timeMs < seg.endMs &&
+      seg.startMs >= bestStart
+    ) {
+      bestStart = seg.startMs;
       wordPosition = seg.position;
-      break;
     }
-    if (seg.startMs > timeMs) break;
   }
   // In a short gap between words, keep the previous word highlighted.
-  if (wordPosition === null && segments.length && timeMs >= segments[0].startMs) {
-    for (let i = segments.length - 1; i >= 0; i--) {
-      if (segments[i].startMs <= timeMs) {
-        wordPosition = segments[i].position;
-        break;
+  if (wordPosition === null && segments.length) {
+    let prevStart = -Infinity;
+    for (const seg of segments) {
+      if (seg.startMs <= timeMs && seg.startMs >= prevStart) {
+        prevStart = seg.startMs;
+        wordPosition = seg.position;
       }
     }
   }
