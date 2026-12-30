@@ -323,6 +323,27 @@ const PatternOverlay = ({ pattern, colour, clipPath, borderRadius, style }: {
   <div aria-hidden className="pointer-events-none absolute inset-0"
     style={{ ...patternCss(pattern, colour), clipPath, borderRadius, opacity: 0.5, mixBlendMode: 'overlay', ...style }} />
 );
+// SVG tile for the sound designs: the pattern is painted INTO the hard
+// parts of the object itself (headphone band + arms, earbud head + stem,
+// sport hook + disc face, speaker body, wired buds + remote + cable) —
+// never an ellipse/rect overlay in the space around the object, and
+// never on the soft ear cushions / silicone tips / grilles.
+const SoundPatternDef = ({ id, pattern, colour }: { id: string; pattern: WidgetPattern; colour: string }) => {
+  if (pattern === 'none') return null;
+  const tile = (w: number, h: number, body: React.ReactNode) => (
+    <pattern id={id} width={w} height={h} patternUnits="userSpaceOnUse">{body}</pattern>
+  );
+  switch (pattern) {
+    case 'dots': return tile(12, 12, <g fill={colour}><circle cx="3" cy="3" r="1.8" /><circle cx="9" cy="9" r="1.8" /></g>);
+    case 'grid': return tile(13, 13, <path d="M0 0.8 H13 M0.8 0 V13" stroke={colour} strokeWidth="1.5" fill="none" />);
+    case 'diagonal': return tile(11, 11, <path d="M-2 13 L13 -2 M-2 2 L2 -2 M9 13 L13 9" stroke={colour} strokeWidth="3" fill="none" />);
+    case 'diamonds': return tile(16, 16, <path d="M8 0 L16 8 L8 16 L0 8 Z" stroke={colour} strokeWidth="1.7" fill="none" />);
+    case 'waves': return tile(22, 14, <path d="M0 10 Q5.5 4 11 10 T22 10" stroke={colour} strokeWidth="1.9" fill="none" />);
+    case 'rings': return tile(17, 17, <circle cx="8.5" cy="8.5" r="4.6" stroke={colour} strokeWidth="1.7" fill="none" />);
+    case 'sparkle': return tile(16, 16, <g fill={colour}><path d="M8 2 L9.5 6.5 L14 8 L9.5 9.5 L8 14 L6.5 9.5 L2 8 L6.5 6.5 Z" /><circle cx="0" cy="0" r="1.1" /><circle cx="16" cy="16" r="1.1" /></g>);
+    default: return null;
+  }
+};
 
 type WidgetPov = 'above' | 'behind' | 'left' | 'right';
 const WIDGET_POVS: WidgetPov[] = ['above', 'behind', 'left', 'right'];
@@ -3677,6 +3698,10 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
   const label = t('sound.controls');
 
   const hi = mix(colour, 255, 0.72), mid = mix(colour, 255, 0.12), shade = mix(colour, 0, 0.22);
+  const sndPatId = `snd-pat-${design}`;
+  const sndPat = `url(#${sndPatId})`;
+  const sndPatDef = <SoundPatternDef id={sndPatId} pattern={pattern} colour={patternColour} />;
+  const hasPat = pattern !== 'none';
   const iconArt = design === 'headphones' ? (
     <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: '(0 10px 10px rgba(0,0,0,.45))' }}>
       <defs>
@@ -3686,15 +3711,20 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         <radialGradient id="hpCavity" cx="0.5" cy="0.42" r="0.75"><stop offset="0%" stopColor={shade} /><stop offset="70%" stopColor={darker} /><stop offset="100%" stopColor="#05070a" /></radialGradient>
         <linearGradient id="hpMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#6b7280" /><stop offset="45%" stopColor="#e5e7eb" /><stop offset="100%" stopColor="#4b5563" /></linearGradient>
         <pattern id="hpMesh" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><circle cx="1.5" cy="1.5" r="0.75" fill="#000" opacity="0.34" /><circle cx="0" cy="0" r="0.5" fill="#fff" opacity="0.22" /></pattern>
+        {sndPatDef}
         <filter id="hpBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.7" /></filter>
       </defs>
       <path d="M22 76 L22 54 Q22 13 60 11 Q98 13 98 54 L98 76" fill="none" stroke={darker} strokeWidth="13" strokeLinecap="round" />
       <path d="M22 76 L22 54 Q22 13 60 11 Q98 13 98 54 L98 76" fill="none" stroke="url(#hpBand)" strokeWidth="10.5" strokeLinecap="round" />
+      {/* Chosen pattern on the hard band that holds the cups together
+          (AirPods Max / Sony XM5 style) — not the soft cushions */}
+      {hasPat && <path d="M22 76 L22 54 Q22 13 60 11 Q98 13 98 54 L98 76" fill="none" stroke={sndPat} strokeWidth="10.5" strokeLinecap="round" opacity="0.85" />}
       <path d="M30 43 Q37 20 60 18 Q83 20 90 43" fill="none" stroke={shade} strokeWidth="8" strokeLinecap="round" />
       <path d="M30 43 Q37 20 60 18 Q83 20 90 43" fill="none" stroke="url(#hpMesh)" strokeWidth="8" strokeLinecap="round" />
       <path d="M31 39 Q39 20 58 17" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" opacity="0.38" filter="url(#hpBlur)" />
       <rect x="17.5" y="63" width="8" height="17" rx="3" fill="url(#hpMetal)" />
       <rect x="94.5" y="63" width="8" height="17" rx="3" fill="url(#hpMetal)" />
+      {hasPat && <><rect x="17.5" y="63" width="8" height="17" rx="3" fill={sndPat} opacity="0.85" /><rect x="94.5" y="63" width="8" height="17" rx="3" fill={sndPat} opacity="0.85" /></>}
       <g transform="rotate(13 27 88)">
         <ellipse cx="27" cy="88" rx="15.5" ry="24" fill="url(#hpCup)" />
         <ellipse cx="27" cy="88" rx="15.5" ry="24" fill="none" stroke={darker} strokeWidth="1.4" opacity="0.75" />
@@ -3724,6 +3754,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         <radialGradient id="ebGrille" cx="0.42" cy="0.35" r="0.85"><stop offset="0%" stopColor="#4b5563" /><stop offset="100%" stopColor="#05070a" /></radialGradient>
         <pattern id="ebDots" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><circle cx="1.3" cy="1.3" r="0.62" fill="#9ca3af" opacity="0.75" /></pattern>
         <linearGradient id="ebMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#6b7280" /><stop offset="48%" stopColor="#f3f4f6" /><stop offset="100%" stopColor="#4b5563" /></linearGradient>
+        {sndPatDef}
         <filter id="ebBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
       </defs>
       <path d="M36 46 L34 103 Q34 110 41 110 L45 110 Q51 110 51 103 L50 50 Q43 54 36 46 Z" fill="url(#ebStem)" />
@@ -3734,6 +3765,13 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
       <path d="M107 38 Q109 12 82 8 Q58 9 62 34 Q65 53 82 56 Q103 57 107 38 Z" fill="url(#ebBody)" />
       <path d="M13 38 Q11 12 38 8 Q62 9 58 34 Q55 53 38 56 Q17 57 13 38 Z" fill="none" stroke={deep} strokeWidth="1.2" opacity="0.55" />
       <path d="M107 38 Q109 12 82 8 Q58 9 62 34 Q65 53 82 56 Q103 57 107 38 Z" fill="none" stroke={deep} strokeWidth="1.2" opacity="0.55" />
+      {/* Pattern on the hard AirPods head + stem; grille/sensor stay clean */}
+      {hasPat && <g fill={sndPat} opacity="0.85">
+        <path d="M36 46 L34 103 Q34 110 41 110 L45 110 Q51 110 51 103 L50 50 Q43 54 36 46 Z" />
+        <path d="M84 46 L86 103 Q86 110 79 110 L75 110 Q69 110 69 103 L70 50 Q77 54 84 46 Z" />
+        <path d="M13 38 Q11 12 38 8 Q62 9 58 34 Q55 53 38 56 Q17 57 13 38 Z" />
+        <path d="M107 38 Q109 12 82 8 Q58 9 62 34 Q65 53 82 56 Q103 57 107 38 Z" />
+      </g>}
       <ellipse cx="45" cy="31" rx="8" ry="12.5" fill="url(#ebGrille)" transform="rotate(-16 45 31)" />
       <ellipse cx="45" cy="31" rx="8" ry="12.5" fill="url(#ebDots)" transform="rotate(-16 45 31)" />
       <ellipse cx="75" cy="31" rx="8" ry="12.5" fill="url(#ebGrille)" transform="rotate(16 75 31)" />
@@ -3753,12 +3791,18 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         <radialGradient id="spFace" cx="0.36" cy="0.28" r="0.9"><stop offset="0%" stopColor={light} /><stop offset="58%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></radialGradient>
         <linearGradient id="spHook" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={light} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></linearGradient>
         <linearGradient id="spBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#bfdbfe" /><stop offset="38%" stopColor="#3b82c4" /><stop offset="100%" stopColor="#123a5e" /></linearGradient>
+        {sndPatDef}
         <filter id="spBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
       </defs>
       <path d="M38 57 Q14 52 15 28 Q16 7 38 7 Q57 8 55 30" fill="none" stroke={darker} strokeWidth="11" strokeLinecap="round" />
       <path d="M38 57 Q14 52 15 28 Q16 7 38 7 Q57 8 55 30" fill="none" stroke="url(#spHook)" strokeWidth="8.6" strokeLinecap="round" />
       <path d="M82 66 Q106 61 105 37 Q104 16 82 16 Q63 17 65 39" fill="none" stroke={darker} strokeWidth="11" strokeLinecap="round" />
       <path d="M82 66 Q106 61 105 37 Q104 16 82 16 Q63 17 65 39" fill="none" stroke="url(#spHook)" strokeWidth="8.6" strokeLinecap="round" />
+      {/* Pattern on the hard ear hooks (Powerbeats style); silicone tips stay clean */}
+      {hasPat && <g fill="none" stroke={sndPat} strokeWidth="8.6" strokeLinecap="round" opacity="0.85">
+        <path d="M38 57 Q14 52 15 28 Q16 7 38 7 Q57 8 55 30" />
+        <path d="M82 66 Q106 61 105 37 Q104 16 82 16 Q63 17 65 39" />
+      </g>}
       <path d="M20 34 Q20 13 38 11" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity="0.4" filter="url(#spBlur)" />
       <path d="M100 43 Q100 22 82 20" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity="0.4" filter="url(#spBlur)" />
       <rect x="44" y="44" width="11" height="15" rx="3" fill="url(#spBlue)" transform="rotate(38 49.5 51.5)" />
@@ -3773,6 +3817,10 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
       <circle cx="82" cy="85" r="25" fill="none" stroke={darker} strokeWidth="1.4" opacity="0.8" />
       <circle cx="38" cy="76" r="17.5" fill="url(#spFace)" />
       <circle cx="82" cy="85" r="17.5" fill="url(#spFace)" />
+      {/* Pattern on the hard disc + faceplate itself */}
+      {hasPat && <g fill={sndPat} opacity="0.85">
+        <circle cx="38" cy="76" r="25" /><circle cx="82" cy="85" r="25" />
+      </g>}
       <path d="M31 84 Q31 70 42 66 M39 88 Q39 74 50 70" fill="none" stroke="#7cc0f2" strokeWidth="3.2" strokeLinecap="round" />
       <path d="M75 93 Q75 79 86 75 M83 97 Q83 83 94 79" fill="none" stroke="#7cc0f2" strokeWidth="3.2" strokeLinecap="round" />
       <circle cx="53" cy="68" r="1.5" fill={darker} /><circle cx="56" cy="72" r="1.5" fill={darker} /><circle cx="58" cy="76" r="1.5" fill={darker} />
@@ -3789,10 +3837,13 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         <linearGradient id="skRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#f0abfc" /><stop offset="30%" stopColor="#a855f7" /><stop offset="58%" stopColor="#2563eb" /><stop offset="82%" stopColor="#22d3ee" /><stop offset="100%" stopColor="#4ade80" /></linearGradient>
         <pattern id="skMesh" width="4.4" height="4.4" patternUnits="userSpaceOnUse"><path d="M0 4.4 L4.4 0 M-1.1 1.1 L1.1 -1.1 M3.3 5.5 L5.5 3.3" stroke="#000" strokeWidth="1.05" opacity="0.42" /><path d="M0 0 L4.4 4.4 M-1.1 3.3 L1.1 5.5 M3.3 -1.1 L5.5 1.1" stroke="#fff" strokeWidth="0.65" opacity="0.2" /></pattern>
         <clipPath id="skClip"><rect x="16" y="13" width="116" height="66" rx="30" /></clipPath>
+        {sndPatDef}
         <filter id="skBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.8" /></filter>
       </defs>
       <rect x="16" y="13" width="116" height="66" rx="30" fill="url(#skBody)" />
       <g clipPath="url(#skClip)">
+        {/* Pattern on the speaker/music-box body itself (JBL/Marshall style fabric shell) */}
+        {hasPat && <rect x="16" y="13" width="116" height="66" rx="30" fill={sndPat} opacity="0.85" />}
         <rect x="16" y="13" width="116" height="66" rx="30" fill="url(#skMesh)" />
         <ellipse cx="74" cy="19" rx="52" ry="8" fill="#fff" opacity="0.2" filter="url(#skBlur)" />
         <ellipse cx="74" cy="75" rx="54" ry="9" fill="#000" opacity="0.42" filter="url(#skBlur)" />
@@ -3801,6 +3852,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
       </g>
       <rect x="16" y="13" width="116" height="66" rx="30" fill="none" stroke={darker} strokeWidth="1.5" opacity="0.85" />
       <ellipse cx="19" cy="46" rx="11" ry="29" fill={darker} />
+      {hasPat && <ellipse cx="19" cy="46" rx="11" ry="29" fill={sndPat} opacity="0.85" />}
       <ellipse cx="19" cy="46" rx="8.6" ry="24.5" fill="none" stroke="url(#skRing)" strokeWidth="3.4" />
       <ellipse cx="19" cy="46" rx="5.2" ry="17" fill="url(#skCone)" />
       <path d="M14.5 28 Q12 46 15 63" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity="0.5" filter="url(#skBlur)" />
@@ -3822,6 +3874,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         <radialGradient id="wdBody" cx="0.3" cy="0.2" r="1"><stop offset="0%" stopColor="#ffffff" /><stop offset="40%" stopColor={hi} /><stop offset="74%" stopColor={colour} /><stop offset="100%" stopColor={deep} /></radialGradient>
         <linearGradient id="wdPill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={hi} /><stop offset="55%" stopColor={colour} /><stop offset="100%" stopColor={shade} /></linearGradient>
         <linearGradient id="wdMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f3f4f6" /><stop offset="45%" stopColor="#9ca3af" /><stop offset="100%" stopColor="#374151" /></linearGradient>
+        {sndPatDef}
         <filter id="wdBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.5" /></filter>
       </defs>
       {[
@@ -3833,16 +3886,23 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
           <path d={d} stroke="#000" strokeWidth="4.6" opacity="0.22" transform="translate(1.4 2)" />
           <path d={d} stroke={shade} strokeWidth="4.2" />
           <path d={d} stroke={colour} strokeWidth="3.1" />
+          {hasPat && <path d={d} stroke={sndPat} strokeWidth="3.1" opacity="0.85" />}
           <path d={d} stroke="#fff" strokeWidth="1" opacity="0.65" transform="translate(-0.8 -0.9)" />
         </g>
       ))}
       <rect x="70" y="12" width="36" height="10" rx="5" fill="url(#wdPill)" stroke={deep} strokeWidth="1" opacity="0.98" transform="rotate(16 88 17)" />
+      {hasPat && <rect x="70" y="12" width="36" height="10" rx="5" fill={sndPat} opacity="0.85" transform="rotate(16 88 17)" />}
       <path d="M76 17.5 L82 19.2" stroke={detail} strokeWidth="1.6" strokeLinecap="round" />
       <text x="96" y="25" fontSize="9" fill={detail}>+</text>
       <path d="M28 82 L26 94 M92 82 L94 94" stroke={shade} strokeWidth="6" strokeLinecap="round" />
       <path d="M28 82 L26 94 M92 82 L94 94" stroke={colour} strokeWidth="4.4" strokeLinecap="round" />
       <path d="M15 101 Q15 90 27 89 Q39 90 38 102 Q37 113 26 113 Q16 112 15 101 Z" fill="url(#wdBody)" stroke={deep} strokeWidth="1.1" />
       <path d="M105 101 Q105 90 93 89 Q81 90 82 102 Q83 113 94 113 Q104 112 105 101 Z" fill="url(#wdBody)" stroke={deep} strokeWidth="1.1" />
+      {/* Pattern on the hard wired bud shells; speaker holes stay clean */}
+      {hasPat && <g fill={sndPat} opacity="0.85">
+        <path d="M15 101 Q15 90 27 89 Q39 90 38 102 Q37 113 26 113 Q16 112 15 101 Z" />
+        <path d="M105 101 Q105 90 93 89 Q81 90 82 102 Q83 113 94 113 Q104 112 105 101 Z" />
+      </g>}
       <ellipse cx="29" cy="101" rx="3.4" ry="5.6" fill="#111827" />
       <ellipse cx="91" cy="101" rx="3.4" ry="5.6" fill="#111827" />
       <ellipse cx="21" cy="95" rx="5.5" ry="2.8" fill="#fff" opacity="0.8" transform="rotate(-24 21 95)" filter="url(#wdBlur)" />
@@ -3854,13 +3914,9 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
     </svg>
   );
 
-  const icon = (
-    <div className="relative inline-block">
-      {iconArt}
-      <PatternOverlay pattern={pattern} colour={patternColour}
-        clipPath={design === 'speaker' ? 'inset(12% 8% 12% 8% round 30px)' : 'ellipse(49% 49% at 50% 50%)'} />
-    </div>
-  );
+  // Pattern lives inside the SVG on the hard parts (see SoundPatternDef);
+  // no overlay in the space around the object.
+  const icon = iconArt;
   return (
    <>
     <div data-info-label={t('component.sound.tooltip')} className="room-widget group absolute cursor-move z-30 select-none"
