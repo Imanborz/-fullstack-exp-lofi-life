@@ -16,6 +16,7 @@ const checks = [
   ['beads posing box wide (360) with walls', ic.includes('const DHIKR_CANVAS_W = 360') && ic.includes('max: [DHIKR_CX - 4, 76, 45]')],
   ['beads example dialog wide', ic.includes("wideExample={design === 'beads'}")],
   ['beads pose drag editor only, not room', ic.includes("poseSvg('room', false)") && ic.includes('const draggable = editor;') && !ic.includes('roomExtras')],
+  ['no faint surface square around room beads', ic.includes("{editor && persp.pov !== 'above' && (")],
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }

@@ -3001,10 +3001,12 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         onPointerUp={draggable ? (e) => { extraDragEnd(e); nodeDragEnd(e); } : undefined}
         onPointerCancel={draggable ? (e) => { extraDragEnd(e); nodeDragEnd(e); } : undefined}>
         {beadDefs(variant)}
-        {/* The surface the beads lie on, seen from the camera:
-            its far edge recedes and narrows as depth lowers the
-            viewpoint — this is the perspective, not a shadow. */}
-        {persp.pov !== 'above' && (
+        {/* Editor only: the surface the beads lie on, seen from the
+            camera — its far edge recedes and narrows as depth
+            lowers the viewpoint. Never in the room: there it read
+            as a faint square outline around the beads even with no
+            hover (Iman, 2026-12-31). */}
+        {editor && persp.pov !== 'above' && (
           <polygon points={[[6, 6], [DHIKR_CANVAS_W - 6, 6], [DHIKR_CANVAS_W - 6, 154], [6, 154]]
             .map(([x, y]) => { const q = cam.project({ x, y }); return `${q.x},${q.y}`; }).join(' ')}
             fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
