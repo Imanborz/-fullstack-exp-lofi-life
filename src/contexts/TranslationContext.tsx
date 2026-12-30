@@ -1095,10 +1095,18 @@ export const RTL_LANGUAGES = ['ur', 'fa', 'ps', 'ug', 'he', 'ku'];
 // arrives via the URL is NOT written to the receiver's saved
 // preference; only picking a language in the picker saves it, so a
 // shared link never permanently overrides their own choice.
+// Abbreviations used in shared links: Chechen is "Che" and Ingush
+// is "Ing"; every other language uses its standard abbreviation
+// (its catalog code, e.g. ru, nl, ar-style two/three letters).
+const SHARE_CODE: Record<string, string> = { ce: 'Che', inh: 'Ing' };
+const shareCodeFor = (lang: Language) => SHARE_CODE[lang] ?? lang;
+
 const languageFromUrl = (): Language | null => {
   try {
     const params = new URLSearchParams(window.location.search);
-    const code = (params.get('lang') ?? params.get('language'))?.toLowerCase();
+    const raw = (params.get('lang') ?? params.get('language'))?.toLowerCase();
+    // Accept the share abbreviations (Che/Ing) and the catalog codes.
+    const code = raw === 'che' ? 'ce' : raw === 'ing' ? 'inh' : raw;
     return code && LANGUAGE_CODES.includes(code) ? code : null;
   } catch {
     return null;
@@ -1108,8 +1116,9 @@ const languageFromUrl = (): Language | null => {
 const syncLanguageToUrl = (lang: Language) => {
   try {
     const url = new URL(window.location.href);
-    if (url.searchParams.get('lang') === lang && !url.searchParams.has('language')) return;
-    url.searchParams.set('lang', lang);
+    const shareCode = shareCodeFor(lang);
+    if (url.searchParams.get('lang') === shareCode && !url.searchParams.has('language')) return;
+    url.searchParams.set('lang', shareCode);
     url.searchParams.delete('language');
     // replaceState (not push) so changing language adds no history
     // entries; keep the router's history state untouched.
