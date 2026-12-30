@@ -260,7 +260,7 @@ interface Channel {
 
 class AmbientPlayer {
   private channels = new Map<string, Channel>();
-  private master01 = 0.75;
+  private master01 = 0.5; // 50% default; SoundContext syncs the slider value
   private masterMuted = false;
   private gestureRetryArmed = false;
 

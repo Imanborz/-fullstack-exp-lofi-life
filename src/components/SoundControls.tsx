@@ -38,6 +38,7 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
 
   const row = (
     label: string, value: number, onChange: (v: number) => void, icon?: React.ReactNode,
+    defaultValue = 50,
   ) => (
     <div className="space-y-1" key={label}>
       <div className="flex items-center justify-between">
@@ -46,7 +47,7 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
           <span className="text-xs text-gray-500 dark:text-neutral-400 w-8 text-right">{value}%</span>
           <Button variant="ghost" size="sm" className="p-1 h-6 w-6"
             aria-label={value === 0 ? 'Unmute' : 'Mute'}
-            onClick={() => onChange(value === 0 ? 40 : 0)}>
+            onClick={() => onChange(value === 0 ? defaultValue : 0)}>
             {value === 0 ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
           </Button>
         </span>
@@ -87,7 +88,7 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
         )}
 
         <div className="space-y-3">
-          {row(t('sound.quran'), quranVolume, setQuranVolume, <BookOpen className="w-4 h-4" />)}
+          {row(t('sound.quran'), quranVolume, setQuranVolume, <BookOpen className="w-4 h-4" />, 100)}
           <Separator />
           {/* All room sounds incl. humans (mumbling/people), birds and
               crickets have sliders here again (Iman: back as before);

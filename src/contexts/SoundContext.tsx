@@ -3,26 +3,11 @@ import { ambientEngine, RoomSoundContext } from '@/lib/ambientPlayer';
 import { roomById } from '@/lib/rooms';
 import { ALIVE_SOUND_FILE, AliveId, AliveState, AliveVolumes, aliveAllows, aliveIdForSound, isAliveSound, loadAlive, loadAliveVolumes, saveAlive, saveAliveVolumes } from '@/lib/alive';
 
-// Calm-room defaults: ambient sound is a soft white-noise bed under the
-// recitation, so sliders start low (15-35). Only storm rooms start higher.
-export const DEFAULT_SOUND_VOLUMES: Record<string, number> = {
-  rain: 35, thunder: 45, wind: 25, 'wind-rain': 35, fireplace: 35, birds: 45, crickets: 40,
-  waves: 35, crowd: 25, ball: 25, train: 30, city: 25,
-  pages: 25, kitchen: 25, forest: 30, pool: 30,
-  cooking: 30, dishes: 25, match: 30, people: 45, mumbling: 50, traffic: 25,
-  basketball: 30, tennis: 30, badminton: 30, lake: 30, cats: 50,
-  'bus-cozy': 30, 'bus-noisy': 25, 'plane-cabin': 30, 'plane-flying': 25, 'plane-quiet': 30,
-  'tram-cozy': 30, 'tram-full': 25, 'tram-silent': 30, 'train-empty': 30, 'train-cozy': 30,
-  'boat-cozy': 30, 'boat-sailing': 30, 'boat-pirate': 30, 'boat-cruise': 30, 'car-driving': 30, 'car-redlight': 25, 'car-riding': 30,
-};
-// Thunderstorm/storm rooms are the one place harder noise is intended.
-const STORM_SOUND_VOLUMES: Record<string, number> = {
-  rain: 55, thunder: 50, wind: 45,
-};
-const isStormRoom = (roomId: string) => {
-  const room = roomById(roomId);
-  return !!room && (room.effects.includes('lightning') || room.sounds.includes('thunder'));
-};
+// Default mixer levels on every device: Qur'an recitation starts at
+// 100% (see QuranAudioContext); every other slider — room ambience,
+// Animals and master volume — starts at 50%. A level the visitor has
+// deliberately changed is still saved and restored as chosen.
+export const DEFAULT_SOUND_VOLUME = 50;
 // Recording variant selection (soft vs heavy wind, match vs cafe crowd,
 // per-room rain/page variants) is driven by the room itself.
 const roomContext = (roomId: string): RoomSoundContext => {
@@ -63,6 +48,21 @@ const loadVolume = (key: string, fallback: number): number => {
   const v = load<unknown>(key, fallback);
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : fallback;
 };
+const loadMasterVolume = (): number => {
+  // The old 75% master default was written to storage automatically,
+  // even when the visitor never touched the slider. Migrate that exact
+  // old default to the new 50% once; any other saved level was chosen
+  // deliberately and is kept. The flag lets 75% be chosen again later.
+  try {
+    if (!localStorage.getItem('masterVolume-default-50-v1')) {
+      if (load<unknown>('masterVolume-v2', null) === 75) {
+        localStorage.setItem('masterVolume-v2', JSON.stringify(DEFAULT_SOUND_VOLUME));
+      }
+      localStorage.setItem('masterVolume-default-50-v1', '1');
+    }
+  } catch { /* storage unavailable — fall through to the default */ }
+  return loadVolume('masterVolume-v2', DEFAULT_SOUND_VOLUME);
+};
 // Old/corrupt saved volumes must never white-screen the app: keep only
 // plain {roomId: {soundId: finiteNumber}} entries.
 const loadRoomVolumes = (): RoomVolumes => {
@@ -82,7 +82,7 @@ const loadRoomVolumes = (): RoomVolumes => {
 
 export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [enabled, setEnabledState] = useState(() => loadBool('ambient-enabled', true));
-  const [masterVolume, setMasterVolumeState] = useState(() => loadVolume('masterVolume-v2', 75));
+  const [masterVolume, setMasterVolumeState] = useState(loadMasterVolume);
   const [isMasterMuted, setMasterMutedState] = useState(() => loadBool('isMasterMuted', false));
   // Saved per-room volumes load exactly as saved (a previous
   // "repair" deleted mumbling/people/birds/crickets <=30 on EVERY
@@ -102,7 +102,7 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const room = roomById(roomId);
     const out: Record<string, number> = {};
     (room?.sounds ?? []).forEach((s) => {
-      out[s] = roomVolumes[roomId]?.[s] ?? (isStormRoom(roomId) ? STORM_SOUND_VOLUMES[s] : undefined) ?? DEFAULT_SOUND_VOLUMES[s] ?? 30;
+      out[s] = roomVolumes[roomId]?.[s] ?? DEFAULT_SOUND_VOLUME;
     });
     return out;
   }, [roomVolumes]);
@@ -125,7 +125,7 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // in every room's list now, handled above; this covers future ones).
     (Object.entries(ALIVE_SOUND_FILE) as [AliveId, string][]).forEach(([id, soundId]) => {
       if (room.sounds.includes(soundId)) return;
-      const v = Math.max(aliveVols[id] ?? 50, id === 'cats' ? 40 : 0);
+      const v = aliveVols[id] ?? DEFAULT_SOUND_VOLUME;
       if (aliveState[id] && v > 0) ambientEngine.start(soundId, v / 100, roomContext(roomId));
       else ambientEngine.stop(soundId);
     });
@@ -172,13 +172,13 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (roomId) applyRoomSounds(roomId, next);
     if (on && roomId) {
       // Checking Humans/Birds/Crickets: if this room's mapped slider
-      // sits at 0, lift it to 30 so the bar shows and sound is heard.
+      // sits too low, lift it to the 50% default so it is heard.
       const room = roomById(roomId);
       const vols = volumesFor(roomId);
       (room?.sounds ?? []).forEach((s) => {
         if (aliveIdForSound(s) === id && !(vols[s] >= 40)) {
-          setRoomVolumes((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [s]: 45 } }));
-          ambientEngine.start(s, 0.45, roomContext(roomId));
+          setRoomVolumes((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [s]: DEFAULT_SOUND_VOLUME } }));
+          ambientEngine.start(s, DEFAULT_SOUND_VOLUME / 100, roomContext(roomId));
         }
       });
     }

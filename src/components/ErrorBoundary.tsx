@@ -25,7 +25,7 @@ export class ErrorBoundary extends React.Component<
         'soundControls-', 'controls-', 'quran_surah_', 'mt-cache',
       ];
       const keys = [
-        'ambient-enabled', 'masterVolume-v2', 'isMasterMuted',
+        'ambient-enabled', 'masterVolume-v2', 'masterVolume-default-50-v1', 'isMasterMuted',
         'room-sound-volumes-v2', 'app-language', 'selectedTheme',
         'quran-volume', 'quran_cache_cleared',
       ];
