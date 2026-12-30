@@ -377,7 +377,7 @@ const translations = {
     'prayers.today': 'Today\'s Prayer Times',
     'prayers.current.badge': 'Current',
     'prayers.completed.badge': 'Completed',
-    'prayers.disclaimer': 'Calculated for your exact location with the method mosques in your region use, so times match your nearest mosque as closely as possible. A mosque may still differ by a few minutes.',
+    'prayers.disclaimer': 'Calculated for your exact location with the method mosques in your country use. Every mosque sets its own timetable, so yours may differ — especially Fajr and Isha. Follow your mosque.',
     'prayers.method': 'Method',
     'prayers.method.auto': 'Automatic (nearest mosque region)',
     'prayers.asr.standard': 'Standard',

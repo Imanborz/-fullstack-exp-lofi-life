@@ -29,9 +29,16 @@ interface Place {
 // Aladhan calculation methods (ids verified against api.aladhan.com/v1/methods).
 // Auto choice follows the convention mosques in that country/region use, so
 // times land as close as possible to the nearest mosque's timetable without
-// a literal mosque-timetable source. Belgium/Europe default = Muslim World
-// League (18°/17°), the convention most Belgian/European mosques publish.
-const METHODS: { id: number; name: string }[] = [
+// a literal mosque-timetable source. Belgium = the EMB / shared Belgian
+// mosques calendar, Fajr 18° / Isha 18° (custom method 99), NOT MWL 18°/17°:
+// Belgian mosque timetables (e.g. Brussels, Antwerp, Ghent on Mawaqit) show
+// Isha ~2h after Maghrib in winter, matching 18°, and the EMB calendar is
+// published as 18°/18°. Individual mosques still set their own timetable —
+// some delay Fajr well past the 18° time — so a mosque can differ, Fajr
+// especially; there is no authorised free API for a mosque's own timetable
+// (Mawaqit's API requires a token and forbids third-party use).
+const METHODS: { id: number; name: string; settings?: string }[] = [
+  { id: 99, name: 'EMB / Belgian mosques (18°/18°)', settings: '18,null,18' },
   { id: 3, name: 'Muslim World League' },
   { id: 13, name: 'Diyanet (Turkey)' },
   { id: 12, name: 'UOIF (France)' },
@@ -51,8 +58,8 @@ const METHOD_BY_COUNTRY: Record<string, number> = {
   FR: 12, TR: 13, MA: 21, DZ: 19, TN: 18, EG: 5, SA: 4, YE: 4,
   PK: 1, IN: 1, BD: 1, AF: 1, ID: 20, MY: 17, SG: 11, BN: 11,
   RU: 14, IR: 7, IQ: 7, QA: 10, KW: 9, AE: 8, OM: 8, BH: 8,
-  PT: 22, JO: 23, US: 2, CA: 2, MX: 2,
-  // BE/NL/DE/GB and the rest of Europe, plus everywhere else: MWL (3)
+  PT: 22, JO: 23, US: 2, CA: 2, MX: 2, BE: 99,
+  // NL/DE/GB and the rest of Europe, plus everywhere else: MWL (3)
 };
 // Countries where mosques conventionally use the later Hanafi Asr.
 const HANAFI_COUNTRIES = new Set(['TR', 'PK', 'IN', 'BD', 'AF', 'UZ', 'KZ', 'KG', 'TJ', 'TM', 'AZ']);
@@ -91,8 +98,10 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     // Precise coordinates + local timezone + angle-based high-latitude rule
     // (matters for Fajr/Isha in northern-European summers).
+    const settings = METHODS.find(x => x.id === m)?.settings;
     const url = `https://api.aladhan.com/v1/timings/${dd}-${mm}-${today.getFullYear()}`
       + `?latitude=${p.lat}&longitude=${p.lon}&method=${m}&school=${s}`
+      + (settings ? `&methodSettings=${settings}` : '')
       + `&latitudeAdjustmentMethod=3&timezonestring=${encodeURIComponent(tz)}`;
     fetch(url)
       .then(res => res.json())
