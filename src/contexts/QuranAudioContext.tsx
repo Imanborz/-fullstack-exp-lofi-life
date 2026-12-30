@@ -103,11 +103,24 @@ export const QuranAudioProvider = ({
   const loopSurahRef = useRef(false);
   const [loopVerse, setLoopVerseState] = useState<{ surah: number; verseIndex: number } | null>(null);
   const loopVerseRef = useRef<{ surah: number; verseIndex: number } | null>(null);
+  // One-shot timer that fires exactly at the looped verse's end, so the
+  // repeat does not depend on rAF/timeupdate cadence (both can lag or
+  // be throttled, letting 1-2s of the next verse play first).
+  const loopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loopTimerFireAtRef = useRef(0);
+  const syncPositionRef = useRef<() => void>(() => {});
+  // True during a loop seek-back: the pause we issue to stop any
+  // next-verse bleed while seeking must not flip the UI to "paused".
+  const loopSeekRef = useRef(false);
   const currentSurahRef = useRef<number | null>(null);
   const lastPositionMsRef = useRef(0);
   const setLoopVerse = useCallback((loop: { surah: number; verseIndex: number } | null) => {
     loopVerseRef.current = loop;
     setLoopVerseState(loop);
+    if (loopTimerRef.current) {
+      clearTimeout(loopTimerRef.current);
+      loopTimerRef.current = null;
+    }
     if (loop) {
       // Verse loop and surah loop are never on together: the native
       // whole-file loop would fight the verse-end seek-back.
@@ -166,29 +179,91 @@ export const QuranAudioProvider = ({
     const nowMs = audio.currentTime * 1000;
     const lastMs = lastPositionMsRef.current;
     lastPositionMsRef.current = nowMs;
-    // Verse loop: when playback crosses the looped verse's end,
-    // seek straight back to its start. Only a genuine crossing
-    // (previous position inside the verse) triggers it, so seeking
-    // elsewhere never snaps back; manual seeks clear the loop too.
+    // Verse loop: repeat the instant the reciter finishes the verse,
+    // with none of the next verse audible. The end is the earliest
+    // credible boundary, never timestamp_to alone (it can run past
+    // the next verse's start): the next verse's start, the verse's
+    // own end, and the last word's segment end + a short tail (so a
+    // long pause after the verse is skipped too). A segment end far
+    // before the verse boundary is not trusted — it may be missing
+    // the final words, and cutting there would clip the recitation.
     const loop = loopVerseRef.current;
     if (loop && !audio.paused && loop.surah === currentSurahRef.current) {
       const timing = recitation.timings[loop.verseIndex];
       if (timing) {
-        const endMs = timing.toMs > timing.fromMs
-          ? timing.toMs
-          : recitation.timings[loop.verseIndex + 1]?.fromMs ??
-            (Number.isFinite(audio.duration) ? audio.duration * 1000 : 0);
-        if (
+        const hardEnds = [
+          timing.toMs,
+          recitation.timings[loop.verseIndex + 1]?.fromMs ?? 0,
+        ].filter((ms) => ms > timing.fromMs);
+        if (!hardEnds.length && Number.isFinite(audio.duration)) {
+          hardEnds.push(audio.duration * 1000);
+        }
+        const hardEndMs = hardEnds.length ? Math.min(...hardEnds) : 0;
+        const lastWordEndMs = timing.segments.reduce(
+          (max, seg) =>
+            seg.startMs >= timing.fromMs - 1000 && seg.endMs > max
+              ? seg.endMs
+              : max,
+          0
+        );
+        const speechEndMs =
+          lastWordEndMs > timing.fromMs &&
+          (!hardEndMs || lastWordEndMs >= hardEndMs - 4000)
+            ? lastWordEndMs + 150
+            : 0;
+        const endMs = speechEndMs
+          ? hardEndMs
+            ? Math.min(hardEndMs, speechEndMs)
+            : speechEndMs
+          : hardEndMs;
+        // Fire a hair before the boundary to absorb seek latency.
+        const triggerMs = endMs - 80;
+        if (endMs > timing.fromMs && nowMs < triggerMs) {
+          // Schedule a precise one-shot at the trigger moment instead
+          // of relying on rAF/timeupdate, which can lag 1-2s (e.g.
+          // throttled on a phone) and let the next verse bleed in.
+          // Reschedule sooner if a seek moved the end closer.
+          const remainingMs = triggerMs - nowMs;
+          const fireAt = performance.now() + remainingMs;
+          if (
+            !loopTimerRef.current ||
+            fireAt < loopTimerFireAtRef.current - 50
+          ) {
+            if (loopTimerRef.current) clearTimeout(loopTimerRef.current);
+            loopTimerFireAtRef.current = fireAt;
+            loopTimerRef.current = setTimeout(() => {
+              loopTimerRef.current = null;
+              syncPositionRef.current();
+            }, remainingMs);
+          }
+        } else if (
           endMs > timing.fromMs &&
-          nowMs >= endMs - 120 &&
-          lastMs < endMs - 120 &&
+          nowMs >= triggerMs &&
+          lastMs < triggerMs &&
           lastMs >= timing.fromMs - 1000
         ) {
+          // Only a genuine crossing (previous position inside the
+          // verse) triggers it, so seeking elsewhere never snaps
+          // back; manual seeks clear the loop too. Pause before
+          // seeking so no next-verse audio can play while the seek
+          // completes, then resume at the verse start.
+          if (loopTimerRef.current) {
+            clearTimeout(loopTimerRef.current);
+            loopTimerRef.current = null;
+          }
+          loopSeekRef.current = true;
+          audio.pause();
           audio.currentTime = timing.fromMs / 1000;
           lastPositionMsRef.current = timing.fromMs;
           endedRef.current = false;
           setCurrentVerse(loop.verseIndex);
           setCurrentWord(null);
+          audio
+            .play()
+            .catch(() => setIsPlaying(false))
+            .finally(() => {
+              loopSeekRef.current = false;
+            });
           return;
         }
       }
@@ -204,6 +279,7 @@ export const QuranAudioProvider = ({
       setCurrentWord(wordPosition);
     }
   }, []);
+  syncPositionRef.current = syncPosition;
 
   useEffect(() => {
     const audio = getAudio();
@@ -212,7 +288,10 @@ export const QuranAudioProvider = ({
       endedRef.current = false;
       setIsPlaying(true);
     };
-    const onPause = () => setIsPlaying(false);
+    const onPause = () => {
+      // Pause issued by a verse-loop seek-back is not a user pause.
+      if (!loopSeekRef.current) setIsPlaying(false);
+    };
     const onEnded = () => {
       const loop = loopVerseRef.current;
       const timing = loop && loop.surah === currentSurahRef.current
