@@ -129,18 +129,13 @@ export function useBookUiSize(): BookUiSize | null {
   return useContext(BookUiSizeContext);
 }
 
-/** "UI size" - / % / + with Compact/Normal/Large presets, for the
- *  bottom bar next to A-/A+. Tapping the % resets to 100%. */
+/** "UI size" - / % / + for the bottom bar next to A-/A+.
+ *  Tapping the % resets to 100%. */
 export function BookUiSizeControl() {
   const ctx = useBookUiSize();
   const { t } = useTranslation();
   if (!ctx) return null;
   const { scale, setScale } = ctx;
-  const presets: { label: string; value: number }[] = [
-    { label: t('book.ui.size.compact'), value: 0.8 },
-    { label: t('book.ui.size.normal'), value: 1 },
-    { label: t('book.ui.size.large'), value: 1.2 },
-  ];
   return (
     <div className="book-ui-controls" data-no-window-drag>
       <span className="book-ui-label">{t('book.ui.size')}</span>
@@ -156,17 +151,6 @@ export function BookUiSizeControl() {
         <Button variant="outline" onClick={() => setScale(scale + 0.1)}
           disabled={scale >= 3} aria-label={t('book.ui.size.increase')}
           className="book-ui-btn font-semibold">+</Button>
-      </div>
-      <div className="book-ui-presets">
-        {presets.map((preset) => (
-          <Button key={preset.value}
-            variant={scale === preset.value ? 'default' : 'outline'}
-            onClick={() => setScale(preset.value)}
-            aria-pressed={scale === preset.value}
-            className="book-ui-preset-btn">
-            {preset.label} {Math.round(preset.value * 100)}%
-          </Button>
-        ))}
       </div>
     </div>
   );

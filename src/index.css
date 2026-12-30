@@ -1947,3 +1947,249 @@ body.book-open .book-language-check {
     min-height: calc(4.5rem * var(--ui-scale, 1));
   }
 }
+
+/* ---- Bottom bar: UI size shrinks in place ----
+   Every bottom control keeps its fixed slot (same position at any
+   UI size) and shrinks/grows inside that slot: width, height,
+   icon, label, switch and gaps all derive from --ui-scale with
+   no large minimum floors, so at 50% the whole bar is about half
+   as tall and the book text gets the freed room, instead of
+   full-width buttons with their contents cramped/overflowing. */
+.book-window .quran-bottom-bar {
+  --ui-btn-h: calc(2.75rem * var(--ui-scale));
+  --ui-round-h: calc(3.25rem * var(--ui-scale));
+  --ui-play-h: calc(4.5rem * var(--ui-scale));
+  gap: calc(0.375rem * var(--ui-scale));
+}
+/* Playback/navigation: six fixed slots, button centred in its slot */
+.book-window .quran-bottom-bar .quran-playback-bar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: center;
+  column-gap: calc(0.375rem * var(--ui-scale));
+  width: 100%;
+}
+.book-window .quran-bottom-bar .quran-playback-centre,
+.book-window .quran-bottom-bar .quran-playback-right {
+  display: contents;
+}
+.book-window .quran-bottom-bar .quran-playback-right > button:last-child {
+  grid-column: 6;
+}
+.book-window .quran-bottom-bar .quran-round-btn {
+  justify-self: center;
+  width: min(100%, var(--ui-round-h)) !important;
+  height: var(--ui-round-h) !important;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 !important;
+}
+.book-window .quran-bottom-bar .quran-play-btn {
+  width: min(100%, var(--ui-play-h)) !important;
+  height: var(--ui-play-h) !important;
+  min-width: 0;
+  min-height: 0;
+}
+.book-window .quran-bottom-bar .quran-round-btn svg {
+  width: min(calc(1.75rem * var(--ui-scale)), 80%) !important;
+  height: calc(1.75rem * var(--ui-scale)) !important;
+}
+.book-window .quran-bottom-bar .quran-play-btn svg {
+  width: min(calc(2.25rem * var(--ui-scale)), 80%) !important;
+  height: calc(2.25rem * var(--ui-scale)) !important;
+}
+.book-window .quran-bottom-bar .quran-playback-centre > span {
+  justify-self: center;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: clamp(0.625rem, calc(1.375rem * var(--ui-scale)), 2.5rem);
+  line-height: 1;
+}
+/* A-/A+ and UI-size buttons: height, width and text all scale */
+.book-window .quran-bottom-bar .quran-font-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  column-gap: calc(0.375rem * var(--ui-scale));
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.book-window .quran-bottom-bar .quran-font-controls > button {
+  justify-self: center;
+  width: min(100%, calc(var(--ui-btn-h) * 1.8));
+  height: var(--ui-btn-h);
+  min-width: 0;
+  min-height: 0;
+  padding: 0 calc(0.25rem * var(--ui-scale));
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: clamp(0.625rem, calc(1.375rem * var(--ui-scale)), 2.5rem);
+  line-height: 1;
+}
+.book-window .quran-bottom-bar .book-ui-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 3.25fr);
+  align-items: center;
+  column-gap: calc(0.375rem * var(--ui-scale));
+  min-width: 0;
+}
+.book-window .quran-bottom-bar .book-ui-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: clamp(0.625rem, calc(1.25rem * var(--ui-scale)), 2.25rem);
+  line-height: 1.1;
+}
+.book-window .quran-bottom-bar .book-ui-stepper,
+.book-window .quran-bottom-bar .book-ui-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  column-gap: calc(0.375rem * var(--ui-scale));
+  min-width: 0;
+}
+.book-window .quran-bottom-bar .book-ui-controls .book-ui-btn,
+.book-window .quran-bottom-bar .book-ui-controls .book-ui-preset-btn {
+  justify-self: center;
+  width: min(100%, calc(var(--ui-btn-h) * 1.9));
+  height: var(--ui-btn-h);
+  min-width: 0;
+  min-height: 0;
+  padding: 0 calc(0.25rem * var(--ui-scale));
+  overflow: hidden;
+  font-size: clamp(0.5625rem, calc(0.9375rem * var(--ui-scale)), 1.625rem);
+  line-height: 1.05;
+}
+.book-window .quran-bottom-bar .book-ui-controls .book-ui-btn {
+  white-space: nowrap;
+}
+/* Show-transliteration/translation switch + label scale together
+   (the switch itself was stuck at its unscaled 44x24 size) */
+.book-window .quran-bottom-bar .quran-show-toggle [role="switch"] {
+  flex: none;
+  width: calc(2.75rem * var(--ui-scale));
+  height: calc(1.5rem * var(--ui-scale));
+  margin: 0;
+  transform: none;
+}
+.book-window .quran-bottom-bar .quran-show-toggle [role="switch"] > span {
+  width: calc(1.25rem * var(--ui-scale));
+  height: calc(1.25rem * var(--ui-scale));
+}
+.book-window .quran-bottom-bar .quran-show-toggle [role="switch"][data-state="checked"] > span {
+  transform: translateX(calc(1.25rem * var(--ui-scale)));
+}
+
+.book-window .quran-bottom-bar .quran-show-toggle {
+  height: var(--ui-btn-h);
+  min-height: 0;
+  overflow: hidden;
+}
+.book-window .quran-bottom-bar .quran-show-toggle > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(0.5625rem, calc(0.875rem * var(--ui-scale)), 1.5rem);
+  line-height: 1.1;
+}
+
+@media (max-width: 1024px) {
+  .book-window .quran-bottom-bar {
+    --ui-btn-h: calc(clamp(4.5rem, 18vw, 5.5rem) * var(--ui-scale));
+    --ui-round-h: calc(clamp(4.75rem, 19vw, 6rem) * var(--ui-scale));
+    --ui-play-h: calc(clamp(5.75rem, 23vw, 7.25rem) * var(--ui-scale));
+    padding: calc(0.375rem * var(--ui-scale)) 0
+      calc(0.375rem * var(--ui-scale) + env(safe-area-inset-bottom));
+  }
+  /* Options row: fixed 12-column slots that never reflow.
+     Toggles 2+2, A-/A+ 8 (or copy/share 4 + A-/A+ 8, or
+     brightness 2 + A-/A+ 8 + close 2); UI size always its own
+     full-width row underneath. */
+  .book-window .quran-bottom-bar .quran-options-row {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: center;
+    column-gap: calc(0.375rem * var(--ui-scale));
+    row-gap: calc(0.375rem * var(--ui-scale));
+    width: 100%;
+  }
+  .book-window .quran-bottom-bar .quran-options-row > .quran-show-toggle {
+    grid-column: span 2;
+    justify-self: center;
+    width: min(100%, var(--ui-btn-h));
+    height: var(--ui-btn-h);
+    min-height: 0;
+    gap: calc(0.3125rem * var(--ui-scale));
+    padding: calc(0.25rem * var(--ui-scale));
+    overflow: hidden;
+  }
+  .book-window .quran-bottom-bar .quran-show-toggle > span {
+    max-width: 100%;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    font-size: clamp(0.4375rem, calc(clamp(0.625rem, 2.9vw, 0.75rem) * var(--ui-scale)), 1.5rem);
+    line-height: 1.1;
+  }
+  .book-window .quran-bottom-bar .quran-options-row > .quran-font-controls {
+    grid-column: span 8;
+  }
+  .book-window .quran-bottom-bar .quran-options-row > .quran-toggle-group:not(.quran-show-toggle) {
+    grid-column: span 4;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    column-gap: calc(0.375rem * var(--ui-scale));
+    min-height: 0;
+    min-width: 0;
+  }
+  .book-window .quran-bottom-bar .quran-toggle-group:not(.quran-show-toggle) > button {
+    justify-self: center;
+    width: min(100%, calc(var(--ui-btn-h) * 1.8));
+    height: var(--ui-btn-h);
+    min-width: 0;
+    min-height: 0;
+    padding: 0 calc(0.25rem * var(--ui-scale));
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: clamp(0.625rem, calc(1.375rem * var(--ui-scale)), 2.5rem);
+    line-height: 1;
+  }
+  .book-window .quran-bottom-bar .quran-toggle-group:not(.quran-show-toggle) > button svg {
+    width: calc(1.375rem * var(--ui-scale));
+    height: calc(1.375rem * var(--ui-scale));
+    flex: none;
+  }
+  .book-window .quran-bottom-bar .quran-options-row > .quran-round-btn {
+    grid-column: span 2;
+    width: min(100%, var(--ui-btn-h)) !important;
+    height: var(--ui-btn-h) !important;
+  }
+  .book-window .quran-bottom-bar .quran-options-row > .book-ui-controls {
+    grid-column: span 12;
+    order: 10;
+  }
+  .book-window .quran-bottom-bar .quran-round-btn svg {
+    width: min(calc(clamp(2.625rem, 10.5vw, 3.375rem) * var(--ui-scale)), 80%) !important;
+    height: calc(clamp(2.625rem, 10.5vw, 3.375rem) * var(--ui-scale)) !important;
+  }
+  .book-window .quran-bottom-bar .quran-play-btn svg {
+    width: min(calc(clamp(3.25rem, 13vw, 4.25rem) * var(--ui-scale)), 80%) !important;
+    height: calc(clamp(3.25rem, 13vw, 4.25rem) * var(--ui-scale)) !important;
+  }
+}
+
+/* Phone landscape: compact bases, same fixed slots */
+@media (max-height: 500px) and (orientation: landscape) {
+  .book-window .quran-bottom-bar {
+    --ui-btn-h: calc(3.5rem * var(--ui-scale));
+    --ui-round-h: calc(4rem * var(--ui-scale));
+    --ui-play-h: calc(4.875rem * var(--ui-scale));
+  }
+}
