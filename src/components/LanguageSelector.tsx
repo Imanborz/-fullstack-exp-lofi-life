@@ -52,7 +52,7 @@ export const LanguageSelector: React.FC<{ compact?: boolean }> = ({ compact }) =
           </span>
         </Button>
       </DialogTrigger>
-      <DialogContent className={`max-w-lg max-h-[85vh] overflow-hidden flex flex-col ${bookNight ? (bookNight.night ? 'dark text-foreground' : 'book-day text-foreground') : ''}`}>
+      <DialogContent className={`book-language-dialog max-w-lg max-h-[85vh] overflow-hidden flex flex-col ${bookNight ? (bookNight.night ? 'dark text-foreground' : 'book-day text-foreground') : ''}`}>
         <DialogHeader>
           <DialogTitle>{t('language.selector')}</DialogTitle>
         </DialogHeader>

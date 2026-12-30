@@ -537,8 +537,8 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                         className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 bg-muted/30">
                         <span className="w-8 text-sm text-muted-foreground shrink-0">{c.n}</span>
                         <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-medium truncate">{c.en || c.ar}</span>
-                          {c.en && c.ar && <span className="block text-sm text-muted-foreground font-arabic truncate" dir="rtl">{c.ar}</span>}
+                          <span className="book-list-name block font-medium truncate">{c.en || c.ar}</span>
+                          {c.en && c.ar && <span className="book-list-arabic block text-muted-foreground truncate" dir="rtl">{c.ar}</span>}
                         </span>
                         <span className="text-xs text-muted-foreground shrink-0 tabular-nums">{c.first} {t('hadith.to')} {c.last}</span>
                       </button>
@@ -553,7 +553,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                         <button key={r.num} onClick={() => openAt(r.num)}
                           className="w-full px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
                           <span className="flex items-baseline gap-2 flex-wrap">
-                            <span className="text-sm font-medium">{book.name} {r.num}</span>
+                            <span className="book-list-name font-medium">{book.name} {r.num}</span>
                             <span className="text-xs text-muted-foreground">{c.en || c.ar}</span>
                             {c.en && c.ar && <span className="text-xs text-muted-foreground font-arabic" dir="rtl">{c.ar}</span>}
                           </span>
@@ -571,7 +571,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                   <button onClick={() => setFilteredChapter(null)} className="px-3 py-2 text-sm text-muted-foreground hover:text-foreground">← {t('hadith.go.back')}</button>
                   {filteredChapter.rows.length ? filteredChapter.rows.map(r => (
                     <button key={r.num} onClick={() => openAt(r.num)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
-                      <span className="flex-1 text-sm">{book.name} {r.num}</span>
+                      <span className="book-list-name flex-1">{book.name} {r.num}</span>
                       <GradeBadges bookId={collection} grades={r.grades} />
                     </button>
                   )) : <p className="p-4 text-sm text-muted-foreground">{t('hadith.filter.none')}</p>}
@@ -581,7 +581,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                   <button key={f.num} onClick={() => openAt(f.num)}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
                     <Star className="w-4 h-4 text-amber-400 shrink-0" fill="currentColor" />
-                    <span className="flex-1 text-sm">{book.name} {f.num}</span>
+                    <span className="book-list-name flex-1">{book.name} {f.num}</span>
                     <span className="text-xs text-muted-foreground">{chapterFor(book, f.num).en || chapterFor(book, f.num).ar}</span>
                   </button>
                 )) : (
@@ -592,8 +592,8 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 ${i % 2 ? 'bg-muted/30' : ''}`}>
                   <span className="w-8 text-sm text-muted-foreground shrink-0">{c.n}</span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-medium truncate">{c.en || c.ar}</span>
-                    {c.en && c.ar && <span className="block text-sm text-muted-foreground font-arabic truncate" dir="rtl">{c.ar}</span>}
+                    <span className="book-list-name block font-medium truncate">{c.en || c.ar}</span>
+                    {c.en && c.ar && <span className="book-list-arabic block text-muted-foreground truncate" dir="rtl">{c.ar}</span>}
                   </span>
                   <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
                     {c.first} {t('hadith.to')} {c.last}
@@ -652,7 +652,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 )}
                 {hadith.arabic && (
                   <div className="text-right mb-6 leading-relaxed font-arabic" dir="rtl"
-                    style={{ fontSize: `${fontSize + 4}px`, lineHeight: 2.2 }}>
+                    style={{ fontSize: `calc(${fontSize + 4}px * var(--book-scale, 1))`, lineHeight: 2.1 }}>
                     {hadith.arabic}
                   </div>
                 )}
@@ -662,7 +662,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 {hadith.translation && (
                   <>
                     <Separator className="my-4" />
-                    <div className={`mb-6 leading-relaxed text-foreground ${isRtlLanguage(language) ? 'text-right' : 'text-left'}`} dir={isRtlLanguage(language) ? 'rtl' : 'ltr'} style={{ fontSize: `${fontSize}px` }}>
+                    <div className={`mb-6 leading-relaxed text-foreground ${isRtlLanguage(language) ? 'text-right' : 'text-left'}`} dir={isRtlLanguage(language) ? 'rtl' : 'ltr'} style={{ fontSize: `calc(${fontSize}px * var(--book-scale, 1))`, lineHeight: 1.7 }}>
                       {hadith.translation}
                       {englishFallback && (
                         <p className="mt-2 text-xs text-muted-foreground italic">{t('hadith.no.official.translation')}</p>

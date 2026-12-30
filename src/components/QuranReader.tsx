@@ -507,8 +507,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                     <button key={`name-${surah.number}`} onClick={() => openAt(surah.number)}
                       className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 bg-muted/30">
                       <span className="w-8 text-sm text-muted-foreground shrink-0">{surah.number}</span>
-                      <span className="flex-1 text-sm font-medium">{surah.englishName}</span>
-                      <span className="text-sm text-muted-foreground font-arabic" dir="rtl">{surah.name}</span>
+                      <span className="book-list-name flex-1 font-medium">{surah.englishName}</span>
+                      <span className="book-list-arabic text-muted-foreground" dir="rtl">{surah.name}</span>
                     </button>
                   ))}
                   <p className="px-3 py-2 text-xs text-muted-foreground">
@@ -519,8 +519,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                     <button key={`${r.surah}-${r.verse}`} onClick={() => openAt(r.surah, r.verse - 1)}
                       className="w-full px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
                       <span className="flex items-baseline gap-2">
-                        <span className="text-sm font-medium">{surahs[r.surah - 1]?.englishName} {r.surah}:{r.verse}</span>
-                        <span className="text-sm text-muted-foreground font-arabic" dir="rtl">{surahs[r.surah - 1]?.name}</span>
+                        <span className="book-list-name font-medium">{surahs[r.surah - 1]?.englishName} {r.surah}:{r.verse}</span>
+                        <span className="book-list-arabic text-muted-foreground" dir="rtl">{surahs[r.surah - 1]?.name}</span>
                       </span>
                       <span className={`block text-sm text-muted-foreground mt-0.5 ${r.rtl ? 'font-arabic text-right' : ''}`} dir={r.rtl ? 'rtl' : 'auto'}>{r.snippet}</span>
                     </button>
@@ -532,8 +532,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 ${i % 2 ? 'bg-muted/30' : ''}`}>
                     <span className="w-8 text-sm text-muted-foreground shrink-0">{surah.number}</span>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium truncate">{surah.englishName}</span>
-                      <span className="block text-sm text-muted-foreground font-arabic truncate" dir="rtl">{surah.name}</span>
+                      <span className="book-list-name block font-medium truncate">{surah.englishName}</span>
+                      <span className="book-list-arabic block text-muted-foreground truncate" dir="rtl">{surah.name}</span>
                     </span>
                     <span className="text-xs text-muted-foreground shrink-0 tabular-nums">{surah.verses} {t('quran.verses.count')}</span>
                   </button>
@@ -549,7 +549,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   <span className="flex-1 text-sm">
                     {surahs[f.surah - 1]?.englishName} {f.surah}:{f.verse + 1}
                   </span>
-                  <span className="text-sm text-muted-foreground font-arabic" dir="rtl">{surahs[f.surah - 1]?.name}</span>
+                  <span className="book-list-arabic text-muted-foreground" dir="rtl">{surahs[f.surah - 1]?.name}</span>
                 </button>
               )) : (
                 <p className="p-4 text-sm text-muted-foreground">{t('quran.favourites.empty')}</p>
@@ -559,8 +559,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                 className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 ${i % 2 ? 'bg-muted/30' : ''}`}>
                 <span className="w-8 text-sm text-muted-foreground shrink-0">{surah.number}</span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-medium truncate">{surah.englishName}</span>
-                  <span className="block text-sm text-muted-foreground font-arabic truncate" dir="rtl">{surah.name}</span>
+                  <span className="book-list-name block font-medium truncate">{surah.englishName}</span>
+                  <span className="book-list-arabic block text-muted-foreground truncate" dir="rtl">{surah.name}</span>
                 </span>
                 <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
                   {surah.verses} {t('quran.verses.count')}
@@ -688,7 +688,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
               className={`p-3 rounded transition cursor-pointer ${active ? "bg-accent/20 ring-1 ring-accent" : "hover:bg-muted/40"
                 }`}
             >
-              <p dir="rtl" className="text-right text-xl leading-relaxed">
+              <p dir="rtl" className="book-arabic-text text-right">
                 {words
                   ? words.map((w) => (
                       <span key={w.position} className={wordClass(w.position)}>
@@ -702,7 +702,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   <p className="text-xs uppercase tracking-wide text-muted-foreground/60 mb-1">
                     {t('quran.transliteration.section')}
                   </p>
-                  <p dir="ltr" className="text-left text-sm book-transliteration italic font-medium">
+                  <p dir="ltr" className="book-transliteration-text text-left book-transliteration italic font-medium">
                     {words
                       ? words.map((w) => (
                           <span key={w.position} className={wordClass(w.position)}>
@@ -736,7 +736,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   </p>
                   {language === 'inh' ? (
                     words && (
-                      <p dir="ltr" className="text-base leading-relaxed font-medium">
+                      <p dir="ltr" className="book-gloss-text font-medium">
                         {words.map((w) => (
                           <span key={w.position} className={wordClass(w.position)}>
                             {w.translation || (
@@ -749,7 +749,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   ) : showGloss ? (
                     <p
                       dir={isRtlLanguage(language) ? "rtl" : "ltr"}
-                      className={`text-base leading-relaxed font-medium ${
+                      className={`book-gloss-text font-medium ${
                         isRtlLanguage(language) ? "text-right" : "text-left"
                       }`}
                     >
@@ -767,7 +767,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   ) : (
                     <p
                       dir={isRtlLanguage(language) ? "rtl" : "ltr"}
-                      className={`text-base leading-relaxed text-foreground rounded px-1 -mx-1 transition-colors ${
+                      className={`book-translation-text text-foreground rounded px-1 -mx-1 transition-colors ${
                         isRtlLanguage(language) ? "text-right" : "text-left"
                       } ${active && quranAudio.isPlaying ? "bg-accent/25" : ""}`}
                     >
