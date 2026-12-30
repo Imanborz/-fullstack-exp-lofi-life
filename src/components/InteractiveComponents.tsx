@@ -963,10 +963,10 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
       {style === 'classic' ? (<>
         <rect x="7" y="6" width="50" height="110" fill={`url(#${uid})`} opacity="0.95" />
         <rect x="7" y="6" width="50" height="110" fill="none" stroke={pat} strokeWidth="1.4" />
-        <rect x="13" y="12" width="38" height="98" fill={deep} fillOpacity="0.55" stroke={patSoft} strokeWidth="1" />
-        <path d="M18 104 L18 38 Q18 20 32 13 Q46 20 46 38 L46 104 Z" fill={deep} stroke={pat} strokeWidth="1.6" />
-        <path d="M22.5 104 L22.5 40 Q22.5 25 32 19 Q41.5 25 41.5 40 L41.5 104 Z" fill="none" stroke={patSoft} strokeWidth="1.1" />
-        <path d="M32 32 l3.4 5 -3.4 5 -3.4 -5 Z M32 52 l2.6 4 -2.6 4 -2.6 -4 Z M32 70 l2.6 4 -2.6 4 -2.6 -4 Z M32 88 l2.6 4 -2.6 4 -2.6 -4 Z" fill={patSoft} />
+        {/* No mihrab figure in the rectangle mat: the middle is plain
+            open space in the mat colour, framed by the border only */}
+        <rect x="15" y="14" width="34" height="94" fill={colour} stroke={pat} strokeWidth="1.5" />
+        <rect x="18" y="17" width="28" height="88" fill={deep} fillOpacity="0.22" stroke={patSoft} strokeWidth="0.9" />
       </>) : style === 'plain' ? (<>
         <rect x="8" y="7" width="48" height="108" fill="none" stroke={pat} strokeWidth="1.6" />
         <rect x="12" y="11" width="40" height="100" fill="none" stroke={patSoft} strokeWidth="1" />
@@ -991,14 +991,14 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
     </svg>
   );
 
-  // Arch/mihrab-shaped mat: stylish interiors after the figure inside
-  // the reference mats (lattice + crescent, floral arch, stars, mosque
-  // silhouette, medallion…), all in mat + pattern colours.
+  // Arch mat: the mat itself IS the middle mihrab figure from the
+  // reference mats (pointed dome top, stepped shoulders, straight
+  // sides); stylish interiors inside that figure, mat + pattern colours.
   const archMat = (style: ArchPattern, uid: string) => {
-    const arch = 'M6 120 L6 34 Q6 18 20 12 Q27 4 32 2 Q37 4 44 12 Q58 18 58 34 L58 120 Z';
-    const inner = 'M11 116 L11 35 Q11 22 22 17 Q28 10 32 8 Q36 10 42 17 Q53 22 53 35 L53 116';
+    const arch = 'M8 120 L8 50 L13 50 Q13 32 21 21 Q27 13 32 4 Q37 13 43 21 Q51 32 51 50 L56 50 L56 120 Z';
+    const inner = 'M12.5 116 L12.5 54.5 L17 54.5 Q17 37 24 27 Q29 20 32 13 Q35 20 40 27 Q47 37 47 54.5 L51.5 54.5 L51.5 116';
     const tileStyle = style === 'classic' ? 'quilt' : style === 'stars' ? 'floral' : style;
-    const archFlowers: [number, number][] = [[13, 104], [13, 84], [13, 64], [14, 45], [19, 28], [26, 16], [32, 12], [38, 16], [45, 28], [50, 45], [51, 64], [51, 84], [51, 104]];
+    const archFlowers: [number, number][] = [[13, 104], [13, 84], [13, 64], [15, 48], [20, 31], [26, 19], [32, 14], [38, 19], [44, 31], [49, 48], [51, 64], [51, 84], [51, 104]];
     return (
       <svg viewBox="0 0 64 128" className="w-full h-full block" aria-hidden="true">
         <defs>
@@ -1011,7 +1011,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
             <rect x="4" y="0" width="56" height="122" fill={`url(#${uid})`} opacity={style === 'floral' || style === 'vine' || style === 'dots' ? 0.55 : 1} />
           )}
           {(style === 'floral' || style === 'vine' || style === 'dots') && (
-            <path d="M17 114 L17 38 Q17 27 25 22 Q29 16 32 15 Q35 16 39 22 Q47 27 47 38 L47 114 Z" fill={colour} fillOpacity="0.88" stroke={pat} strokeWidth="1.2" />
+            <path d="M18 114 L18 56 L21.5 56 Q21.5 41 27 33 Q30 28 32 24 Q34 28 37 33 Q42.5 41 42.5 56 L46 56 L46 114 Z" fill={colour} fillOpacity="0.88" stroke={pat} strokeWidth="1.2" />
           )}
           {style === 'floral' && archFlowers.map(([cx, cy], i) => flowerAt(cx, cy, 4.2, `af${i}`))}
           {style === 'vine' && archFlowers.map(([cx, cy], i) => (
@@ -1037,7 +1037,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
             {crescentAt(31, 58, 3.4, pat)}
             <path d="M29 116 L29 104 Q29 98 32 96 Q35 98 35 104 L35 116 Z" fill={deep} />
           </>)}
-          {style === 'plain' && <path d="M16 114 L16 38 Q16 26 25 21 Q29 15 32 14 Q35 15 39 21 Q48 26 48 38 L48 114" fill="none" stroke={patSoft} strokeWidth="1.1" />}
+          {style === 'plain' && <path d="M17 114 L17 57 L20.5 57 Q20.5 42 26 34 Q29.5 29 32 25 Q34.5 29 38 34 Q43.5 42 43.5 57 L47 57 L47 114" fill="none" stroke={patSoft} strokeWidth="1.1" />}
         </g>
         <path d={inner} fill="none" stroke={pat} strokeWidth="1.4" />
         <circle cx="32" cy="4" r="2.2" fill={deep} />
