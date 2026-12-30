@@ -121,7 +121,36 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
   // top toolbar. Dragging to pan, a second finger, or a long press
   // cancels the tap, so panning never flips the toolbar.
   const tapCandidate = useRef<{ id: number; startX: number; startY: number; time: number; cancelled: boolean } | null>(null);
+  // Pointers currently down on a room icon/widget (or the toolbar).
+  // While any finger is on an icon the room must not move: dragging
+  // or pinching an icon (second finger usually lands on the empty
+  // room beside it) would otherwise start a pan with that finger.
+  // The room only pans when the finger is on empty room space.
+  const widgetPointers = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.closest?.('.room-widget, .room-toolbar')) return;
+      widgetPointers.current.add(e.pointerId);
+      // Touching an icon stops any pan already in progress.
+      panDrag.current = null;
+      setPanning(false);
+      if (tapCandidate.current) tapCandidate.current.cancelled = true;
+    };
+    const onUp = (e: PointerEvent) => { widgetPointers.current.delete(e.pointerId); };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('pointercancel', onUp, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('pointerup', onUp, true);
+      document.removeEventListener('pointercancel', onUp, true);
+    };
+  }, []);
   const onPanDown = (e: React.PointerEvent) => {
+    // A finger is on an icon/widget: never pan (and no tap-toggle).
+    if (widgetPointers.current.size > 0) return;
+    if ((e.target as HTMLElement | null)?.closest?.('.room-widget, .room-toolbar')) return;
     if (e.pointerType === 'touch') {
       if (tapCandidate.current && tapCandidate.current.id !== e.pointerId) tapCandidate.current.cancelled = true;
       else tapCandidate.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, time: performance.now(), cancelled: false };
@@ -135,6 +164,12 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
     setPanning(true);
   };
   const onPanMove = (e: React.PointerEvent) => {
+    if (widgetPointers.current.size > 0) {
+      // An icon is being touched: the room stays still.
+      panDrag.current = null;
+      setPanning(false);
+      return;
+    }
     const tap = tapCandidate.current;
     if (tap && tap.id === e.pointerId
       && Math.hypot(e.clientX - tap.startX, e.clientY - tap.startY) > 10) tap.cancelled = true;
