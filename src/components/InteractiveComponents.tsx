@@ -1772,20 +1772,81 @@ const DHIKR_END2 = DHIKR_BEADS + 3;
 const DHIKR_LEAF1 = DHIKR_BEADS + 4;
 const DHIKR_LEAF2 = DHIKR_BEADS + 5;
 const DHIKR_NODES = DHIKR_BEADS + 6;
+// Centre-to-centre distance of neighbouring balls: the ball diameter
+// (2 x 4.9) plus a hair of string, so balls sit against each other
+// with no empty string showing between them.
+const DHIKR_SPACING = 10.4;
+const clampNode = (n: PoseNode): PoseNode => ({
+  x: Math.min(182, Math.max(8, n.x)), y: Math.min(152, Math.max(8, n.y)),
+});
+// Spread `count` balls evenly along a path (by arc length), so every
+// gap between neighbours is the same instead of some balls bunching
+// up while empty string shows elsewhere.
+const dhikrResample = (pts: PoseNode[], count: number, loop: boolean): PoseNode[] => {
+  const path = loop ? [...pts, pts[0]] : pts;
+  const cum = [0];
+  for (let i = 1; i < path.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+  }
+  const total = cum[cum.length - 1];
+  if (!(total > 0)) return pts.slice(0, count);
+  const out: PoseNode[] = [];
+  let seg = 1;
+  for (let i = 0; i < count; i++) {
+    const target = total * i / (loop ? count : count - 1);
+    while (seg < cum.length - 1 && cum[seg] < target) seg++;
+    const len = cum[seg] - cum[seg - 1] || 1;
+    const f = Math.min(1, Math.max(0, (target - cum[seg - 1]) / len));
+    out.push({
+      x: path[seg - 1].x + (path[seg].x - path[seg - 1].x) * f,
+      y: path[seg - 1].y + (path[seg].y - path[seg - 1].y) * f,
+    });
+  }
+  return out;
+};
+// Close any empty-string gaps in a pose: redistribute the balls
+// evenly along the string they already follow, then shrink the whole
+// arrangement (tail included, around the balls' centre) until
+// neighbours sit at DHIKR_SPACING. The shape/pose is kept, only the
+// gaps where removed balls used to be are closed. Poses that are
+// already tight are returned untouched.
+const dhikrTighten = (nodes: PoseNode[], loop: boolean): PoseNode[] => {
+  const beads = nodes.slice(0, DHIKR_BEADS);
+  const segLen = (a: PoseNode, b: PoseNode) => Math.hypot(b.x - a.x, b.y - a.y);
+  let maxSeg = 0;
+  for (let i = 0; i < DHIKR_BEADS - 1; i++) maxSeg = Math.max(maxSeg, segLen(beads[i], beads[i + 1]));
+  if (loop) maxSeg = Math.max(maxSeg, segLen(beads[DHIKR_BEADS - 1], beads[0]));
+  if (maxSeg <= DHIKR_SPACING * 1.06) return nodes.map(clampNode);
+  const even = dhikrResample(beads, DHIKR_BEADS, loop);
+  let chord = 0;
+  for (let i = 0; i < DHIKR_BEADS - 1; i++) chord += segLen(even[i], even[i + 1]);
+  if (loop) chord += segLen(even[DHIKR_BEADS - 1], even[0]);
+  chord /= loop ? DHIKR_BEADS : DHIKR_BEADS - 1;
+  const scale = chord > 0 ? Math.min(1, DHIKR_SPACING / chord) : 1;
+  const cx = even.reduce((s, n) => s + n.x, 0) / DHIKR_BEADS;
+  const cy = even.reduce((s, n) => s + n.y, 0) / DHIKR_BEADS;
+  return [...even, ...nodes.slice(DHIKR_BEADS)].map(n => clampNode({
+    x: cx + (n.x - cx) * scale, y: cy + (n.y - cy) * scale,
+  }));
+};
 type DhikrPoseKind = 'draped' | 'hanging' | 'lying';
 const dhikrDefaultPose = (kind: DhikrPoseKind): { nodes: PoseNode[]; loop: boolean } => {
-  const beads: PoseNode[] = [];
+  // Sample the curve densely, then place the balls evenly along it
+  // (arc length) so neighbours are equally spaced with no empty
+  // string between them.
+  const curve: PoseNode[] = [];
   if (kind === 'lying') {
     // S-curve lying across a surface, tail hanging off the right end
-    for (let i = 0; i < DHIKR_BEADS; i++) {
-      const f = i / (DHIKR_BEADS - 1);
-      beads.push({ x: 20 + f * 124, y: 58 + 36 * Math.sin(f * Math.PI * 2.6 - 0.4) + f * 10 });
+    for (let i = 0; i <= 200; i++) {
+      const f = i / 200;
+      curve.push({ x: 20 + f * 124, y: 58 + 36 * Math.sin(f * Math.PI * 2.6 - 0.4) + f * 10 });
     }
+    const beads = dhikrResample(curve, DHIKR_BEADS, false);
     const end = beads[DHIKR_BEADS - 1];
-    return { loop: false, nodes: [...beads,
+    return { loop: false, nodes: dhikrTighten([...beads,
       { x: end.x + 9, y: end.y + 7 }, { x: end.x + 12, y: end.y + 16 },
       { x: end.x + 1, y: end.y + 29 }, { x: end.x + 20, y: end.y + 31 },
-      { x: end.x - 1, y: end.y + 39 }, { x: end.x + 22, y: end.y + 41 }] };
+      { x: end.x - 1, y: end.y + 39 }, { x: end.x + 22, y: end.y + 41 }], false) };
   }
   // Draped loop (like Iman's photos: part lying higher, the rest
   // falling with gravity, tail hanging from the low junction) or a
@@ -1794,16 +1855,17 @@ const dhikrDefaultPose = (kind: DhikrPoseKind): { nodes: PoseNode[]; loop: boole
   const rx = kind === 'draped' ? 62 : 44, ry = kind === 'draped' ? 36 : 40;
   const rot = kind === 'draped' ? -17 * Math.PI / 180 : 0;
   const start = kind === 'draped' ? 2.0 : Math.PI / 2;
-  for (let i = 0; i < DHIKR_BEADS; i++) {
-    const a = start + i / DHIKR_BEADS * Math.PI * 2;
+  for (let i = 0; i < 200; i++) {
+    const a = start + i / 200 * Math.PI * 2;
     const ex = rx * Math.cos(a), ey = ry * Math.sin(a);
-    beads.push({ x: cx + ex * Math.cos(rot) - ey * Math.sin(rot), y: cy + ex * Math.sin(rot) + ey * Math.cos(rot) });
+    curve.push({ x: cx + ex * Math.cos(rot) - ey * Math.sin(rot), y: cy + ex * Math.sin(rot) + ey * Math.cos(rot) });
   }
+  const beads = dhikrResample(curve, DHIKR_BEADS, true);
   const j = beads[0];
-  return { loop: true, nodes: [...beads,
+  return { loop: true, nodes: dhikrTighten([...beads,
     { x: j.x - 4, y: j.y + 13 }, { x: j.x - 6, y: j.y + 23 },
     { x: j.x - 18, y: j.y + 35 }, { x: j.x + 5, y: j.y + 37 },
-    { x: j.x - 20, y: j.y + 45 }, { x: j.x + 8, y: j.y + 47 }] };
+    { x: j.x - 20, y: j.y + 45 }, { x: j.x + 8, y: j.y + 47 }], true) };
 };
 const dhikrEdges = (loop: boolean): [number, number][] => {
   const edges: [number, number][] = [];
@@ -1812,9 +1874,6 @@ const dhikrEdges = (loop: boolean): [number, number][] => {
   edges.push([0, DHIKR_IMAM], [DHIKR_BEADS - 1, DHIKR_IMAM], [DHIKR_IMAM, DHIKR_CAP], [DHIKR_CAP, DHIKR_END1], [DHIKR_CAP, DHIKR_END2], [DHIKR_END1, DHIKR_LEAF1], [DHIKR_END2, DHIKR_LEAF2]);
   return edges;
 };
-const clampNode = (n: PoseNode): PoseNode => ({
-  x: Math.min(182, Math.max(8, n.x)), y: Math.min(152, Math.max(8, n.y)),
-});
 
 const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
   state: ComponentState; isDragging: boolean; isOpen: boolean;
@@ -1850,17 +1909,18 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
     const valid = Array.isArray(v.pose)
       && v.pose.every((n: PoseNode) => n && Number.isFinite(n.x) && Number.isFinite(n.y));
     if (valid && v.pose.length === DHIKR_NODES) {
-      return v.pose.map((n: PoseNode) => clampNode(n));
+      // Close any empty-string gaps a saved pose may have (e.g. left
+      // behind where the six removed balls used to sit): the balls
+      // are redistributed evenly and pulled together, keeping the
+      // arrangement and the tail.
+      return dhikrTighten(v.pose, v.poseLoop !== false);
     }
     if (valid && v.pose.length === 39) {
-      // Migrate a saved 33-ball pose: drop six balls evenly along the
-      // string, keep the tail and the arrangement, and shrink it a
-      // little towards the middle so it fits the posing space.
-      const beads = Array.from({ length: DHIKR_BEADS }, (_, i) =>
-        v.pose[Math.round(i * 32 / (DHIKR_BEADS - 1))]);
-      return [...beads, ...v.pose.slice(33)].map((n: PoseNode) => clampNode({
-        x: 95 + (n.x - 95) * 0.86, y: 78 + (n.y - 78) * 0.86,
-      }));
+      // Migrate a saved 33-ball pose: re-space the remaining balls
+      // evenly along the same string (not just drop six, which left
+      // empty string where they were), keep the tail, and tighten.
+      const beads = dhikrResample(v.pose.slice(0, 33), DHIKR_BEADS, v.poseLoop !== false);
+      return dhikrTighten([...beads, ...v.pose.slice(33)], v.poseLoop !== false);
     }
     return dhikrDefaultPose('draped').nodes;
   });
@@ -1949,9 +2009,13 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
         y: pt.y + dy * inf + inf * (1 - inf) * 16,
       });
     });
-    // String constraints: restore each segment's starting length so
-    // the balls stay strung together like a real tasbih.
-    const rest = edges.map(([a, b]) => Math.hypot(start[a].x - start[b].x, start[a].y - start[b].y));
+    // String constraints: ball-to-ball segments always return to
+    // DHIKR_SPACING (a real string doesn't stretch, so no empty
+    // string can open up between balls while posing); tail segments
+    // keep their starting length.
+    const rest = edges.map(([a, b]) => a < DHIKR_BEADS && b < DHIKR_BEADS
+      ? DHIKR_SPACING
+      : Math.hypot(start[a].x - start[b].x, start[a].y - start[b].y));
     for (let iter = 0; iter < 28; iter++) {
       edges.forEach(([a, b], ei) => {
         const pa = nodes[a], pb = nodes[b];
