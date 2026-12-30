@@ -1965,8 +1965,12 @@ const DHIKR_NODES = DHIKR_BEADS + 6;
 // (2 x 4.9) plus a hair of string, so balls sit against each other
 // with no empty string showing between them.
 const DHIKR_SPACING = 10.4;
+// Keep every part inside the canvas with room for the extras that
+// hang below their node (feather tips, tassel bundle), so the bottom
+// of the extras is always visible and grabbable, never clipped off
+// at the edge of the example.
 const clampNode = (n: PoseNode): PoseNode => ({
-  x: Math.min(182, Math.max(8, n.x)), y: Math.min(152, Math.max(8, n.y)),
+  x: Math.min(176, Math.max(14, n.x)), y: Math.min(144, Math.max(10, n.y)),
 });
 // Spread `count` balls evenly along a path (by arc length), so every
 // gap between neighbours is the same instead of some balls bunching
@@ -2090,6 +2094,10 @@ const dhikrLengthenTail = (nodes: PoseNode[], extras: DhikrExtras): PoseNode[] =
   } else if (extras === 'strings') {
     stretch(DHIKR_CAP, DHIKR_END1, 34, { x: -0.5, y: 1 });
     stretch(DHIKR_CAP, DHIKR_END2, 34, { x: 0.5, y: 1 });
+    // The leaf nodes are the bottom tips of the string strands, so
+    // the strands hang long and their bottom ends can be dragged.
+    stretch(DHIKR_END1, DHIKR_LEAF1, 30, { x: -0.3, y: 1 });
+    stretch(DHIKR_END2, DHIKR_LEAF2, 30, { x: 0.3, y: 1 });
   } else if (extras === 'tassel') {
     // One long bundle: the first leaf node becomes the tassel tip,
     // hanging far below the cap/pendant like the photo.
@@ -2323,7 +2331,10 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     // accumulates or collapses — on release the pose stays as left.
     const nodes = start.map((pt, j) => {
       if (j === index) return clampNode(target);
-      const falloff = j < DHIKR_BEADS ? 6 : 3.5;
+      // The extras (tail) follow as strongly as the balls, so
+      // adjusting a bead always moves the extras with it instead of
+      // leaving them behind at the bottom.
+      const falloff = 6;
       const inf = Math.exp(-dist[j] / falloff);
       return clampNode({
         x: pt.x + dx * inf,
@@ -2337,7 +2348,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     const rest = edges.map(([a, b]) => a < DHIKR_BEADS && b < DHIKR_BEADS
       ? DHIKR_SPACING
       : Math.hypot(start[a].x - start[b].x, start[a].y - start[b].y));
-    for (let iter = 0; iter < 28; iter++) {
+    for (let iter = 0; iter < 48; iter++) {
       edges.forEach(([a, b], ei) => {
         const pa = nodes[a], pb = nodes[b];
         let vx = pb.x - pa.x, vy = pb.y - pa.y;
@@ -2513,7 +2524,12 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     }
     return d;
   };
-  const poseSvg = (variant: string, editor: boolean) => {
+  // editor: every ball + extra draggable (settings example).
+  // roomExtras: in the room itself the extras at the bottom are
+  // draggable too, so they can be adjusted where they hang without
+  // opening the settings; the balls keep moving/opening the icon.
+  const poseSvg = (variant: string, editor: boolean, roomExtras = false) => {
+    const draggable = editor || roomExtras;
     const beads = pose.slice(0, DHIKR_BEADS);
     const imam = pose[DHIKR_IMAM], cap = pose[DHIKR_CAP];
     const angleTo = (a: PoseNode, b: PoseNode) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
@@ -2585,10 +2601,10 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     return (
       <svg viewBox="0 0 190 160" role="img" aria-label={t('dhikr.tooltip')}
         className={editor ? 'block h-auto w-full' : 'w-28 h-[94px] sm:w-36 sm:h-[121px] drop-shadow-lg'}
-        style={editor ? { touchAction: 'none' } : undefined}
-        onPointerMove={editor ? nodeDragMove : undefined}
-        onPointerUp={editor ? nodeDragEnd : undefined}
-        onPointerCancel={editor ? nodeDragEnd : undefined}>
+        style={draggable ? { touchAction: 'none' } : undefined}
+        onPointerMove={draggable ? nodeDragMove : undefined}
+        onPointerUp={draggable ? nodeDragEnd : undefined}
+        onPointerCancel={draggable ? nodeDragEnd : undefined}>
         {beadDefs(variant)}
         {/* string + tail chains under the balls */}
         <path d={stringPath(beads, poseLoop)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
@@ -2601,12 +2617,18 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
               : [cap, pose[endIdx], pose[endIdx + 2]], false)} fill="none"
             stroke={`url(#dh-${variant}-metal)`} strokeWidth="1.7" strokeDasharray="2.6 1.7" strokeLinecap="round" />
         ))}
-        {extras === 'strings' && [-7, -3.5, 0, 3.5, 7].map((dx, k) => (
+        {extras === 'strings' && [-7, -3.5, 0, 3.5, 7].map((dx, k) => {
+          // Strands run cap -> end node -> bottom tip (leaf node), so
+          // dragging the bottom tip moves the strand ends with it.
+          const end = k < 3 ? pose[DHIKR_END1] : pose[DHIKR_END2];
+          const tip = k < 3 ? pose[DHIKR_LEAF1] : pose[DHIKR_LEAF2];
+          return (
           <path key={`strand-${k}`}
-            d={stringPath([cap, { x: (pose[DHIKR_END1].x + pose[DHIKR_END2].x) / 2 + dx, y: (pose[DHIKR_END1].y + pose[DHIKR_END2].y) / 2 + 10 },
-              { x: (k < 3 ? pose[DHIKR_END1].x : pose[DHIKR_END2].x) + dx * 0.7, y: Math.min(154, Math.max(pose[DHIKR_END1].y, pose[DHIKR_END2].y) + 30) }], false)}
+            d={stringPath([cap, { x: end.x + dx, y: end.y },
+              { x: tip.x + dx * 0.8, y: tip.y }], false)}
             fill="none" stroke={mix(featherColour, 0, 0.15)} strokeWidth="1.5" strokeLinecap="round" opacity="0.9" />
-        ))}
+          );
+        })}
         {/* the balls, each its own body part */}
         {beads.map((pt, i) => ball(pt, 4.9, i, variant, false,
           angleTo(beads[Math.max(0, i - 1)], beads[Math.min(DHIKR_BEADS - 1, i + 1)])))}
@@ -2631,22 +2653,47 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         {(extras === 'feather' || extras === 'balls') && ball(pose[DHIKR_END2], 4.6, DHIKR_END2, variant, true)}
         {(extras === 'feather' || extras === 'feather-no-balls') && leaf(pose[DHIKR_LEAF1], extras === 'feather' ? pose[DHIKR_END1] : cap, DHIKR_LEAF1)}
         {(extras === 'feather' || extras === 'feather-no-balls') && leaf(pose[DHIKR_LEAF2], extras === 'feather' ? pose[DHIKR_END2] : cap, DHIKR_LEAF2)}
-        {/* draggable handles in the settings example: every ball and
-            every tail part can be grabbed and positioned */}
-        {editor && pose.map((pt, i) => {
+        {/* Draggable handles: in the settings example every ball and
+            every extra can be grabbed and positioned; in the room the
+            extras at the bottom are draggable too. The extras get big
+            grab areas covering their whole body down to the bottom
+            tip (feather leaf, string strand ends, tassel bundle), not
+            just a small circle at their centre node. */}
+        {draggable && pose.map((pt, i) => {
+          if (roomExtras && i < DHIKR_IMAM) return null;
           if (extras === 'none' && i >= DHIKR_CAP) return null;
-          if ((extras === 'strings' || extras === 'balls') && i >= DHIKR_LEAF1) return null;
+          if (extras === 'balls' && i >= DHIKR_LEAF1) return null;
           if (extras === 'feather-no-balls' && (i === DHIKR_END1 || i === DHIKR_END2)) return null;
           if (extras === 'tassel' && (i === DHIKR_END1 || i === DHIKR_END2 || i === DHIKR_LEAF2)) return null;
+          const hitProps = {
+            tabIndex: 0, role: 'button' as const,
+            'aria-label': t(i < DHIKR_BEADS ? 'dhikr.pose.ball' : 'dhikr.pose.tail'),
+            style: { cursor: 'grab', touchAction: 'none' as const, outline: 'none' },
+            onPointerDown: nodeDragStart(i), onKeyDown: nodeKeyDown(i),
+            onMouseDown: stop, onTouchStart: stop, onClick: stop,
+          };
+          const title = <title>{t(i < DHIKR_BEADS ? 'dhikr.pose.ball' : 'dhikr.pose.tail')}</title>;
+          // Feather: grab the whole leaf, including its bottom tip
+          if ((extras === 'feather' || extras === 'feather-no-balls') && i >= DHIKR_LEAF1) {
+            const from = extras === 'feather' ? pose[i - 2] : cap;
+            return (
+              <ellipse key={`hit-${i}`} cx={pt.x} cy={pt.y} rx="10" ry="19" fill="transparent"
+                transform={`rotate(${angleTo(from, pt) - 90} ${pt.x} ${pt.y})`} {...hitProps}>{title}</ellipse>
+            );
+          }
+          // Tassel: grab anywhere on the bundle, top to bottom tip
+          if (extras === 'tassel' && i === DHIKR_LEAF1) {
+            const mid = { x: (cap.x + pt.x) / 2, y: (cap.y + pt.y) / 2 };
+            const len = Math.hypot(pt.x - cap.x, pt.y - cap.y);
+            return (
+              <ellipse key={`hit-${i}`} cx={mid.x} cy={mid.y} rx="18" ry={len / 2 + 7} fill="transparent"
+                transform={`rotate(${angleTo(cap, pt) - 90} ${mid.x} ${mid.y})`} {...hitProps}>{title}</ellipse>
+            );
+          }
           return (
-          <circle key={`hit-${i}`} cx={pt.x} cy={pt.y} r="8.5" fill="transparent"
-            tabIndex={0} role="button"
-            aria-label={t(i < DHIKR_BEADS ? 'dhikr.pose.ball' : 'dhikr.pose.tail')}
-            style={{ cursor: 'grab', touchAction: 'none', outline: 'none' }}
-            onPointerDown={nodeDragStart(i)} onKeyDown={nodeKeyDown(i)}
-            onMouseDown={stop} onTouchStart={stop} onClick={stop}>
-            <title>{t(i < DHIKR_BEADS ? 'dhikr.pose.ball' : 'dhikr.pose.tail')}</title>
-          </circle>
+          <circle key={`hit-${i}`} cx={pt.x} cy={pt.y}
+            r={i < DHIKR_BEADS ? 8.5 : extras === 'strings' && i >= DHIKR_LEAF1 ? 13 : 11.5}
+            fill="transparent" {...hitProps}>{title}</circle>
           );
         })}
       </svg>
@@ -2779,7 +2826,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     </div>
     );
   };
-  const icon = design === 'digital' ? digitalIcon('room') : poseSvg('room', false);
+  const icon = design === 'digital' ? digitalIcon('room') : poseSvg('room', false, true);
   // Settings example: the beads themselves, draggable ball by ball on a
   // surface with a shelf line, so a drape over an edge can be posed.
   const example = design === 'digital'
