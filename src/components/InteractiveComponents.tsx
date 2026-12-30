@@ -179,32 +179,36 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
         </div>
       )}
       {showMenu && (
-        <div className="absolute left-1/2 top-full z-50 mt-2 w-56 -translate-x-1/2 rounded-xl border border-white/20 bg-black/85 p-2 text-white shadow-xl backdrop-blur-sm"
+        // Same size as the prayer-times window opened from the mat
+        // (max-w-sm, p-4): counter-scaled so the menu stays that big and
+        // readable whatever size the clock widget itself has been set to.
+        <div className="absolute left-1/2 top-full z-50 mt-3 w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl border border-white/20 bg-black/85 p-4 text-white shadow-xl backdrop-blur-sm"
+          style={{ transform: `translateX(-50%) scale(${1 / Math.max(scale, 0.1)})`, transformOrigin: 'top center' }}
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <button type="button" onClick={() => updatePrefs({ alarm: !prefs.alarm })}
-            className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs font-semibold hover:bg-white/10 cursor-pointer">
+            className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-base font-semibold hover:bg-white/10 cursor-pointer">
             <span>{t(prefs.alarm ? 'clock.alarm.off' : 'clock.alarm.on')}</span>
-            <span aria-hidden="true">{prefs.alarm ? '🔔' : '🔕'}</span>
+            <span aria-hidden="true" className="text-xl">{prefs.alarm ? '🔔' : '🔕'}</span>
           </button>
           <button type="button" onClick={() => updatePrefs({ movement: !prefs.movement })}
-            className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs font-semibold hover:bg-white/10 cursor-pointer">
+            className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-base font-semibold hover:bg-white/10 cursor-pointer">
             <span>{t(prefs.movement ? 'clock.movement.off' : 'clock.movement.on')}</span>
-            <span aria-hidden="true">{prefs.movement ? '〰️' : '—'}</span>
+            <span aria-hidden="true" className="text-xl">{prefs.movement ? '〰️' : '—'}</span>
           </button>
-          <div className="mt-1 border-t border-white/15 px-2 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-white/60">{t('clock.adhan.choose')}</div>
+          <div className="mt-2 border-t border-white/15 px-3 pt-2.5 text-sm font-semibold uppercase tracking-wide text-white/60">{t('clock.adhan.choose')}</div>
           {ADHAN_OPTIONS.map(o => (
-            <div key={o.id} className="flex items-center gap-1">
+            <div key={o.id} className="flex items-center gap-2">
               <button type="button" onClick={() => updatePrefs({ adhan: o.id })}
-                className={`flex-1 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-white/10 cursor-pointer ${prefs.adhan === o.id ? 'font-bold text-amber-300' : ''}`}>
+                className={`flex-1 rounded-lg px-3 py-2.5 text-left text-base hover:bg-white/10 cursor-pointer ${prefs.adhan === o.id ? 'font-bold text-amber-300' : ''}`}>
                 {prefs.adhan === o.id ? '✓ ' : ''}{o.label}
               </button>
               <button type="button" aria-label={`▶ ${o.label}`} onClick={() => previewAdhan(o.id)}
-                className="rounded-lg px-2 py-1.5 text-xs hover:bg-white/10 cursor-pointer">▶</button>
+                className="min-w-11 rounded-lg px-3 py-2.5 text-base hover:bg-white/10 cursor-pointer">▶</button>
             </div>
           ))}
           {audioRef.current && !audioRef.current.paused && (
             <button type="button" onClick={() => { audioRef.current?.pause(); setShowMenu(false); }}
-              className="mt-1 w-full rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-white/10 cursor-pointer">⏹ {t('clock.adhan.stop')}</button>
+              className="mt-2 w-full rounded-lg px-3 py-2.5 text-base font-semibold hover:bg-white/10 cursor-pointer">⏹ {t('clock.adhan.stop')}</button>
           )}
         </div>
       )}
