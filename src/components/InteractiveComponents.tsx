@@ -97,10 +97,17 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
   const [showMenu, setShowMenu] = useState(false);
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   const [testing, setTesting] = useState(false);
+  // A prayer alert session: with the alarm on it lasts until the adhan
+  // ends (or the user stops it); with the alarm off, 30 seconds.
+  const [prayerAlert, setPrayerAlert] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const testTimerRef = useRef<number | null>(null);
   const testAudioRef = useRef<HTMLAudioElement | null>(null);
-  const firedRef = useRef<string>('');
+  const prayerAudioRef = useRef<HTMLAudioElement | null>(null);
+  const prayerTimerRef = useRef<number | null>(null);
+  const sessionKeyRef = useRef<string>('');
+  const adhanKeyRef = useRef<string>('');
+  const stoppedKeyRef = useRef<string>('');
   const downPosRef = useRef<{ x: number; y: number } | null>(null);
   const updatePrefs = (patch: Partial<ClockAlarmPrefs>) => setPrefs(prev => {
     const next = { ...prev, ...patch };
@@ -113,20 +120,95 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
   const activePrayer = slots.find(sl => ((sl.minutes + offset) % 1440 + 1440) % 1440 === nowMinutes);
   // Test preview forces the movement so people can see it even before
   // turning movement on; the adhan only plays in the test if alarm is on.
-  const moving = (!!activePrayer && prefs.movement) || testing;
+  const moving = (prayerAlert && prefs.movement) || testing;
+  const clearPrayerTimer = () => {
+    if (prayerTimerRef.current !== null) { window.clearTimeout(prayerTimerRef.current); prayerTimerRef.current = null; }
+  };
+  const scheduleAlertEnd = (ms: number, onEnd?: () => void) => {
+    clearPrayerTimer();
+    prayerTimerRef.current = window.setTimeout(() => {
+      prayerTimerRef.current = null;
+      if (onEnd) onEnd(); else setPrayerAlert(false);
+    }, Math.max(0, ms));
+  };
+  // User stop (clicking the clock, Stop button, turning the alarm off,
+  // previewing/testing another voice): silence the adhan and end the
+  // movement, and don't restart this prayer again within its minute.
+  const stopPrayerAlert = () => {
+    clearPrayerTimer();
+    const audio = prayerAudioRef.current;
+    prayerAudioRef.current = null;
+    audio?.pause();
+    if (audio && audioRef.current === audio) audioRef.current = null;
+    if (sessionKeyRef.current) stoppedKeyRef.current = sessionKeyRef.current;
+    setPrayerAlert(false);
+  };
   useEffect(() => {
-    if (!activePrayer || !prefs.alarm) return;
-    const key = `${time.toDateString()}-${activePrayer.name}`;
-    if (firedRef.current === key) return;
-    firedRef.current = key;
+    if (!activePrayer) return;
+    if (!prefs.alarm && !prefs.movement) return;
+    const key = `${new Date().toDateString()}-${activePrayer.name}`;
+    if (stoppedKeyRef.current === key) return;
+    const elapsedMs = new Date().getSeconds() * 1000;
+    if (sessionKeyRef.current !== key) {
+      sessionKeyRef.current = key;
+      // Alarm off: move for 30 seconds from the prayer time. Joining
+      // after that window (e.g. entering the room late) doesn't start it.
+      if (!prefs.alarm && elapsedMs >= 30000) return;
+      setPrayerAlert(true);
+      if (!prefs.alarm) scheduleAlertEnd(30000 - elapsedMs);
+    }
+    if (!prefs.alarm || adhanKeyRef.current === key) return;
     const src = ADHAN_OPTIONS.find(o => o.id === prefs.adhan)?.src;
     if (!src) return;
+    adhanKeyRef.current = key;
+    clearPrayerTimer();
+    setPrayerAlert(true);
     audioRef.current?.pause();
     const audio = new Audio(src);
     audioRef.current = audio;
-    audio.play().catch(() => { /* autoplay blocked until user interacts */ });
+    prayerAudioRef.current = audio;
+    // Movement lasts until the adhan is over...
+    audio.onended = () => {
+      if (sessionKeyRef.current !== key || prayerAudioRef.current !== audio) return;
+      clearPrayerTimer();
+      prayerAudioRef.current = null;
+      if (audioRef.current === audio) audioRef.current = null;
+      setPrayerAlert(false);
+    };
+    // ...with a duration-based safety stop in case 'ended' never fires
+    audio.onloadedmetadata = () => {
+      if (prayerAudioRef.current !== audio || !Number.isFinite(audio.duration)) return;
+      const safetyStop = () => {
+        if (prayerAudioRef.current !== audio) return;
+        // Still playing (e.g. buffering stalled it): wait for the rest
+        if (!audio.ended && !audio.paused && audio.currentTime < audio.duration) {
+          scheduleAlertEnd((audio.duration - audio.currentTime + 2) * 1000, safetyStop);
+          return;
+        }
+        prayerAudioRef.current = null;
+        if (audioRef.current === audio) audioRef.current = null;
+        setPrayerAlert(false);
+      };
+      scheduleAlertEnd((audio.duration - audio.currentTime + 2) * 1000, safetyStop);
+    };
+    audio.play().catch(() => {
+      // Autoplay blocked / load failed: fall back to the 30-second
+      // movement window instead of moving forever, and allow a retry
+      // if the user toggles the alarm or picks another voice.
+      if (sessionKeyRef.current !== key || prayerAudioRef.current !== audio) return;
+      prayerAudioRef.current = null;
+      if (audioRef.current === audio) audioRef.current = null;
+      if (adhanKeyRef.current === key) adhanKeyRef.current = '';
+      const remaining = 30000 - new Date().getSeconds() * 1000;
+      if (remaining > 0) scheduleAlertEnd(remaining);
+      else setPrayerAlert(false);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePrayer?.name, prefs.alarm, prefs.adhan]);
+  }, [activePrayer?.name, prefs.alarm, prefs.movement, prefs.adhan]);
+  const setAlarm = (v: boolean) => {
+    if (!v && prayerAlert) stopPrayerAlert();
+    updatePrefs({ alarm: v });
+  };
   const endTest = () => {
     if (testTimerRef.current !== null) { window.clearTimeout(testTimerRef.current); testTimerRef.current = null; }
     setTesting(false);
@@ -136,6 +218,7 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
   };
   const startTest = () => {
     if (testing) { endTest(); return; }
+    if (prayerAlert) stopPrayerAlert();
     audioRef.current?.pause();
     testAudioRef.current = null;
     if (prefs.alarm) {
@@ -153,6 +236,8 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
   useEffect(() => () => {
     if (testTimerRef.current !== null) window.clearTimeout(testTimerRef.current);
     testAudioRef.current?.pause();
+    if (prayerTimerRef.current !== null) window.clearTimeout(prayerTimerRef.current);
+    prayerAudioRef.current?.pause();
   }, []);
   const previewAdhan = (id: AdhanId) => {
     // Previewing a voice cancels any running test (without pausing here,
@@ -160,6 +245,7 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
     if (testTimerRef.current !== null) { window.clearTimeout(testTimerRef.current); testTimerRef.current = null; }
     setTesting(false);
     testAudioRef.current = null;
+    if (prayerAlert) stopPrayerAlert();
     updatePrefs({ adhan: id });
     audioRef.current?.pause();
     const audio = new Audio(ADHAN_OPTIONS.find(o => o.id === id)!.src);
@@ -196,7 +282,13 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
       style={{ left: position.x, top: position.y, transform: `scale(${scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={(e) => { downPosRef.current = { x: e.clientX, y: e.clientY }; onMouseDown(e); }}
       onTouchStart={(e) => { const t0 = e.touches[0]; downPosRef.current = t0 ? { x: t0.clientX, y: t0.clientY } : null; revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
-      onClick={(e) => { const d = downPosRef.current; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) setShowMenu(true); }}
+      onClick={(e) => {
+        const d = downPosRef.current;
+        if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 6) return;
+        // Clicking the clock during a prayer alert stops the adhan and
+        // the movement; clicking again opens the options window.
+        if (prayerAlert) stopPrayerAlert(); else setShowMenu(true);
+      }}
     >
      <div className={`relative ${moving ? 'clock-prayer-moving' : ''}`} style={{ transform: `rotate(${rotation}deg)`, transformOrigin: 'center center' }}>
       <button type="button" aria-label={t(`clock.format.${nextFormat}`)}
@@ -280,11 +372,11 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
         </DialogHeader>
         <div className="min-w-0 space-y-2">
           {/* Same Switch as the books-menu toggles; whole row tappable */}
-          <div onClick={() => updatePrefs({ alarm: !prefs.alarm })}
+          <div onClick={() => setAlarm(!prefs.alarm)}
             className="flex w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-3 text-left text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">
             <span>🔔 {t('clock.alarm')}</span>
             <Switch checked={prefs.alarm} onClick={e => e.stopPropagation()}
-              onCheckedChange={v => updatePrefs({ alarm: v })} aria-label={t('clock.alarm')} />
+              onCheckedChange={setAlarm} aria-label={t('clock.alarm')} />
           </div>
           <div onClick={() => updatePrefs({ movement: !prefs.movement })}
             className="flex w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-3 text-left text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">
@@ -322,9 +414,9 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
               {testing ? `⏹ ${t('clock.test.stop')}` : `▶ ${t('clock.test')}`}
             </button>
           </div>
-          {audioRef.current && !audioRef.current.paused && (
-            <button type="button" onClick={() => audioRef.current?.pause()}
-              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">⏹ {t('clock.adhan.stop')}</button>
+          {(prayerAlert || (audioRef.current && !audioRef.current.paused)) && (
+            <button type="button" onClick={() => { if (prayerAlert) stopPrayerAlert(); audioRef.current?.pause(); }}
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">⏹ {t(prayerAlert && !prefs.alarm ? 'clock.stop' : 'clock.adhan.stop')}</button>
           )}
         </div>
       </DialogContent>
