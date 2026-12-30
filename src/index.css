@@ -775,7 +775,13 @@ body.book-day-open [role="option"]:focus { background-color: #fef3c7 !important;
 .quran-book-window .quran-font-btn { min-height: 2.75rem; min-width: 2.75rem; }
 /* A-, the percentage, and A+ are one matched set: identical size
    and weight on every device (the phone/tablet block below scales
-   all three up together). */
+   all three up together). touch-action: manipulation stops the
+   phone browser treating fast repeated taps as double-tap zoom,
+   while leaving pinch-zoom elsewhere on the page untouched. */
+.quran-font-controls,
+.quran-font-controls > button {
+  touch-action: manipulation;
+}
 .quran-font-controls > button {
   font-size: 1rem; font-weight: 600; line-height: 1;
 }
