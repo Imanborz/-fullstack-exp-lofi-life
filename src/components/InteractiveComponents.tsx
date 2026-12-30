@@ -772,17 +772,18 @@ const MAT_DEFAULTS: Record<MatDesign, string> = { ornate: '#5e1224', quilted: '#
 const MAT_PATTERN_DEFAULTS: Record<MatDesign, string> = { ornate: '#f0dfc0', quilted: '#d8b45a', rolled: '#d96f9e' };
 
 // Rolled-mat pattern choices: the existing flowers, every pattern from
-// Iman's two reference sheets (16 + 14, recreated as recolourable SVG
+// Iman's two reference sheets (16 + 14 minus the paw prints, which
+// Iman removed as animal symbols, recreated as recolourable SVG
 // tiles), and a plain patternless option. Mat colour is the tile
 // background, pattern colour draws the motif, so both pickers always work.
 type RolledPattern = 'flowers' | 'squiggle-a' | 'big-dots' | 'waves-a' | 'polka' | 'grid-a'
-  | 'diagonal-a' | 'donuts' | 'contour-a' | 'paws' | 'chevron-a' | 'wavy-bands'
+  | 'diagonal-a' | 'donuts' | 'contour-a' | 'chevron-a' | 'wavy-bands'
   | 'diamond-sparkle' | 'striped-checker' | 'contour-b' | 'dot-gradient' | 'plus-grid'
   | 'circles-star' | 'diamond-rows' | 'chevron-b' | 'fine-grid' | 'waves-b' | 'sunburst'
   | 'diagonal-b' | 'squiggle-b' | 'checkerboard' | 'square-dots' | 'lattice' | 'large-grid'
   | 'contour-c' | 'cross-lattice' | 'none';
 const ROLLED_PATTERNS: RolledPattern[] = ['flowers', 'squiggle-a', 'big-dots', 'waves-a', 'polka',
-  'grid-a', 'diagonal-a', 'donuts', 'contour-a', 'paws', 'chevron-a', 'wavy-bands',
+  'grid-a', 'diagonal-a', 'donuts', 'contour-a', 'chevron-a', 'wavy-bands',
   'diamond-sparkle', 'striped-checker', 'contour-b', 'dot-gradient', 'plus-grid',
   'circles-star', 'diamond-rows', 'chevron-b', 'fine-grid', 'waves-b', 'sunburst',
   'diagonal-b', 'squiggle-b', 'checkerboard', 'square-dots', 'lattice', 'large-grid',
@@ -869,7 +870,6 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
       case 'diagonal-a': return tile(14, 14, <rect width="7" height="14" fill={F} />, 'rotate(45)');
       case 'donuts': return tile(18, 18, <><circle cx="9" cy="9" r="6.4" fill="none" stroke={F} strokeWidth="4.6" /><circle cx="9" cy="9" r="1.7" fill={S} /><circle cx="0" cy="0" r="3.4" fill="none" stroke={F} strokeWidth="3" /><circle cx="18" cy="0" r="3.4" fill="none" stroke={F} strokeWidth="3" /><circle cx="0" cy="18" r="3.4" fill="none" stroke={F} strokeWidth="3" /><circle cx="18" cy="18" r="3.4" fill="none" stroke={F} strokeWidth="3" /></>);
       case 'contour-a': return tile(24, 24, <path d="M4 -2 Q10 6 4 12 Q-1 18 5 26 M16 -2 Q22 6 16 12 Q11 18 17 26" fill="none" stroke={F} strokeWidth="2.2" strokeLinecap="round" />);
-      case 'paws': return tile(24, 24, <g fill={F}><ellipse cx="7" cy="15" rx="4.4" ry="3.6" /><circle cx="2.6" cy="9.6" r="1.9" /><circle cx="6.4" cy="7.8" r="2" /><circle cx="10.2" cy="9.6" r="1.9" /><ellipse cx="19" cy="6" rx="3.6" ry="3" opacity="0.75" /><circle cx="15.4" cy="1.6" r="1.6" opacity="0.75" /><circle cx="18.6" cy="0.4" r="1.6" opacity="0.75" /><circle cx="21.8" cy="1.6" r="1.6" opacity="0.75" /></g>);
       case 'chevron-a': return tile(20, 14, <path d="M0 7 L5 2 L10 7 L15 2 L20 7 M0 14 L5 9 L10 14 L15 9 L20 14" fill="none" stroke={F} strokeWidth="3.4" strokeLinejoin="round" />);
       case 'wavy-bands': return tile(24, 28, <path d="M6 -2 Q14 7 6 14 Q-1 21 6 30 M19 -2 Q27 7 19 14 Q12 21 19 30" fill="none" stroke={F} strokeWidth="4.6" strokeLinecap="round" />);
       case 'diamond-sparkle': return tile(18, 18, <><path d="M9 1 L17 9 L9 17 L1 9 Z" fill={F} /><path d="M0 0 l2.4 0 M0 0 l0 2.4 M18 0 l-2.4 0 M18 0 l0 2.4 M0 18 l2.4 0 M0 18 l0 -2.4 M18 18 l-2.4 0 M18 18 l0 -2.4" stroke={S} strokeWidth="1.8" strokeLinecap="round" /><circle cx="9" cy="9" r="1.8" fill={L} /></>);
