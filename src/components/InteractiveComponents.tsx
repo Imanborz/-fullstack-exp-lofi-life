@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Switch } from '@/components/ui/switch';
 import { fetchTodayPrayers, prayerOffsetMinutes, type PrayerSlot } from '@/lib/prayerSchedule';
 import { ROOMS } from '@/lib/rooms';
-import { Widget3D, clockScene, bookScene, calendarScene, matScene, dhikrBeadsScene, dhikrDigitalScene, soundScene, poseToWorld, projectPoint, unprojectPlane } from './widget3d';
+import { makeRopeStrands, makeTassel, type RopeStrands, type RopeBounds, type SphereCollider, type Vec3 } from './ropePhysics';
 
 // Reveal widget corner controls on touch (no hover): show ~4s, reset on each touch
 const revealControls = (el: HTMLElement | null) => {
@@ -324,11 +324,6 @@ const PatternOverlay = ({ pattern, colour, clipPath, borderRadius, style }: {
 type WidgetPov = 'above' | 'behind' | 'left' | 'right';
 const WIDGET_POVS: WidgetPov[] = ['above', 'behind', 'left', 'right'];
 const WIDGET_POV_AROUND: WidgetPov[] = ['left', 'behind', 'right'];
-// Continuous real-3D rotation (Meta spec): rotationX from dragging
-// up/down, rotationY from dragging left/right, like holding the
-// object in your hand. The pov buttons + depth slider are presets
-// over the same angles; the first movement of a press still locks
-// the axis (Iman's rule), so circling never jumps the other axis.
 const useWidgetPerspective = (id: string, roomId?: string) => {
   const key = roomId ? widgetPerspKey(id, roomId) : `widget-perspective-${id}-v1`;
   const load = () => {
@@ -338,48 +333,25 @@ const useWidgetPerspective = (id: string, roomId?: string) => {
       return JSON.parse(raw || '{}');
     } catch { return {}; }
   };
-  const clampDeg = (v: number) => Math.min(85, Math.max(-85, v));
-  const fromSaved = () => {
-    const v = load();
-    if (typeof v.rotX === 'number' && typeof v.rotY === 'number') return { x: clampDeg(v.rotX), y: clampDeg(v.rotY) };
-    const depth = typeof v.depth === 'number' ? Math.min(100, Math.max(0, v.depth)) : 55;
-    const ang = depth * 0.8;
-    return v.pov === 'behind' ? { x: -ang, y: 0 }
-      : v.pov === 'left' ? { x: -ang * 0.35, y: ang }
-      : v.pov === 'right' ? { x: -ang * 0.35, y: -ang }
-      : { x: 0, y: 0 };
-  };
-  const [rot, setRot] = useState<{ x: number; y: number }>(fromSaved);
-  const depth = Math.round(Math.max(Math.abs(rot.x), Math.abs(rot.y)) / 0.8);
-  const pov: WidgetPov = Math.max(Math.abs(rot.x), Math.abs(rot.y)) < 4 ? 'above'
-    : Math.abs(rot.y) > Math.abs(rot.x) * 1.4 ? (rot.y > 0 ? 'left' : 'right') : 'behind';
-  const save = (x: number, y: number) => {
-    const d = Math.round(Math.max(Math.abs(x), Math.abs(y)) / 0.8);
-    const p: WidgetPov = Math.max(Math.abs(x), Math.abs(y)) < 4 ? 'above'
-      : Math.abs(y) > Math.abs(x) * 1.4 ? (y > 0 ? 'left' : 'right') : 'behind';
-    try { localStorage.setItem(key, JSON.stringify({ pov: p, depth: d, rotX: Math.round(x), rotY: Math.round(y) })); } catch { /* ignore */ }
-  };
-  const setAngles = (x: number, y: number) => { const nx = clampDeg(x), ny = clampDeg(y); setRot({ x: nx, y: ny }); save(nx, ny); };
-  const pickPov = (p: WidgetPov) => {
-    const ang = Math.max(24, depth * 0.8);
-    if (p === 'above') setAngles(0, 0);
-    else if (p === 'behind') setAngles(-ang, 0);
-    else if (p === 'left') setAngles(-ang * 0.35, ang);
-    else setAngles(-ang * 0.35, -ang);
-  };
+  const [pov, setPov] = useState<WidgetPov>(() => { const v = load(); return WIDGET_POVS.includes(v.pov) ? v.pov : 'above'; });
+  const [depth, setDepth] = useState<number>(() => { const v = load(); return typeof v.depth === 'number' && Number.isFinite(v.depth) ? Math.min(100, Math.max(0, Math.round(v.depth))) : 55; });
+  const save = (p: WidgetPov, d: number) => { try { localStorage.setItem(key, JSON.stringify({ pov: p, depth: d })); } catch { /* ignore */ } };
+  const pickPov = (p: WidgetPov) => { setPov(p); save(p, depth); };
   const pickDepth = (d: number, p: WidgetPov = pov) => {
-    const ang = Math.min(100, Math.max(0, d)) * 0.8;
-    if (p === 'above' || ang < 1) setAngles(0, 0);
-    else if (p === 'behind') setAngles(-ang, rot.y * 0.2);
-    else if (p === 'left') setAngles(-ang * 0.35, ang);
-    else setAngles(-ang * 0.35, -ang);
+    const nd = Math.min(100, Math.max(0, Math.round(d)));
+    if (p !== pov) setPov(p);
+    setDepth(nd); save(p, nd);
   };
-  const dragRef = useRef<{ x: number; y: number; rotX: number; rotY: number; axis: 'x' | 'y' | null } | null>(null);
+  // Bottom-left handle, first movement locks the axis (like the mat):
+  // sideways first = viewpoint only, up/down first = depth only; the
+  // other axis is ignored until release, even if the pointer circles.
+  const dragRef = useRef<{ x: number; y: number; depth: number; around: number; pov: WidgetPov; axis: 'x' | 'y' | null } | null>(null);
   const handleProps = {
     onPointerDown: (e: React.PointerEvent) => {
       e.stopPropagation(); e.preventDefault();
       (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-      dragRef.current = { x: e.clientX, y: e.clientY, rotX: rot.x, rotY: rot.y, axis: null };
+      dragRef.current = { x: e.clientX, y: e.clientY, depth, pov, axis: null,
+        around: Math.max(0, WIDGET_POV_AROUND.indexOf(pov === 'above' ? 'behind' : pov)) };
       revealControls(e.currentTarget as HTMLElement);
     },
     onPointerMove: (e: React.PointerEvent) => {
@@ -391,32 +363,35 @@ const useWidgetPerspective = (id: string, roomId?: string) => {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
         start.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
       }
-      // Sideways first = rotationY only; up/down first = rotationX only.
-      if (start.axis === 'x') setAngles(start.rotX, start.rotY + dx * 0.45);
-      else setAngles(start.rotX - dy * 0.45, start.rotY);
+      if (start.axis === 'x') {
+        const p = WIDGET_POV_AROUND[Math.min(2, Math.max(0, Math.round(start.around + dx / 56)))];
+        setPov(p); save(p, start.depth);
+      } else {
+        const p = start.pov === 'above' ? 'behind' : start.pov;
+        const d = Math.min(100, Math.max(0, Math.round(start.depth - dy * 0.5)));
+        setPov(p); setDepth(d); save(p, d);
+      }
     },
     onPointerUp: (e: React.PointerEvent) => { e.stopPropagation(); dragRef.current = null; },
     onPointerCancel: (e: React.PointerEvent) => { e.stopPropagation(); dragRef.current = null; },
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault(); e.stopPropagation();
-        setAngles(rot.x + (e.key === 'ArrowUp' ? 6 : -6), rot.y);
+        pickDepth(depth + (e.key === 'ArrowUp' ? 5 : -5), pov === 'above' ? 'behind' : pov);
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault(); e.stopPropagation();
-        setAngles(rot.x, rot.y + (e.key === 'ArrowRight' ? 6 : -6));
+        const around = Math.max(0, WIDGET_POV_AROUND.indexOf(pov === 'above' ? 'behind' : pov));
+        pickPov(WIDGET_POV_AROUND[Math.min(2, Math.max(0, around + (e.key === 'ArrowRight' ? 1 : -1)))]);
       }
     },
   };
-  const apply = (p: WidgetPov, d: number, rx?: number, ry?: number) => {
-    if (typeof rx === 'number' && typeof ry === 'number') { setAngles(rx, ry); return; }
-    const ang = Math.min(100, Math.max(0, d)) * 0.8;
-    if (p === 'behind') setAngles(-ang, 0);
-    else if (p === 'left') setAngles(-ang * 0.35, ang);
-    else if (p === 'right') setAngles(-ang * 0.35, -ang);
-    else setAngles(0, 0);
-  };
-  return { pov, depth, rotX: rot.x * Math.PI / 180, rotY: rot.y * Math.PI / 180,
-    rotXDeg: rot.x, rotYDeg: rot.y, pickPov, pickDepth, apply, handleProps };
+  const angle = 6 + depth * 0.58;
+  const persp = Math.round(520 - depth * 2.8);
+  const transform = pov === 'above' ? undefined
+    : pov === 'behind' ? `perspective(${persp}px) rotateX(${angle}deg)`
+    : `perspective(${persp}px) rotateX(${angle * 0.45}deg) rotateY(${pov === 'left' ? angle : -angle}deg)`;
+  const apply = (p: WidgetPov, d: number) => { setPov(p); setDepth(d); save(p, d); };
+  return { pov, depth, pickPov, pickDepth, apply, transform, handleProps };
 };
 type WidgetPerspective = ReturnType<typeof useWidgetPerspective>;
 const PerspectiveHandle = ({ persp, btn }: { persp: WidgetPerspective; btn: string }) => {
@@ -454,6 +429,9 @@ const PerspectiveControls = ({ persp, idPrefix }: { persp: WidgetPerspective; id
     </div>
   );
 };
+const PerspectiveWrap = ({ persp, children }: { persp: WidgetPerspective; children: React.ReactNode }) => (
+  <div style={{ transform: persp.transform, transformOrigin: 'center center', transition: 'transform 0.25s ease' }}>{children}</div>
+);
 
 // Isolated Clock widget — its 1s timer only re-renders this component, not the entire tree
 type ClockColour = 'black' | 'transparent' | 'white' | 'gold';
@@ -513,7 +491,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   const persp = useWidgetPerspective('clock', roomId);
   const saveStyle = (patch: WidgetStyle) => {
     try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({
-      format, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth, rotX: Math.round(persp.rotXDeg), rotY: Math.round(persp.rotYDeg) }, ...patch })); } catch { /* ignore */ }
+      format, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth }, ...patch })); } catch { /* ignore */ }
   };
   const pickPattern = (pat: WidgetPattern) => { setPattern(pat); saveStyle({ pattern: pat }); };
   const pickPatternColour = (c: string) => { setPatternColour(c); saveStyle({ patternColour: c }); };
@@ -524,7 +502,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
     setFormat(f); setColour(c); setPattern(pat); setPatternColour(pc);
     const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
-    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, (pp as { rotX?: number }).rotX, (pp as { rotY?: number }).rotY);
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
     try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({ format: f, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const [prefs, setPrefs] = useState<ClockAlarmPrefs>(loadClockAlarmPrefs);
@@ -702,12 +680,63 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   const style = CLOCK_STYLES[colour];
   const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
   const sec = time.getSeconds(), min = time.getMinutes() + sec / 60, hr = (time.getHours() % 12) + min / 60;
+  const hand = (angle: number, len: number, width: number, opacity = 1) => {
+    const rad = (angle - 90) * Math.PI / 180;
+    return <line x1="50" y1="50" x2={50 + len * Math.cos(rad)} y2={50 + len * Math.sin(rad)} stroke={style.fg} strokeWidth={width} strokeLinecap="round" opacity={opacity} />;
+  };
+  const iconArt = (
+    format === 'round-analog' ? (
+    <svg viewBox="0 0 100 100" className="w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] drop-shadow-lg" role="img"
+      aria-label={time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}>
+      <circle cx="50" cy="50" r="48" fill={colour === 'gold' ? 'url(#clockGold)' : style.bg} stroke={style.border} strokeWidth="1.5" />
+      <defs><linearGradient id="clockGold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#f6d365" /><stop offset="55%" stopColor="#d4af37" /><stop offset="100%" stopColor="#b8860b" />
+      </linearGradient></defs>
+      {Array.from({ length: 12 }, (_, i) => {
+        const rad = i * 30 * Math.PI / 180, big = i % 3 === 0;
+        return <line key={i} x1={50 + (big ? 40 : 43) * Math.sin(rad)} y1={50 - (big ? 40 : 43) * Math.cos(rad)}
+          x2={50 + 46 * Math.sin(rad)} y2={50 - 46 * Math.cos(rad)} stroke={style.fg} strokeWidth={big ? 2.4 : 1.2} opacity="0.85" />;
+      })}
+      {hand(hr * 30, 26, 4.5)}
+      {hand(min * 6, 38, 3)}
+      {hand(sec * 6, 42, 1.2, 0.7)}
+      <circle cx="50" cy="50" r="3" fill={style.fg} />
+    </svg>
+  ) : format === 'round-digital' ? (
+    <div className="backdrop-blur-sm rounded-full shadow-lg border w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] flex items-center justify-center"
+      style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
+      <div className="text-xl sm:text-3xl font-mono font-bold leading-none">
+        {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
+      </div>
+    </div>
+  ) : format === 'square-digital' ? (
+    <div className="backdrop-blur-sm rounded-xl shadow-lg border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
+      style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
+      <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
+        {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
+      </div>
+    </div>
+  ) : (
+    <div className="backdrop-blur-sm rounded-xl shadow-lg border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
+      style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
+      <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
+        {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
+      </div>
+      <div className="text-[9px] sm:text-[11px] text-center mt-1 font-mono font-bold" style={{ color: style.sub }}>
+        {time.toLocaleTimeString('en-US', { second: '2-digit' }).slice(-2)}s
+      </div>
+      <div className="text-[11px] sm:text-sm text-center mt-1 font-semibold" style={{ color: style.sub }}>
+        {time.toLocaleDateString(language, { weekday: 'short', day: 'numeric', month: 'short' })}
+      </div>
+    </div>
+    )
+  );
   const icon = (
-    <Widget3D className="block w-[118px] h-[118px] sm:w-[148px] sm:h-[148px]"
-      label={time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
-      rotX={persp.rotX} rotY={persp.rotY} viewW={112} viewH={112}
-      sceneKey={`clock-${format}-${colour}-${pattern}-${patternColour}-${time.getHours()}-${time.getMinutes()}-${time.getSeconds()}`}
-      scene={() => clockScene(format, style.bg, style.fg, style.border, time, pattern, patternColour)} />
+    <div className="relative inline-block">
+      {iconArt}
+      <PatternOverlay pattern={pattern} colour={patternColour}
+        borderRadius={format.startsWith('round') ? '50%' : '12px'} />
+    </div>
   );
   return (
    <>
@@ -733,15 +762,15 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
         className={`${btn} -top-2 -right-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
         <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {icon}
+      <PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>
       <PerspectiveHandle persp={persp} btn={btn} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
-      example={icon}
+      example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${t(`clock.format.${format}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
-      preset={{ iconId: 'clock', roomId, applyStyle, getStyle: () => ({ format, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth, rotX: Math.round(persp.rotXDeg), rotY: Math.round(persp.rotYDeg) } }) }}
+      preset={{ iconId: 'clock', roomId, applyStyle, getStyle: () => ({ format, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour === 'transparent' ? '#334155' : colour === 'gold' ? '#d4af37' : colour === 'white' ? '#f5f5f4' : '#111111'}
@@ -909,7 +938,7 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
   });
   const [showSettings, setShowSettings] = useState(false);
   const persp = useWidgetPerspective(`book-${bookId}`, roomId);
-  const save = (f: BookForm, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth, rotX: Math.round(persp.rotXDeg), rotY: Math.round(persp.rotYDeg) } })); } catch { /* ignore */ } };
+  const save = (f: BookForm, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth } })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
     const f: BookForm = v.form === 'flat' || v.form === 'standing' ? v.form : 'original';
     const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : defaultColour;
@@ -917,7 +946,7 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
     setForm(f); setColour(c); setPattern(pat); setPatternColour(pc);
     const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
-    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, (pp as { rotX?: number }).rotX, (pp as { rotY?: number }).rotY);
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
     try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const cycleForm = () => {
@@ -1033,12 +1062,13 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
     </>
   );
   const icon = (
-    <Widget3D className={form === 'flat' ? 'block w-28 h-16 sm:w-36 sm:h-20' : form === 'standing' ? 'block w-16 h-[92px] sm:w-20 sm:h-28' : 'block w-[76px] h-[92px] sm:w-24 sm:h-28'}
-      label={name} rotX={persp.rotX} rotY={persp.rotY}
-      viewW={form === 'flat' ? 122 : 104} viewH={112}
-      sceneKey={`book-${bookId}-${form}-${colour}-${pattern}-${patternColour}-${playing}`}
-      textureNode={iconArt} patternOverlay={{ kind: pattern, colour: patternColour }}
-      scene={(tex) => bookScene(form, colour, tex, pattern, patternColour)} />
+    <div className="relative inline-block">
+      {iconArt}
+      <PatternOverlay pattern={pattern} colour={patternColour}
+        clipPath={form === 'original' ? 'polygon(7% 5%, 91% 5%, 91% 92%, 7% 92%)'
+          : form === 'flat' ? 'polygon(4% 46%, 12% 8%, 97% 8%, 97% 56%, 8% 56%)'
+          : 'polygon(11% 4%, 90% 4%, 90% 94%, 11% 94%)'} />
+    </div>
   );
   return (
    <>
@@ -1055,15 +1085,15 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
         <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {icon}
+      <PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>
       <PerspectiveHandle persp={persp} btn={btn} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
-      example={icon}
+      example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${name}\n${t(`book.form.name.${form}`)} · ${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
-      preset={{ iconId: `book-${bookId}`, roomId, applyStyle, getStyle: () => ({ form, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth, rotX: Math.round(persp.rotXDeg), rotY: Math.round(persp.rotYDeg) } }) }}
+      preset={{ iconId: `book-${bookId}`, roomId, applyStyle, getStyle: () => ({ form, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
@@ -1108,7 +1138,7 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
   const [showSettings, setShowSettings] = useState(false);
   const persp = useWidgetPerspective('calendar', roomId);
-  const save = (sh: CalendarShape, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth, rotX: Math.round(persp.rotXDeg), rotY: Math.round(persp.rotYDeg) } })); } catch { /* ignore */ } };
+  const save = (sh: CalendarShape, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth } })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
     const sh = CALENDAR_CYCLE.includes(v.shape as CalendarShape) ? v.shape as CalendarShape : 'front';
     const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : '#b91c1c';
@@ -1116,7 +1146,7 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
     setShape(sh); setColour(c); setPattern(pat); setPatternColour(pc);
     const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
-    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, (pp as { rotX?: number }).rotX, (pp as { rotY?: number }).rotY);
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
     try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const cycleShape = () => {
@@ -1210,14 +1240,6 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
     </div>
   </div>
   );
-  const icon3d = (
-    <Widget3D className="block w-[76px] h-[92px] sm:w-24 sm:h-28"
-      label={date.toLocaleDateString(language)} rotX={persp.rotX} rotY={persp.rotY}
-      viewW={104} viewH={112}
-      sceneKey={`cal-${shape}-${colour}-${pattern}-${patternColour}-${date.toDateString()}`}
-      textureNode={icon} patternOverlay={{ kind: pattern, colour: patternColour }}
-      scene={(tex) => calendarScene(shape, colour, tex)} />
-  );
   return (
    <>
     <div data-info-label={t('component.calendar.tooltip')} className="room-widget group absolute cursor-move z-30 select-none"
@@ -1233,15 +1255,15 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
         <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {icon3d}
+      <PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>
       <PerspectiveHandle persp={persp} btn={btn} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
-      example={icon3d}
+      example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${t(`calendar.shape.${shape}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
-      preset={{ iconId: 'calendar', roomId, applyStyle, getStyle: () => ({ shape, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth, rotX: Math.round(persp.rotXDeg), rotY: Math.round(persp.rotYDeg) } }) }}
+      preset={{ iconId: 'calendar', roomId, applyStyle, getStyle: () => ({ shape, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
@@ -1334,26 +1356,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
   const [matPov, setMatPov] = useState<MatPov>(() => { const v = load(); return MAT_POVS.includes(v.matPov as MatPov) ? v.matPov as MatPov : 'above'; });
   const [matDepth, setMatDepth] = useState<number>(() => { const v = load(); return typeof v.matDepth === 'number' && Number.isFinite(v.matDepth) ? Math.min(100, Math.max(0, Math.round(v.matDepth as number))) : 55; });
   const [showSettings, setShowSettings] = useState(false);
-  // Continuous 3D orbit angles for the mat (pitch = rotationX of the
-  // ground plane, yaw = rotationY around it). Pov/depth are presets.
-  const anglesFor = (pov: MatPov, depth: number) => pov === 'above'
-    ? { pitch: 90, yaw: 0 }
-    : { pitch: 90 - (8 + depth * 0.6), yaw: pov === 'left' ? 90 : pov === 'right' ? -90 : 0 };
-  const [matAngles, setMatAngles] = useState<{ pitch: number; yaw: number }>(() => {
-    const v = load();
-    if (typeof v.matPitch === 'number' && typeof v.matYaw === 'number') return { pitch: v.matPitch as number, yaw: v.matYaw as number };
-    const pov = MAT_POVS.includes(v.matPov as MatPov) ? v.matPov as MatPov : 'above';
-    const depth = typeof v.matDepth === 'number' ? Math.min(100, Math.max(0, v.matDepth as number)) : 55;
-    return anglesFor(pov, depth);
-  });
-  const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean, rp: RolledPattern = rolledPattern, rect: RectPattern = rectPattern, arch: ArchPattern = archPattern, pov: MatPov = matPov, depth: number = matDepth, angles: { pitch: number; yaw: number } = matAngles) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu, rolledPattern: rp, rectPattern: rect, archPattern: arch, matPov: pov, matDepth: depth, matPitch: Math.round(angles.pitch), matYaw: Math.round(angles.yaw) })); } catch { /* ignore */ } };
-  const setAngles = (pitch: number, yaw: number) => {
-    const np = Math.min(90, Math.max(6, pitch)), ny = Math.min(110, Math.max(-110, yaw));
-    const pov: MatPov = np > 82 ? 'above' : ny > 45 ? 'left' : ny < -45 ? 'right' : 'behind';
-    const depth = Math.min(100, Math.max(0, Math.round(((90 - np) - 8) / 0.6)));
-    setMatAngles({ pitch: np, yaw: ny }); setMatPov(pov); setMatDepth(depth);
-    save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, depth, { pitch: np, yaw: ny });
-  };
+  const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean, rp: RolledPattern = rolledPattern, rect: RectPattern = rectPattern, arch: ArchPattern = archPattern, pov: MatPov = matPov, depth: number = matDepth) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu, rolledPattern: rp, rectPattern: rect, archPattern: arch, matPov: pov, matDepth: depth })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
     const d = MAT_CYCLE.includes(v.design as MatDesign) ? v.design as MatDesign : 'ornate';
     const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : MAT_DEFAULTS[d];
@@ -1365,10 +1368,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     const depth = typeof v.matDepth === 'number' && Number.isFinite(v.matDepth) ? Math.min(100, Math.max(0, Math.round(v.matDepth as number))) : 55;
     setDesign(d); setColour(c); setCustom(v.custom === true); setPatternColour(pc); setPatternCustom(v.patternCustom === true);
     setRolledPattern(rp); setRectPattern(rect); setArchPattern(arch); setMatPov(pov); setMatDepth(depth);
-    const angles = typeof v.matPitch === 'number' && typeof v.matYaw === 'number'
-      ? { pitch: v.matPitch as number, yaw: v.matYaw as number } : anglesFor(pov, depth);
-    setMatAngles(angles);
-    save(d, c, v.custom === true, pc, v.patternCustom === true, rp, rect, arch, pov, depth, angles);
+    save(d, c, v.custom === true, pc, v.patternCustom === true, rp, rect, arch, pov, depth);
   };
   const pickDesign = (next: MatDesign) => {
     const c = custom ? colour : MAT_DEFAULTS[next];
@@ -1381,11 +1381,11 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
   const pickRolledPattern = (rp: RolledPattern) => { setRolledPattern(rp); save(design, colour, custom, patternColour, patternCustom, rp); };
   const pickRectPattern = (rp: RectPattern) => { setRectPattern(rp); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rp); };
   const pickArchPattern = (ap: ArchPattern) => { setArchPattern(ap); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, ap); };
-  const pickPov = (pov: MatPov) => { const a = anglesFor(pov, Math.max(20, matDepth)); setAngles(a.pitch, a.yaw); };
+  const pickPov = (pov: MatPov) => { setMatPov(pov); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, matDepth); };
   const pickDepth = (depth: number, pov: MatPov = matPov) => {
     const d = Math.min(100, Math.max(0, Math.round(depth)));
-    const a = anglesFor(pov === 'above' ? 'behind' : pov, d);
-    setAngles(a.pitch, pov === 'behind' || pov === 'above' ? matAngles.yaw : a.yaw);
+    if (pov !== matPov) setMatPov(pov);
+    setMatDepth(d); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, d);
   };
   // Draggable perspective handle (bottom-left of an unrolled mat).
   // The FIRST movement of each press locks the drag to one axis for
@@ -1394,11 +1394,12 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
   // other axis is ignored completely until release, even if the
   // pointer then wanders or circles, so a tall depth drag can never
   // jump into a side view (and vice versa).
-  const povDragRef = useRef<{ x: number; y: number; pitch: number; yaw: number; axis: 'x' | 'y' | null } | null>(null);
+  const povDragRef = useRef<{ x: number; y: number; depth: number; around: number; pov: MatPov; axis: 'x' | 'y' | null } | null>(null);
   const povDragStart = (e: React.PointerEvent) => {
     e.stopPropagation(); e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    povDragRef.current = { x: e.clientX, y: e.clientY, pitch: matAngles.pitch, yaw: matAngles.yaw, axis: null };
+    povDragRef.current = { x: e.clientX, y: e.clientY, depth: matDepth, pov: matPov, axis: null,
+      around: Math.max(0, MAT_POV_AROUND.indexOf(matPov === 'above' ? 'behind' : matPov)) };
     revealControls(e.currentTarget as HTMLElement);
   };
   const povDragMove = (e: React.PointerEvent) => {
@@ -1408,21 +1409,33 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     if (!start.axis) {
+      // Wait for a clear first movement, then lock to its dominant axis.
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
       start.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
     }
-    // Sideways first = rotationY only; up/down first = rotationX only.
-    if (start.axis === 'x') setAngles(start.pitch, start.yaw + dx * 0.45);
-    else setAngles(start.pitch + dy * 0.35, start.yaw);
+    if (start.axis === 'x') {
+      // Sideways only: viewpoint changes, depth stays exactly as it was.
+      const pov = MAT_POV_AROUND[Math.min(2, Math.max(0, Math.round(start.around + dx / 56)))];
+      setMatPov(pov);
+      save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, start.depth);
+    } else {
+      // Up/down only: depth changes, viewpoint stays as it was
+      // ('above' becomes 'behind' so the depth is visible at all).
+      const pov = start.pov === 'above' ? 'behind' : start.pov;
+      const depth = Math.min(100, Math.max(0, Math.round(start.depth - dy * 0.5)));
+      setMatPov(pov); setMatDepth(depth);
+      save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, depth);
+    }
   };
   const povDragEnd = (e: React.PointerEvent) => { e.stopPropagation(); povDragRef.current = null; };
   const povKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault(); e.stopPropagation();
-      setAngles(matAngles.pitch + (e.key === 'ArrowUp' ? -6 : 6), matAngles.yaw);
+      pickDepth(matDepth + (e.key === 'ArrowUp' ? 5 : -5), matPov === 'above' ? 'behind' : matPov);
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault(); e.stopPropagation();
-      setAngles(matAngles.pitch, matAngles.yaw + (e.key === 'ArrowRight' ? 6 : -6));
+      const around = Math.max(0, MAT_POV_AROUND.indexOf(matPov === 'above' ? 'behind' : matPov));
+      pickPov(MAT_POV_AROUND[Math.min(2, Math.max(0, around + (e.key === 'ArrowRight' ? 1 : -1)))]);
     }
   };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -1443,6 +1456,59 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     Array.from({ length: Math.floor((x1 - x0) / 4) + 1 }, (_, i) => (
       <line key={i} x1={x0 + i * 4} y1={y} x2={x0 + i * 4} y2={y + len} stroke={c} strokeWidth="1.6" strokeLinecap="round" />
     ));
+  // Live fringe: the same Verlet strand system as the tassel
+  // (makeRopeStrands), many short strands pinned along each end of
+  // the rectangle mat. Gravity in mat-local space points outward
+  // from each end (the mat lies flat; the ground-perspective
+  // transform then tilts it with the mat). Picker previews keep
+  // the static ticks above.
+  const fringeSimsRef = useRef(new Map<string, RopeStrands>());
+  const [, setFringeTick] = useState(0);
+  const fringeRoots = (y: number): Vec3[] =>
+    Array.from({ length: 14 }, (_, i) => [6 + i * 4 - 32, -(y - 64), 0] as Vec3);
+  const fringeBounds: RopeBounds = { min: [-40, -72, -20], max: [40, 72, 20] };
+  const getFringeSim = (surface: string, end: 'top' | 'bottom'): RopeStrands => {
+    const key = `${surface}-${end}`;
+    let sim = fringeSimsRef.current.get(key);
+    if (!sim) {
+      sim = makeRopeStrands({ strandCount: 14, strandLength: 7, segmentsPerStrand: 4,
+        thickness: 0.7, particleRadius: 0.5, damping: 0.94, spreadAmount: 0.5,
+        gravityDir: end === 'top' ? [0, 1, 0] : [0, -1, 0], seed: end === 'top' ? 53 : 59 });
+      fringeSimsRef.current.set(key, sim);
+    }
+    return sim;
+  };
+  const liveFringe = (surface: string, end: 'top' | 'bottom', c: string) => {
+    const sim = getFringeSim(surface, end);
+    sim.step(0, fringeRoots(end === 'top' ? 2 : 120), fringeBounds, []);
+    return sim.points().map((strand, k) => (
+      <path key={`${end}-${k}`} fill="none" stroke={c} strokeWidth="1.6" strokeLinecap="round"
+        d={smoothPath(strand.map(pt => ({ x: pt[0] + 32, y: 64 - pt[1] })))} />
+    ));
+  };
+  useEffect(() => {
+    if (design !== 'ornate') return;
+    let raf = 0;
+    let last = performance.now();
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      let awake = false;
+      for (const surface of ['room', 'example']) {
+        for (const end of ['top', 'bottom'] as const) {
+          const sim = getFringeSim(surface, end);
+          const roots = fringeRoots(end === 'top' ? 2 : 120);
+          sim.step(0, roots, fringeBounds, []);
+          if (sim.awake()) { sim.step(dt, roots, fringeBounds, []); awake = true; }
+        }
+      }
+      if (awake) setFringeTick(t => t + 1);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [design]);
 
   // One recolourable SVG tile per reference pattern. The tile itself is
   // transparent: the mat colour (gradient on the roll, flat in previews)
@@ -1548,7 +1614,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
 
   // Vertical rectangle mat. New styles: reference border pattern around
   // a plain centre (no mihrab middle, as Iman asked); classic unchanged.
-  const rectMat = (style: RectPattern, uid: string) => (
+  const rectMat = (style: RectPattern, uid: string, liveSurface?: string) => (
     <svg viewBox="0 0 64 128" className="w-full h-full block overflow-visible" aria-hidden="true">
       <defs>{unrolledTile(style === 'classic' ? 'diamonds' : style, uid)}</defs>
       <rect x="3" y="2" width="58" height="118" rx="3" fill={colour} stroke={deep} strokeWidth="2" />
@@ -1580,8 +1646,8 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
       </>)}
       {/* Fringe threads at both ends: same threads below, mirrored on top
           (negative length draws upward; overflow-visible lets them show) */}
-      {fringe(6, 58, 2, -6, deep)}
-      {fringe(6, 58, 120, 6, deep)}
+      {liveSurface ? liveFringe(liveSurface, 'top', deep) : fringe(6, 58, 2, -6, deep)}
+      {liveSurface ? liveFringe(liveSurface, 'bottom', deep) : fringe(6, 58, 120, 6, deep)}
     </svg>
   );
 
@@ -1737,23 +1803,35 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
   // end pointing left/right (the mat is turned sideways, then the
   // ground plane tilts away). Depth drives the tilt angle and the
   // perspective distance, so dragging it visibly deepens the floor.
-  // Real 3D mat: thin box / extruded arch / rolled cylinder with the
-  // chosen design as its top/side texture, orbited by pitch+yaw.
-  const mat3d = (variant: 'room' | 'example') => (
-    <Widget3D
-      className={design === 'rolled'
-        ? (variant === 'room' ? 'block w-32 h-20 sm:w-36 sm:h-24' : 'block w-48 h-28 sm:w-56 sm:h-32')
-        : (variant === 'room' ? 'block w-24 h-32 sm:w-28 sm:h-36' : 'block w-40 h-48 sm:w-44 sm:h-52')}
-      label={tooltip}
-      rotX={(design === 'rolled' ? matAngles.pitch - 72 : matAngles.pitch) * Math.PI / 180}
-      rotY={matAngles.yaw * Math.PI / 180}
-      viewW={132} viewH={132}
-      sceneKey={`mat-${design}-${colour}-${patternColour}-${rolledPattern}-${rectPattern}-${archPattern}`}
-      textureNode={design === 'ornate' ? rectMat(rectPattern, `mat-tex-rect-${variant}`)
-        : design === 'quilted' ? archMat(archPattern, `mat-tex-arch-${variant}`) : undefined}
-      scene={(tex) => matScene(design, colour, patternColour, rolledPattern, tex)} />
-  );
-  const matExample = mat3d('example');
+  const groundMat = (content: React.ReactNode, variant: 'room' | 'example') => {
+    const side = matPov === 'left' || matPov === 'right';
+    const angle = 8 + matDepth * 0.6;
+    const persp = Math.round(460 - matDepth * 2.6);
+    const grow = 1 + matDepth / 500;
+    const transform = matPov === 'above' ? undefined
+      : matPov === 'behind' ? `perspective(${persp}px) rotateX(${angle}deg) scale(${grow})`
+      : `translate(-50%, -50%) perspective(${persp}px) rotateX(${angle}deg) rotate(${matPov === 'right' ? 90 : -90}deg) scale(${grow})`;
+    const outer = variant === 'room'
+      ? (side ? 'relative w-[88px] h-11 sm:w-32 sm:h-16' : 'relative w-11 h-[88px] sm:w-16 sm:h-32')
+      : (side ? 'relative w-32 h-16 sm:w-40 sm:h-20' : 'relative w-20 h-40 sm:w-24 sm:h-48');
+    const inner = side
+      ? (variant === 'room' ? 'absolute left-1/2 top-1/2 w-11 h-[88px] sm:w-16 sm:h-32' : 'absolute left-1/2 top-1/2 w-16 h-32 sm:w-20 sm:h-40')
+      : 'absolute inset-0';
+    return (
+      <div className={outer} role={variant === 'room' ? 'img' : undefined} aria-label={variant === 'room' ? tooltip : undefined}>
+        {/* No shadow around the mat (Iman asked for it removed) */}
+        <div className={inner} style={{ transform, transformOrigin: 'center center' }}>
+          {content}
+        </div>
+      </div>
+    );
+  };
+
+  // Live example for the left of the centred settings screen:
+  // exactly how the mat in the room looks with the current choices.
+  const matExample = design === 'ornate' ? groundMat(rectMat(rectPattern, 'mat-example-rect', 'example'), 'example')
+    : design === 'quilted' ? groundMat(archMat(archPattern, 'mat-example-arch'), 'example')
+    : rolledMat('mat-example', 'w-32 h-16 sm:w-48 sm:h-24');
   const patternName = design === 'rolled' ? t(`mat.pattern.${rolledPattern}`)
     : design === 'ornate' ? t(`mat.pattern.rect.${rectPattern}`) : t(`mat.pattern.arch.${archPattern}`);
 
@@ -1772,8 +1850,10 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
         <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {mat3d('room')}
-      {(
+      {design === 'ornate' && groundMat(rectMat(rectPattern, 'mat-rect-main', 'room'), 'room')}
+      {design === 'quilted' && groundMat(archMat(archPattern, 'mat-arch-main'), 'room')}
+      {design === 'rolled' && rolledMat('mat-rolled-main', 'w-[88px] h-11 sm:w-32 sm:h-16')}
+      {design !== 'rolled' && (
         <button type="button" aria-label={t('mat.perspective.drag')} title={t('mat.perspective.drag')}
           className={`${btn} -bottom-2 -left-2 cursor-grab active:cursor-grabbing`}
           style={{ touchAction: 'none' }}
@@ -1788,8 +1868,8 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={matExample}
-      caption={`${t(`mat.design.${design}`)}\n${patternName}${matPov !== 'above' ? `\n${t(`mat.pov.${matPov}`)} · ${matDepth}%` : ''}`}
-      preset={{ iconId: 'prayer-mat', roomId, applyStyle, getStyle: () => ({ design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, matPov, matDepth, matPitch: Math.round(matAngles.pitch), matYaw: Math.round(matAngles.yaw) }) }}
+      caption={`${t(`mat.design.${design}`)}\n${patternName}${design !== 'rolled' && matPov !== 'above' ? `\n${t(`mat.pov.${matPov}`)} · ${matDepth}%` : ''}`}
+      preset={{ iconId: 'prayer-mat', roomId, applyStyle, getStyle: () => ({ design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, matPov, matDepth }) }}
       sections={[
         { kind: 'patterns', children: (
     design === 'rolled' ? (
@@ -1838,7 +1918,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
             <StyleOptions options={MAT_CYCLE.map(d => ({
               id: d, label: t(`mat.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
             }))} />
-            {(
+            {design !== 'rolled' && (
               <div>
                 <div className="mb-2 text-sm font-medium text-white">{t('mat.perspective')}</div>
                 <StyleOptions options={MAT_POVS.map(pov => ({
@@ -1870,10 +1950,13 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
 // two chain ends with leaf charms), and EVERY part is its own body
 // part. In the settings window the example is draggable ball by ball
 // with a fluid follow (near parts move with the held part, far parts
-// lag and sag). The strings / long tassel act like spaghetti, not a
-// hard stick: drag from the top and they hang below, push them into
-// a wall and they bend along it. The pose stays as left on release,
-// in the room and after refresh, until it is rearranged.
+// lag and sag). The strings / long tassel / chains are NOT a rigid
+// fan shape: they are Verlet hair strands (ropePhysics.ts) pinned
+// under the cap/pendant, hanging straight down under gravity,
+// lagging and swinging when the gold piece is dragged, bending at
+// every contact and laying flat / spreading on the floor of the
+// posing canvas when lowered onto it. The bead pose stays as left
+// on release, in the room and after refresh, until rearranged.
 type DhikrDesign = 'beads' | 'digital';
 const DHIKR_CYCLE: DhikrDesign[] = ['beads', 'digital'];
 const DHIKR_DEFAULTS: Record<DhikrDesign, string> = { beads: '#15803d', digital: '#1d4ed8' };
@@ -1946,14 +2029,8 @@ const DHIKR_SPACING = 10.4;
 const clampNode = (n: PoseNode): PoseNode => ({
   x: Math.min(176, Math.max(14, n.x)), y: Math.min(144, Math.max(10, n.y)),
 });
-// Walls of the 190 x 160 posing canvas for rendered cord: strands
-// may reach nearer the edge than the pose nodes themselves, and
-// when they hit a wall they bend / pile along it instead of poking
-// through or staying a rigid straight line.
-const clampWall = (n: PoseNode): PoseNode => ({
-  x: Math.min(186, Math.max(4, n.x)), y: Math.min(156, Math.max(4, n.y)),
-});
-// Smooth curve through points (Catmull-Rom -> cubic Bezier).
+// Smooth curve through points (Catmull-Rom -> cubic Bezier), used to
+// render each simulated hair strand through its particles.
 const smoothPath = (pts: PoseNode[]): string => {
   if (pts.length < 2) return '';
   if (pts.length === 2) return `M${pts[0].x} ${pts[0].y} L${pts[1].x} ${pts[1].y}`;
@@ -1964,58 +2041,6 @@ const smoothPath = (pts: PoseNode[]): string => {
     d += ` C${p1.x + (p2.x - p0.x) / 6} ${p1.y + (p2.y - p0.y) / 6} ${p2.x - (p3.x - p1.x) / 6} ${p2.y - (p3.y - p1.y) / 6} ${p2.x} ${p2.y}`;
   }
   return d;
-};
-// A length of cord between two pinned ends, simulated like cooked
-// spaghetti: it has a little slack, gravity pulls the middle down
-// so it hangs / drapes instead of staying a hard straight stick,
-// a light bending stiffness keeps it smooth, and the canvas walls
-// stop it so it bends along the wall when pushed into one. Drag
-// the top end and the cord hangs below it; drag the far end up to
-// the upper left and the cord sags down and back up to it.
-const ropePoints = (a: PoseNode, b: PoseNode, slack = 1.16, segments = 16): PoseNode[] => {
-  const dist = Math.hypot(b.x - a.x, b.y - a.y);
-  if (dist < 1) return [a, b];
-  // A cord already hanging straight down is taut: almost no slack.
-  // The more sideways it is held, the more it can drape.
-  const horiz = Math.abs(b.x - a.x) / dist;
-  const rest = dist / segments * (1 + (slack - 1) * (0.15 + 0.85 * horiz));
-  const pts: PoseNode[] = [];
-  for (let i = 0; i <= segments; i++) {
-    pts.push({ x: a.x + (b.x - a.x) * i / segments, y: a.y + (b.y - a.y) * i / segments });
-  }
-  for (let iter = 0; iter < 90; iter++) {
-    for (let i = 1; i < segments; i++) {
-      pts[i].y += 0.16; // gravity
-      const mx = (pts[i - 1].x + pts[i + 1].x) / 2, my = (pts[i - 1].y + pts[i + 1].y) / 2;
-      pts[i].x += (mx - pts[i].x) * 0.12; // bending stiffness
-      pts[i].y += (my - pts[i].y) * 0.12;
-      pts[i] = clampWall(pts[i]);
-    }
-    for (let i = 0; i < segments; i++) {
-      const p = pts[i], q = pts[i + 1];
-      let vx = q.x - p.x, vy = q.y - p.y;
-      const len = Math.hypot(vx, vy) || 0.001;
-      const diff = (len - rest) / len;
-      vx *= diff; vy *= diff;
-      const wa = i === 0 ? 0 : i === segments - 1 ? 1 : 0.5;
-      const wb = i === segments - 1 ? 0 : i === 0 ? 1 : 0.5;
-      pts[i] = clampWall({ x: p.x + vx * wa, y: p.y + vy * wa });
-      pts[i + 1] = clampWall({ x: q.x - vx * wb, y: q.y - vy * wb });
-    }
-    pts[0] = { ...a }; pts[segments] = { ...b };
-  }
-  return pts;
-};
-// Cord through several pinned points (cap -> end -> tip), each span
-// draping with its own slack, drawn as one smooth spaghetti curve.
-const ropePath = (pts: PoseNode[], slack = 1.16): string => {
-  if (pts.length < 2) return '';
-  const all: PoseNode[] = [];
-  for (let i = 1; i < pts.length; i++) {
-    const span = ropePoints(pts[i - 1], pts[i], slack, 12);
-    all.push(...(i === 1 ? span : span.slice(1)));
-  }
-  return smoothPath(all);
 };
 // Spread `count` balls evenly along a path (by arc length), so every
 // gap between neighbours is the same instead of some balls bunching
@@ -2243,7 +2268,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       localStorage.setItem(key, JSON.stringify({
         design, beadsColour, digitalColour, custom, pattern, patternColour, material, extras,
         beadsExtra, digitalExtra, featherColour, holder, digitalStyle, interfaceColour,
-        tasselColour, pose, poseLoop, __persp: { pov: persp.pov, depth: persp.depth, rotX: Math.round(persp.rotXDeg), rotY: Math.round(persp.rotYDeg) }, ...patch,
+        tasselColour, pose, poseLoop, __persp: { pov: persp.pov, depth: persp.depth }, ...patch,
       }));
     } catch { /* ignore */ }
   };
@@ -2305,7 +2330,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   const getStyle = (): WidgetStyle => ({
     design, beadsColour, digitalColour, custom, pattern, patternColour, material, extras,
     beadsExtra, digitalExtra, featherColour, holder, digitalStyle, interfaceColour,
-    tasselColour, pose, poseLoop, __persp: { pov: persp.pov, depth: persp.depth, rotX: Math.round(persp.rotXDeg), rotY: Math.round(persp.rotYDeg) },
+    tasselColour, pose, poseLoop, __persp: { pov: persp.pov, depth: persp.depth },
   });
   const applyStyle = (v: WidgetStyle) => {
     const d = DHIKR_CYCLE.includes(v.design as DhikrDesign) ? v.design as DhikrDesign : 'beads';
@@ -2332,7 +2357,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     setTasselColour(hexOk(v.tasselColour) ?? '#dc2626');
     setPose(nextPose); setPoseLoop(v.poseLoop !== false);
     const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
-    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, (pp as { rotX?: number }).rotX, (pp as { rotY?: number }).rotY);
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
     try {
       localStorage.setItem(key, JSON.stringify({
         design: d, beadsColour: hexOk(v.beadsColour) ?? DHIKR_DEFAULTS.beads,
@@ -2385,27 +2410,6 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         y: pt.y + dy * inf + inf * (1 - inf) * 16,
       });
     });
-    // Spaghetti tail: everything hanging below the held part is
-    // pulled down by gravity while it is dragged, so dragging from
-    // the top (a bead, the imam bead, the cap) lets the strings /
-    // tassel hang below instead of keeping a rigid sideways angle,
-    // and a part pushed into a wall slides down and bends along it
-    // (the wall clamp in the constraint loop) instead of poking
-    // through. The pull grows with how far the top is dragged and
-    // fades for parts far along the string, so a small adjustment
-    // does not snap a hand-posed tail straight down. Dragging a
-    // tip itself pins that tip; only what hangs below it falls.
-    const hangsBelow = (j: number) =>
-      index < DHIKR_IMAM ? j >= DHIKR_IMAM
-      : index === DHIKR_IMAM ? j >= DHIKR_CAP
-      : index === DHIKR_CAP ? j > DHIKR_CAP
-      : index === DHIKR_END1 ? j === DHIKR_LEAF1
-      : index === DHIKR_END2 ? j === DHIKR_LEAF2
-      : false;
-    const dragAmt = Math.min(1, Math.hypot(dx, dy) / 30);
-    const gravityOf = (j: number) => hangsBelow(j)
-      ? (extras === 'balls' ? 0.35 : 0.65) * dragAmt * Math.exp(-Math.max(0, dist[j] - 1) / 7)
-      : 0;
     // String constraints: ball-to-ball segments always return to
     // DHIKR_SPACING (a real string doesn't stretch, so no empty
     // string can open up between balls while posing); tail segments
@@ -2414,9 +2418,6 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       ? DHIKR_SPACING
       : Math.hypot(start[a].x - start[b].x, start[a].y - start[b].y));
     for (let iter = 0; iter < 48; iter++) {
-      for (let j = DHIKR_IMAM; j < DHIKR_NODES; j++) {
-        if (j !== index) nodes[j] = clampNode({ x: nodes[j].x, y: nodes[j].y + gravityOf(j) });
-      }
       edges.forEach(([a, b], ei) => {
         const pa = nodes[a], pb = nodes[b];
         let vx = pb.x - pa.x, vy = pb.y - pa.y;
@@ -2433,16 +2434,68 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     setPose(nodes);
     saveAll({ pose: nodes });
   };
+  // --- True camera perspective for the beads ---
+  // The pose is a string of beads lying on a flat surface, drawn
+  // top-down in pose coordinates (x right, y towards the south /
+  // viewer edge). The viewpoint + depth move a real pinhole camera
+  // around that surface — above = top-down photo; behind / left /
+  // right = standing on that side looking across it; depth lowers
+  // the camera from a steep 68° down to a grazing 26°. Every ball,
+  // string and extra is projected through the camera, so the far
+  // side of the string genuinely foreshortens, converges and
+  // shrinks while the near side grows — depth is the viewing
+  // angle, never a shadow trick. (Studied from photos of tasbih
+  // beads lying on a table taken from above / behind / the side:
+  // near beads overlap and hide far ones, the loop flattens into
+  // an ellipse as the camera drops, the tassel hangs towards the
+  // near edge.)
+  const beadCam = () => {
+    const D = 520, F = 455;
+    const elev = (68 - 42 * persp.depth / 100) * Math.PI / 180;
+    const sinE = Math.sin(elev), cosE = Math.cos(elev);
+    // Pose point -> ground coordinates: u across the view,
+    // v towards the camera.
+    const ground = (pt: PoseNode) => persp.pov === 'left'
+      ? { u: pt.y - 80, v: -(pt.x - 95) }
+      : persp.pov === 'right'
+        ? { u: -(pt.y - 80), v: pt.x - 95 }
+        : { u: pt.x - 95, v: pt.y - 80 };
+    const project = (pt: PoseNode): PoseNode & { s: number } => {
+      if (persp.pov === 'above') return { x: pt.x, y: pt.y, s: 1 };
+      const { u, v } = ground(pt);
+      // Camera at (0, D sinE, D cosE) looking at the centre; bead
+      // centres sit one radius above the surface.
+      const relY = 4.9 - D * sinE, relZ = v - D * cosE;
+      const dep = -relY * sinE - relZ * cosE;
+      const yc = relY * cosE - relZ * sinE;
+      return { x: 95 + F * u / dep, y: 80 - F * yc / dep, s: F / dep };
+    };
+    // Screen point -> pose point (ray through the camera meeting
+    // the bead-centre plane), so dragging in the example / room
+    // still grabs the ball under the finger at any angle.
+    const unproject = (sx: number, sy: number): PoseNode => {
+      if (persp.pov === 'above') return { x: sx, y: sy };
+      const a = (sx - 95) / F, b = -(sy - 80) / F;
+      // rel = dep * (a, b cosE - sinE, -b sinE - cosE); solve dep
+      // from relY = 4.9 - D sinE.
+      const dep = (4.9 - D * sinE) / (b * cosE - sinE);
+      const u = a * dep;
+      const v = D * cosE + dep * (-b * sinE - cosE);
+      return persp.pov === 'left'
+        ? { x: 95 - v, y: 80 + u }
+        : persp.pov === 'right'
+          ? { x: 95 + v, y: 80 - u }
+          : { x: 95 + u, y: 80 + v };
+    };
+    return { project, unproject };
+  };
   const posePoint = (e: React.PointerEvent): PoseNode => {
-    const host = (e.currentTarget as Element).closest('[data-pose-surface]');
-    const rect = host?.getBoundingClientRect();
+    const svg = (e.currentTarget as Element).closest('svg');
+    const rect = svg?.getBoundingClientRect();
     if (!rect || rect.width === 0) return pose[0];
-    // Screen -> world offset -> ray onto the pose plane (z=0), so the
-    // ball under the finger is grabbed at any rotation.
-    const sx = ((e.clientX - rect.left) / rect.width - 0.5) * 132;
-    const sy = ((e.clientY - rect.top) / rect.height - 0.5) * 112;
-    const w = unprojectPlane(sx, sy, persp.rotX, persp.rotY);
-    return clampNode({ x: w[0] / 0.62 + 95, y: 80 - w[1] / 0.62 });
+    const sx = (e.clientX - rect.left) / rect.width * 190;
+    const sy = (e.clientY - rect.top) / rect.height * 160;
+    return clampNode(beadCam().unproject(sx, sy));
   };
   const nodeDragStart = (index: number) => (e: React.PointerEvent) => {
     e.stopPropagation(); e.preventDefault();
@@ -2467,6 +2520,113 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     e.preventDefault(); e.stopPropagation();
     moveNode(index, target, pose.map(n => ({ ...n })));
   };
+
+
+  // --- Verlet hair physics for the tail extras + handheld tassel ---
+  // The tassel is 40 separate strands (makeTassel), the plain
+  // strings 24, the feather/ball endings 2 chain strands — same
+  // makeRopeStrands system, only parameters change. Each surface
+  // (room icon, settings example) owns its sim so they never
+  // double-step each other. The sim runs in y-up world units mapped
+  // from the pose canvas; gravity is always screen-down, the root
+  // is pinned under the cap / gold pendant, and every particle
+  // collides with the canvas floor/walls/ceiling and with the beads
+  // and gold piece themselves. Animation runs only while a sim is
+  // awake (swinging / root moving); settled strands cost nothing.
+  const extrasSimsRef = useRef(new Map<string, RopeStrands>());
+  const [, setSimTick] = useState(0);
+  const simPoseRef = useRef({ pose, extras, design, digitalStyle, pov: persp.pov, depth: persp.depth });
+  simPoseRef.current = { pose, extras, design, digitalStyle, pov: persp.pov, depth: persp.depth };
+  const makeExtrasSim = (ex: DhikrExtras): RopeStrands | null => ex === 'tassel'
+    ? makeTassel({ strandLength: 44, thickness: 0.85, rootSpread: 4, particleRadius: 0.85, seed: 11 })
+    : ex === 'strings' ? makeRopeStrands({ strandCount: 24, strandLength: 48, segmentsPerStrand: 12, thickness: 0.8, rootSpread: 7, particleRadius: 0.8, spreadAmount: 0.8, seed: 23 })
+    : ex === 'feather' ? makeRopeStrands({ strandCount: 2, strandLength: 36, segmentsPerStrand: 10, thickness: 0.9, particleRadius: 0.9, damping: 0.95, spreadAmount: 0.4, seed: 37 })
+    : ex === 'feather-no-balls' ? makeRopeStrands({ strandCount: 2, strandLength: 44, segmentsPerStrand: 11, thickness: 0.9, particleRadius: 0.9, damping: 0.95, spreadAmount: 0.4, seed: 41 })
+    : ex === 'balls' ? makeRopeStrands({ strandCount: 2, strandLength: 24, segmentsPerStrand: 8, thickness: 0.9, particleRadius: 0.9, damping: 0.95, spreadAmount: 0.4, seed: 43 })
+    : null;
+  const getExtrasSim = (surface: string, ex: DhikrExtras): RopeStrands | null => {
+    const key = `${surface}-${ex}`;
+    let sim = extrasSimsRef.current.get(key);
+    if (!sim) {
+      const made = makeExtrasSim(ex);
+      if (!made) return null;
+      sim = made;
+      extrasSimsRef.current.set(key, sim);
+    }
+    return sim;
+  };
+  const getDigitalSim = (surface: string): RopeStrands => {
+    const key = `${surface}-handheld`;
+    let sim = extrasSimsRef.current.get(key);
+    if (!sim) {
+      sim = makeTassel({ strandLength: 34, thickness: 1.1, rootSpread: 5, particleRadius: 0.9, seed: 31 });
+      extrasSimsRef.current.set(key, sim);
+    }
+    return sim;
+  };
+  const poseToSim = (pt: PoseNode): Vec3 => [pt.x - 95, -(pt.y - 80), 0];
+  const simToPose = (pt: Vec3): PoseNode => ({ x: pt[0] + 95, y: 80 - pt[1] });
+  // Root + colliders for the bead extras, from the current pose.
+  // The gold piece direction is imam -> cap; the tassel root is the
+  // bottom of the pendant/knot along that direction, so flipping
+  // the gold piece moves the root and the strands fold over the
+  // pendant (a collider) and still fall down.
+  const extrasFrame = (poseNow: PoseNode[], ex: DhikrExtras) => {
+    const imamPt = poseNow[DHIKR_IMAM], capPt = poseNow[DHIKR_CAP];
+    let dx = capPt.x - imamPt.x, dy = capPt.y - imamPt.y;
+    const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+    const at = (along: number, side = 0): PoseNode => ({
+      x: capPt.x + dx * along - dy * side, y: capPt.y + dy * along + dx * side,
+    });
+    const roots: Vec3 | Vec3[] = ex === 'tassel' ? poseToSim(at(16))
+      : ex === 'strings' ? poseToSim(at(7))
+      : [poseToSim(at(6, 3.5)), poseToSim(at(6, -3.5))];
+    const colliders: SphereCollider[] = [
+      ...poseNow.slice(0, DHIKR_BEADS).map(pt => ({ center: poseToSim(pt), radius: 5 })),
+      { center: poseToSim(imamPt), radius: 7.5 },
+      { center: poseToSim(at(5)), radius: ex === 'tassel' ? 9 : 7 },
+    ];
+    const bounds: RopeBounds = { min: [-91, -76, -45], max: [91, 76, 45] };
+    return { roots, colliders, bounds, dir: { x: dx, y: dy }, knot: at(16), pendant: at(5) };
+  };
+  const digitalFrame = (pov: WidgetPov, depth: number) => {
+    const frontSy = pov === 'behind' ? 1 - 0.3 * depth / 100 : 1;
+    return {
+      // Knot under the handheld body, svg (32, 113) in a 64x150 box
+      root: [0, -38 * frontSy, 0] as Vec3,
+      bounds: { min: [-30, -73, -30], max: [30, 73, 30] } as RopeBounds,
+      colliders: [{ center: [0, 25, 0] as Vec3, radius: 28 }],
+    };
+  };
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const cur = simPoseRef.current;
+      let awake = false;
+      const stepSim = (sim: RopeStrands | null, roots: Vec3 | Vec3[], bounds: RopeBounds, colliders: SphereCollider[]) => {
+        if (!sim) return;
+        sim.step(0, roots, bounds, colliders); // re-pin + detect root movement
+        if (sim.awake()) { sim.step(dt, roots, bounds, colliders); awake = true; }
+      };
+      if (cur.design === 'beads' && cur.extras !== 'none') {
+        const f = extrasFrame(cur.pose, cur.extras);
+        stepSim(getExtrasSim('room', cur.extras), f.roots, f.bounds, f.colliders);
+        stepSim(getExtrasSim('editor', cur.extras), f.roots, f.bounds, f.colliders);
+      } else if (cur.design === 'digital' && cur.digitalStyle === 'handheld') {
+        const f = digitalFrame(cur.pov, cur.depth);
+        stepSim(getDigitalSim('room'), f.root, f.bounds, f.colliders);
+        stepSim(getDigitalSim('example'), f.root, f.bounds, f.colliders);
+      }
+      if (awake) setSimTick(t => t + 1);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const beadDefs = (variant: string) => {
     // Shiny/combo are glossy, woody/stone matte, marble in between.
@@ -2544,51 +2704,545 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       </g>
     );
   };
-  // Real 3D: bead spheres on a tube string / digital proxy geometry.
-  const beadsCanvas = (editor: boolean) => (
-    <div data-pose-surface className={editor ? 'relative w-full' : 'relative w-28 sm:w-36'}
-      style={{ aspectRatio: '190 / 160', touchAction: 'none' }}
-      onPointerMove={nodeDragMove} onPointerUp={nodeDragEnd} onPointerCancel={nodeDragEnd}>
-      <Widget3D className="absolute inset-0 block h-full w-full" label={t('dhikr.tooltip')}
-        rotX={persp.rotX} rotY={persp.rotY} viewW={132} viewH={112}
-        sceneKey={`beads-${colour}-${extraColour}-${featherColour}-${patternColour}-${pattern}-${material}-${extras}-${holder}-${poseLoop}-${JSON.stringify(pose)}`}
-        scene={() => dhikrBeadsScene(pose, poseLoop, colour, extraColour, featherColour, patternColour, pattern, material, extras, holder)} />
-      {pose.map((pt, i) => {
-        if (!editor && i < DHIKR_IMAM) return null;
-        if (extras === 'none' && i >= DHIKR_CAP) return null;
-        if (extras === 'balls' && i >= DHIKR_LEAF1) return null;
-        if (extras === 'feather-no-balls' && (i === DHIKR_END1 || i === DHIKR_END2)) return null;
-        if (extras === 'tassel' && (i === DHIKR_END1 || i === DHIKR_END2 || i === DHIKR_LEAF2)) return null;
-        const pr = projectPoint(poseToWorld(pt), persp.rotX, persp.rotY);
-        const fx = 50 + pr.x / 132 * 100, fy = 50 + pr.y / 112 * 100;
-        const big = i >= DHIKR_LEAF1;
+  const ball = (pt: PoseNode, r: number, i: number, variant: string, extra = false, angle = 0) => {
+    const fill = `url(#dh-${variant}-${extra ? 'extra' : 'bead'})`;
+    const stroke = extra ? mix(extraColour, 0, 0.4) : deep;
+    const matte = material === 'woody' || material === 'stone';
+    // Small + big combo: big turquoise barrel beads alternating with
+    // small round ones, barrels turned along the string.
+    if (!extra && material === 'combo' && i % 2 === 0) {
+      const w = r * 2.5, h = r * 1.85;
+      return (
+        <g key={i} transform={`rotate(${angle} ${pt.x} ${pt.y})`}>
+          <ellipse cx={pt.x + 1} cy={pt.y + h * 0.52} rx={w * 0.42} ry={r * 0.24} fill="#000" opacity="0.28" />
+          <rect x={pt.x - w / 2} y={pt.y - h / 2} width={w} height={h} rx={h * 0.42}
+            fill={fill} stroke={stroke} strokeWidth="0.7" />
+          {beadPattern(pt.x, pt.y, r * 1.05, i, variant)}
+          <path d={`M${pt.x - w * 0.32} ${pt.y - h / 2} L${pt.x - w * 0.32} ${pt.y + h / 2} M${pt.x + w * 0.32} ${pt.y - h / 2} L${pt.x + w * 0.32} ${pt.y + h / 2}`}
+            stroke={stroke} strokeWidth="1" opacity="0.45" />
+          <ellipse cx={pt.x - w * 0.22} cy={pt.y - h * 0.3} rx={w * 0.2} ry={h * 0.16} fill="#fff" opacity="0.9"
+            transform={`rotate(-18 ${pt.x - w * 0.22} ${pt.y - h * 0.3})`} />
+        </g>
+      );
+    }
+    const rr = !extra && material === 'combo' ? r * 0.72 : r;
+    // A bead is a sphere: from any camera angle it stays round.
+    // The perspective lives in where the camera projection puts it
+    // and how big it is there (near beads bigger, far beads
+    // smaller, near ones hiding far ones) — never in squashing
+    // the ball or growing its shadow with the depth slider.
+    const side = persp.pov === 'left' ? -1 : persp.pov === 'right' ? 1 : 0;
+    const hx = pt.x + rr * (-0.36 + side * 0.2);
+    const hy = pt.y - rr * 0.44;
+    return (
+    <g key={i}>
+      {/* small constant contact shadow where the ball touches the
+          surface — identical at every depth */}
+      <ellipse cx={pt.x + rr * 0.14} cy={pt.y + rr * 0.9} rx={rr * 0.78} ry={rr * 0.22} fill="#000" opacity="0.26" />
+      <circle cx={pt.x} cy={pt.y} r={rr} fill={fill} stroke={stroke} strokeWidth="0.6" />
+      {beadPattern(pt.x, pt.y, rr, i, variant)}
+      <path d={`M${pt.x - rr * 0.72} ${pt.y + rr * 0.55} A${rr} ${rr} 0 0 0 ${pt.x + rr * 0.72} ${pt.y + rr * 0.55}`} fill="none" stroke="#fff" strokeWidth={rr * 0.14} opacity={matte ? 0.14 : 0.3} strokeLinecap="round" />
+      <ellipse cx={hx} cy={hy} rx={rr * 0.34} ry={rr * 0.2} fill="#fff" opacity={matte ? 0.45 : 0.92} transform={`rotate(${-28 + side * 14} ${hx} ${hy})`} />
+      {!matte && <circle cx={hx - rr * 0.16} cy={hy - rr * 0.18} r={rr * 0.1} fill="#fff" />}
+    </g>
+    );
+  };
+  // Smooth string through points, sagging a little between balls
+  const stringPath = (pts: PoseNode[], close: boolean) => {
+    if (pts.length < 2) return '';
+    const mid = (a: PoseNode, b: PoseNode) => ({
+      x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + Math.min(3.5, Math.hypot(b.x - a.x, b.y - a.y) * 0.1),
+    });
+    let d = `M${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < pts.length; i++) {
+      const m = mid(pts[i - 1], pts[i]);
+      d += ` Q${m.x} ${m.y} ${pts[i].x} ${pts[i].y}`;
+    }
+    if (close) {
+      const m = mid(pts[pts.length - 1], pts[0]);
+      d += ` Q${m.x} ${m.y} ${pts[0].x} ${pts[0].y}`;
+    }
+    return d;
+  };
+  // editor: every ball + the imam bead + cap draggable (settings
+  // example). roomExtras: in the room itself the imam/cap are
+  // draggable too, so the gold piece (and the strands hanging from
+  // it) can be moved where it hangs; the balls keep moving/opening
+  // the icon. The extras themselves are physics now: they hang from
+  // the cap/pendant root, they are not posed by a tip node.
+  const poseSvg = (variant: string, editor: boolean, roomExtras = false) => {
+    const draggable = editor || roomExtras;
+    // Everything is drawn where the camera sees it: pose points
+    // projected through beadCam (above = identity). pp[i].s is the
+    // perspective scale there — near parts bigger, far parts
+    // smaller. Drag handles sit on the projected parts and
+    // posePoint unprojects the finger back to the surface.
+    const cam = beadCam();
+    const pp = pose.map(pt => cam.project(pt));
+    const beads = pp.slice(0, DHIKR_BEADS);
+    const imam = pp[DHIKR_IMAM], cap = pp[DHIKR_CAP];
+    const angleTo = (a: PoseNode, b: PoseNode) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+    // Simulated strands for this surface, re-pinned to the current
+    // root so a drag already shows them attached; the rAF loop
+    // steps the physics while they swing / settle / spread.
+    const sim = extras !== 'none' ? getExtrasSim(editor ? 'editor' : 'room', extras) : null;
+    const frameNow = extrasFrame(pose, extras);
+    if (sim) sim.step(0, frameNow.roots, frameNow.bounds, frameNow.colliders);
+    const strandPts = sim ? sim.points() : [];
+    const projectSim = (p: Vec3) => cam.project(simToPose(p));
+    const strandPaths = strandPts
+      .map((strand, k) => ({
+        k,
+        z: strand.reduce((s, p) => s + p[2], 0) / strand.length,
+        pts: strand.map(p => projectSim(p)),
+      }))
+      .sort((a, b) => a.z - b.z)
+      .map(({ k, pts }) => {
+        const chain = extras === 'feather' || extras === 'feather-no-balls' || extras === 'balls';
         return (
-          <button key={i} type="button" aria-label={t(i < DHIKR_BEADS ? 'dhikr.pose.ball' : 'dhikr.pose.tail')}
-            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-transparent"
-            style={{ left: `${fx}%`, top: `${fy}%`, width: big ? '15%' : '10%', aspectRatio: '1',
-              cursor: 'grab', touchAction: 'none', outline: 'none' }}
-            onPointerDown={nodeDragStart(i)} onKeyDown={nodeKeyDown(i)}
-            onMouseDown={stop} onTouchStart={stop} onClick={stop} />
+          <path key={`strand-${k}`} d={smoothPath(pts)} fill="none" strokeLinecap="round"
+            stroke={chain ? `url(#dh-${variant}-metal)`
+              : k % 3 === 0 ? mix(featherColour, 255, 0.3) : k % 3 === 1 ? featherColour : mix(featherColour, 0, 0.3)}
+            strokeWidth={(extras === 'tassel' ? 1.65 : extras === 'strings' ? 1.45 : 1.7) * pts[0].s}
+            strokeDasharray={chain ? '2.6 1.7' : undefined}
+            opacity="0.95" />
         );
-      })}
+      });
+    // A point on a chain strand (end ball / feather tip), projected
+    const chainPoint = (strand: number, index: number) => {
+      if (!sim) return cap;
+      return projectSim(sim.pointAt(strand, index));
+    };
+    const chainAngle = (strand: number) => {
+      if (!sim) return 90;
+      const tip = sim.tip(strand);
+      const prev = sim.pointAt(strand, 99);
+      const a = projectSim(prev), b = projectSim(tip);
+      return angleTo(a, b);
+    };
+    const leaf = (pt: PoseNode & { s: number }, angle: number, i: number) => (
+      <g key={i} transform={`translate(${pt.x} ${pt.y}) scale(${pt.s}) translate(${-pt.x} ${-pt.y}) rotate(${angle - 90} ${pt.x} ${pt.y})`}>
+        <path d={`M${pt.x} ${pt.y - 13} Q${pt.x + 7} ${pt.y - 1} ${pt.x} ${pt.y + 16} Q${pt.x - 7} ${pt.y - 1} ${pt.x} ${pt.y - 13} Z`}
+          fill={`url(#dh-${variant}-feather)`} stroke={holder === 'gold' ? '#92600a' : '#565d68'} strokeWidth="0.9" />
+        <path d={`M${pt.x} ${pt.y - 12} L${pt.x} ${pt.y + 15}`} stroke={mix(featherColour, 0, 0.35)} strokeWidth="0.8" />
+        <path d={`M${pt.x} ${pt.y - 5} L${pt.x + 4} ${pt.y - 8} M${pt.x} ${pt.y + 1} L${pt.x - 4} ${pt.y - 2} M${pt.x} ${pt.y + 7} L${pt.x + 3.6} ${pt.y + 4}`}
+          stroke={mix(featherColour, 0, 0.35)} strokeWidth="0.6" fill="none" />
+      </g>
+    );
+    // Ornate gold/silver pendant + knot (Iman's photo). The 40
+    // tassel strands are pinned at the knot (the root) and hang
+    // from there under gravity — see strandPaths. The pendant
+    // itself tilts with the gold piece direction; the strands do
+    // not rotate with it.
+    const tasselHead = () => {
+      const pendant = cam.project(frameNow.pendant);
+      const knot = cam.project(frameNow.knot);
+      const dirAngle = Math.atan2(frameNow.dir.y, frameNow.dir.x) * 180 / Math.PI;
+      const dark = holder === 'gold' ? '#7c4a03' : '#565d68';
+      const cx = pendant.x, cy = pendant.y;
+      return (
+        <g key="tassel-head">
+          <g transform={`translate(${knot.x} ${knot.y}) scale(${knot.s}) translate(${-knot.x} ${-knot.y}) rotate(${dirAngle - 90} ${knot.x} ${knot.y})`}>
+            <rect x={knot.x - 4.6} y={knot.y - 3.4} width="9.2" height="7" rx="3"
+              fill={mix(featherColour, 0, 0.18)} stroke={mix(featherColour, 0, 0.45)} strokeWidth="0.8" />
+            <path d={`M${knot.x - 4.6} ${knot.y - 0.6} L${knot.x + 4.6} ${knot.y - 0.6} M${knot.x - 4.6} ${knot.y + 1.6} L${knot.x + 4.6} ${knot.y + 1.6}`}
+              stroke={mix(featherColour, 255, 0.35)} strokeWidth="0.9" opacity="0.8" />
+          </g>
+          <g transform={`translate(${cx} ${cy}) scale(${pendant.s}) translate(${-cx} ${-cy}) rotate(${dirAngle - 90} ${cx} ${cy})`}>
+            <path d={`M${cx} ${cy - 12} C${cx + 8.5} ${cy - 7} ${cx + 9} ${cy + 3} ${cx} ${cy + 12} C${cx - 9} ${cy + 3} ${cx - 8.5} ${cy - 7} ${cx} ${cy - 12} Z`}
+              fill={`url(#dh-${variant}-metal)`} stroke={dark} strokeWidth="0.9" />
+            <path d={`M${cx} ${cy - 8.5} C${cx + 5} ${cy - 5} ${cx + 5.4} ${cy + 2} ${cx} ${cy + 8} C${cx - 5.4} ${cy + 2} ${cx - 5} ${cy - 5} ${cx} ${cy - 8.5} Z`}
+              fill="none" stroke={dark} strokeWidth="0.9" opacity="0.75" />
+            <circle cx={cx - 3.4} cy={cy - 2} r="1.7" fill="none" stroke={dark} strokeWidth="0.8" opacity="0.8" />
+            <circle cx={cx + 3.4} cy={cy - 2} r="1.7" fill="none" stroke={dark} strokeWidth="0.8" opacity="0.8" />
+            <path d={`M${cx} ${cy} L${cx + 2.4} ${cy + 3.4} L${cx} ${cy + 6.8} L${cx - 2.4} ${cy + 3.4} Z`}
+              fill="none" stroke={dark} strokeWidth="0.9" opacity="0.85" />
+            <circle cx={cx} cy={cy - 12} r="2" fill={`url(#dh-${variant}-metal)`} stroke={dark} strokeWidth="0.7" />
+          </g>
+        </g>
+      );
+    };
+    return (
+      <svg viewBox="0 0 190 160" role="img" aria-label={t('dhikr.tooltip')}
+        className={editor ? 'block h-auto w-full' : 'w-28 h-[94px] sm:w-36 sm:h-[121px] drop-shadow-lg'}
+        style={draggable ? { touchAction: 'none' } : undefined}
+        onPointerMove={draggable ? nodeDragMove : undefined}
+        onPointerUp={draggable ? nodeDragEnd : undefined}
+        onPointerCancel={draggable ? nodeDragEnd : undefined}>
+        {beadDefs(variant)}
+        {/* The surface the beads lie on, seen from the camera:
+            its far edge recedes and narrows as depth lowers the
+            viewpoint — this is the perspective, not a shadow. */}
+        {persp.pov !== 'above' && (
+          <polygon points={[[6, 6], [184, 6], [184, 154], [6, 154]]
+            .map(([x, y]) => { const q = cam.project({ x, y }); return `${q.x},${q.y}`; }).join(' ')}
+            fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+        )}
+        {/* string + simulated strands under the balls */}
+        <path d={stringPath(beads, poseLoop)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
+        <path d={stringPath([beads[0], imam, ...(extras === 'none' ? [] : [cap])], false)} fill="none" stroke={`url(#dh-${variant}-metal)`} strokeWidth="2" />
+        <path d={stringPath([beads[DHIKR_BEADS - 1], imam], false)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
+        {strandPaths}
+        {/* the balls, each its own body part */}
+        {beads.map((pt, i) => i)
+          .sort((a, b) => {
+            const v = (j: number) => persp.pov === 'left' ? -pose[j].x
+              : persp.pov === 'right' ? pose[j].x : pose[j].y;
+            return v(a) - v(b);
+          })
+          .map(i => ball(beads[i], 4.9 * beads[i].s, i, variant, false,
+            angleTo(beads[Math.max(0, i - 1)], beads[Math.min(DHIKR_BEADS - 1, i + 1)])))}
+        {/* tail: imam bead, ornate cap / pendant, chain end beads,
+            feathers riding on the simulated chain tips */}
+        <g transform={`translate(${imam.x} ${imam.y}) scale(${imam.s}) translate(${-imam.x} ${-imam.y}) rotate(${angleTo(imam, cap) - 90} ${imam.x} ${imam.y})`}>
+          <ellipse cx={imam.x} cy={imam.y} rx="5.6" ry="9.5" fill={`url(#dh-${variant}-extra)`} stroke={mix(extraColour, 0, 0.4)} strokeWidth="0.7" />
+          <path d={`M${imam.x - 5} ${imam.y - 3} Q${imam.x} ${imam.y - 6} ${imam.x + 5} ${imam.y - 3} M${imam.x - 5.4} ${imam.y + 2.5} Q${imam.x} ${imam.y} ${imam.x + 5.4} ${imam.y + 2.5}`}
+            fill="none" stroke={patternColour} strokeWidth="1.1" opacity="0.75" />
+          <ellipse cx={imam.x - 2} cy={imam.y - 4.5} rx="1.8" ry="3" fill="#fff" opacity="0.85" transform={`rotate(-18 ${imam.x - 2} ${imam.y - 4.5})`} />
+        </g>
+        {extras === 'tassel' && tasselHead()}
+        {extras !== 'none' && extras !== 'tassel' && (
+        <g transform={`translate(${cap.x} ${cap.y}) scale(${cap.s}) translate(${-cap.x} ${-cap.y}) rotate(${angleTo(imam, cap) - 90} ${cap.x} ${cap.y})`}>
+          <path d={`M${cap.x - 7} ${cap.y - 6} L${cap.x + 7} ${cap.y - 6} L${cap.x + 4.6} ${cap.y + 6} L${cap.x - 4.6} ${cap.y + 6} Z`}
+            fill={`url(#dh-${variant}-metal)`} stroke="#565d68" strokeWidth="0.8" />
+          <path d={`M${cap.x} ${cap.y - 4.4} L${cap.x + 3} ${cap.y} L${cap.x} ${cap.y + 4.4} L${cap.x - 3} ${cap.y} Z`}
+            fill="none" stroke="#565d68" strokeWidth="0.9" />
+          <circle cx={cap.x} cy={cap.y} r="1.3" fill={holder === 'gold' ? '#7c4a03' : '#565d68'} />
+        </g>
+        )}
+        {extras === 'feather' && ball(chainPoint(0, 6), 4.6 * chainPoint(0, 6).s, DHIKR_END1, variant, true)}
+        {extras === 'feather' && ball(chainPoint(1, 6), 4.6 * chainPoint(1, 6).s, DHIKR_END2, variant, true)}
+        {extras === 'balls' && ball(chainPoint(0, 99), 4.6 * chainPoint(0, 99).s, DHIKR_END1, variant, true)}
+        {extras === 'balls' && ball(chainPoint(1, 99), 4.6 * chainPoint(1, 99).s, DHIKR_END2, variant, true)}
+        {(extras === 'feather' || extras === 'feather-no-balls') && leaf(chainPoint(0, 99), chainAngle(0), DHIKR_LEAF1)}
+        {(extras === 'feather' || extras === 'feather-no-balls') && leaf(chainPoint(1, 99), chainAngle(1), DHIKR_LEAF2)}
+        {/* Draggable handles: balls + imam + cap. The extras hang
+            from the cap/pendant by physics, so dragging the gold
+            piece is how they are moved — there is no tip to pose. */}
+        {draggable && pp.map((pt, i) => {
+          if (roomExtras && i < DHIKR_IMAM) return null;
+          if (i > DHIKR_CAP) return null;
+          if (extras === 'none' && i >= DHIKR_CAP) return null;
+          return (
+          <circle key={`hit-${i}`} cx={pt.x} cy={pt.y}
+            r={i < DHIKR_BEADS ? 8.5 : 12}
+            fill="transparent" tabIndex={0} role="button"
+            aria-label={t(i < DHIKR_BEADS ? 'dhikr.pose.ball' : 'dhikr.pose.tail')}
+            style={{ cursor: 'grab', touchAction: 'none', outline: 'none' }}
+            onPointerDown={nodeDragStart(i)} onKeyDown={nodeKeyDown(i)}
+            onMouseDown={stop} onTouchStart={stop} onClick={stop}>
+            <title>{t(i < DHIKR_BEADS ? 'dhikr.pose.ball' : 'dhikr.pose.tail')}</title>
+          </circle>
+          );
+        })}
+      </svg>
+    );
+  };
+  const digitalIcon = (variant: string) => {
+    // Hard object with real thickness (researched from the real
+    // objects: iTasbih smart ring, ring width/height diagram, phone
+    // from front / left / right / above): the viewpoint shows the
+    // object's side, top or bottom face and foreshortens the front —
+    // it never just squashes a flat drawing until it disappears.
+    const d01 = persp.depth / 100;
+    const side = persp.pov === 'left' ? -1 : persp.pov === 'right' ? 1 : 0;
+    // Back-face offset = how much side/top face is visible. Even
+    // "above" / depth 0 keeps a real edge, like a photo of the object.
+    const thick = persp.pov === 'above' ? 2.2 : 2.2 + d01 * 8.5;
+    const backDx = side !== 0 ? -side * thick : 0;
+    const backDy = persp.pov === 'behind' ? -thick * 0.85 : side !== 0 ? -thick * 0.32 : thick * 0.55;
+    const frontSx = side !== 0 ? 1 - 0.34 * d01 : 1;
+    const frontSy = persp.pov === 'behind' ? 1 - 0.3 * d01 : 1;
+    const frontSkew = side * 5 * d01;
+    // Extrude a front artwork: darkened copies stepped towards the
+    // back face form the object's side/top wall, front stays sharp.
+    const extrude = (art: React.ReactNode, cx: number, cy: number) => {
+      const steps = 7;
+      const layers = Array.from({ length: steps }, (_, i) => {
+        const f = (steps - i) / steps;
+        return (
+          <g key={`ex-${i}`} transform={`translate(${backDx * f} ${backDy * f})`}
+            style={{ filter: `brightness(${0.42 + 0.3 * (1 - f)}) saturate(0.85)` }} aria-hidden>
+            {art}
+          </g>
+        );
+      });
+      return (
+        <g transform={`translate(${cx} ${cy}) scale(${frontSx} ${frontSy}) skewY(${frontSkew}) translate(${-cx} ${-cy})`}>
+          {layers}
+          {art}
+        </g>
+      );
+    };
+    const lcd = (x: number, y: number, w: number, h: number, fs = 15) => (
+      <g><rect x={x} y={y} width={w} height={h} rx="3" fill="#cfe3d2" stroke="#000" strokeOpacity="0.35" />
+      <text x={x + w - 4} y={y + h - 4} textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize={fs} fill="#1a2b1e">{count}</text></g>
+    );
+    const bodyPath = "M14 6 Q40 -2 66 6 Q78 10 76 44 Q74 78 58 88 Q40 96 22 88 Q6 78 4 44 Q2 10 14 6 Z";
+    const innerPath = "M16 12 Q40 6 64 12 Q72 16 70 44 Q68 72 55 81 Q40 88 25 81 Q12 72 10 44 Q8 16 16 12 Z";
+    let vb = '0 0 80 96', cls = 'w-14 h-[68px] sm:w-[72px] sm:h-[86px] drop-shadow-lg', art: React.ReactNode = null;
+    if (digitalStyle === 'diamond') {
+      // Pearl + diamond frame around a tally counter (image 1)
+      const gems: React.ReactNode[] = [];
+      for (let i = 0; i < 22; i++) {
+        const a = i / 22 * Math.PI * 2;
+        const gx = 40 + Math.cos(a) * 34, gy = 48 + Math.sin(a) * 43;
+        gems.push(i % 2 === 0
+          ? <circle key={i} cx={gx} cy={gy} r="4.6" fill="#fff8ec" stroke="#d8c9a3" />
+          : <path key={i} d={`M${gx} ${gy - 4} L${gx + 3.4} ${gy} L${gx} ${gy + 4} L${gx - 3.4} ${gy} Z`} fill="#e0f2fe" stroke={extraColour} strokeWidth="0.8" />);
+      }
+      art = (<>
+        <path d={bodyPath} fill={colour} stroke={extraColour} strokeWidth="2.5" />
+        <path d={innerPath} fill="#1c1917" />
+        {gems}
+        <text x="40" y="17" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">TALLY COUNTER</text>
+        {lcd(19, 20, 42, 19, 15)}
+        <text x="40" y="49" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">COUNT&nbsp;&nbsp;RESET</text>
+        <circle cx="40" cy="66" r="12" fill="none" stroke={extraColour} strokeWidth="2" strokeDasharray="3 2.4" />
+        <circle cx="40" cy="66" r="8" fill={extraColour} stroke="#fff7d6" strokeWidth="1.5" />
+        <circle cx="58" cy="57" r="4" fill="#e5e7eb" stroke={extraColour} />
+      </>);
+    } else if (digitalStyle === 'same-colour') {
+      // All one colour, buttons a different shade of it, clear strap (image 3)
+      vb = '0 0 80 128'; cls = 'w-12 h-[78px] sm:w-[62px] sm:h-[99px] drop-shadow-lg';
+      art = (<>
+        <rect x="31" y="0" width="18" height="34" rx="8" fill="#ffffff" opacity="0.45" stroke="#cbd5e1" />
+        <rect x="31" y="94" width="18" height="34" rx="8" fill="#ffffff" opacity="0.45" stroke="#cbd5e1" />
+        {[8, 18, 28, 102, 112, 122].map(y => <circle key={y} cx="40" cy={y} r="2.4" fill="#fff" opacity="0.8" />)}
+        <g transform="translate(0 16)">
+          <path d={bodyPath} fill={colour} stroke={deep} strokeWidth="2" />
+          <path d={innerPath} fill={mix(colour, 0, 0.72)} />
+          <text x="40" y="17" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">TALLY COUNTER</text>
+          {lcd(19, 20, 42, 19, 15)}
+          <text x="40" y="49" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">COUNT&nbsp;&nbsp;RESET</text>
+          <circle cx="40" cy="67" r="11" fill={extraColour} stroke={mix(extraColour, 255, 0.55)} strokeWidth="2" />
+          <ellipse cx="36" cy="62" rx="4" ry="2.4" fill="#fff" opacity="0.75" transform="rotate(-25 36 62)" />
+          <circle cx="59" cy="58" r="4.4" fill={extraColour} stroke={mix(extraColour, 255, 0.55)} />
+        </g>
+      </>);
+    } else if (digitalStyle === 'phone') {
+      // A real phone is a slab: front glass, a metal frame edge with
+      // buttons on the side, speaker/charge port on the top/bottom
+      // edge. From the left/right you see that frame edge widen and
+      // the screen foreshorten; from behind/above you see the top
+      // edge and the screen tilt away; from above (front) only the
+      // thin bottom edge shows. Phone colour != interface colour.
+      vb = '0 0 84 132'; cls = 'w-12 h-[76px] sm:w-[64px] sm:h-[101px] drop-shadow-lg';
+      const fx = 14, fy = 6, fw = 56, fh = 118; // front face
+      const bx = fx + backDx * 1.15, by = fy + backDy * 1.15; // back face corner
+      const frame = mix(colour, 255, 0.18), frameDark = mix(colour, 0, 0.45);
+      const front = (
+        <g transform={`translate(${fx + fw / 2} ${fy + fh / 2}) scale(${frontSx} ${frontSy}) skewY(${frontSkew * 0.7}) translate(${-(fx + fw / 2)} ${-(fy + fh / 2)})`}>
+          <rect x={fx} y={fy} width={fw} height={fh} rx="11" fill={colour} stroke={mix(colour, 255, 0.4)} strokeWidth="1.6" />
+          <rect x={fx + 3.5} y={fy + 3.5} width={fw - 7} height={fh - 7} rx="8" fill="#0b1220" />
+          <rect x={fx + 3.5} y={fy + 3.5} width={fw - 7} height="13" rx="8" fill={interfaceColour} />
+          <rect x={fx + 3.5} y={fy + 11} width={fw - 7} height="5.5" fill={interfaceColour} />
+          {/* punch-hole camera + earpiece slit */}
+          <circle cx={fx + fw / 2} cy={fy + 10} r="2.6" fill="#0b1220" />
+          <circle cx={fx + fw / 2 - 0.8} cy={fy + 9.2} r="0.9" fill="#3b82f6" opacity="0.8" />
+          <circle cx={fx + fw / 2} cy={fy + 62} r="23" fill={interfaceColour} />
+          <circle cx={fx + fw / 2} cy={fy + 62} r="23" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="108 37" transform={`rotate(-90 ${fx + fw / 2} ${fy + 62})`} />
+          <text x={fx + fw / 2} y={fy + 70} textAnchor="middle" fontFamily="monospace" fontWeight="bold" fontSize={count > 999 ? 14 : 20} fill="#0b1220">{count}</text>
+          <text x={fx + fw / 2} y={fy + 97} textAnchor="middle" fontSize="7" fontWeight="bold" fill="#e5e7eb">{t('dhikr.count').toUpperCase()}</text>
+          <rect x={fx + fw / 2 - 9} y={fy + fh - 9} width="18" height="2.6" rx="1.3" fill="#e5e7eb" opacity="0.75" />
+          {/* glass glare sweeping with the viewpoint */}
+          <path d={`M${fx + 6 + side * 8 * d01} ${fy + fh - 6} L${fx + fw * 0.52 + side * 10 * d01} ${fy + 6} L${fx + fw * 0.78 + side * 10 * d01} ${fy + 6} L${fx + fw * 0.34 + side * 8 * d01} ${fy + fh - 6} Z`}
+            fill="#fff" opacity={0.07 + 0.1 * d01} />
+        </g>
+      );
+      art = (<>
+        <ellipse cx="42" cy="128" rx={26 + thick} ry="3.4" fill="#000" opacity="0.35" />
+        {/* back panel peeking past the front on the far side */}
+        <rect x={bx} y={by} width={fw} height={fh} rx="11" fill={frameDark} />
+        {/* side frame face (left/right) with volume + power buttons */}
+        {side !== 0 && (<>
+          <path d={`M${side < 0 ? fx : fx + fw} ${fy + 10} L${(side < 0 ? fx : fx + fw) + backDx * 1.15} ${fy + 10 + backDy * 1.15} L${(side < 0 ? fx : fx + fw) + backDx * 1.15} ${fy + fh - 10 + backDy * 1.15} L${side < 0 ? fx : fx + fw} ${fy + fh - 10} Z`}
+            fill={frame} stroke={frameDark} strokeWidth="0.8" />
+          {[34, 48, 66].map((yy, i) => (
+            <rect key={yy} x={(side < 0 ? fx : fx + fw) + backDx * 0.58 - 1.1} y={fy + yy + backDy * 0.58}
+              width="2.2" height={i === 2 ? 13 : 9} rx="1.1" fill={frameDark} />
+          ))}
+        </>)}
+        {/* top edge (behind/above view) / bottom edge (front view) */}
+        {persp.pov === 'behind' && (
+          <path d={`M${fx + 9} ${fy} L${fx + 9 + backDx * 1.15} ${fy + backDy * 1.15} L${fx + fw - 9 + backDx * 1.15} ${fy + backDy * 1.15} L${fx + fw - 9} ${fy} Z`}
+            fill={frame} stroke={frameDark} strokeWidth="0.8" />
+        )}
+        {persp.pov === 'above' && (<>
+          <path d={`M${fx + 9} ${fy + fh} L${fx + 9} ${fy + fh + thick * 0.55} L${fx + fw - 9} ${fy + fh + thick * 0.55} L${fx + fw - 9} ${fy + fh} Z`}
+            fill={frame} stroke={frameDark} strokeWidth="0.8" />
+          {/* charge port + speaker holes on the bottom edge */}
+          <rect x={fx + fw / 2 - 4} y={fy + fh + thick * 0.55 - 1.6} width="8" height="1.8" rx="0.9" fill="#111" />
+          {[-14, -10, 10, 14].map(dx => <circle key={dx} cx={fx + fw / 2 + dx} cy={fy + fh + thick * 0.55 - 0.7} r="0.8" fill="#111" />)}
+        </>)}
+        {front}
+      </>);
+    } else if (digitalStyle === 'ring' || digitalStyle === 'ring-plain') {
+      // A real ring (iTasbih reference + ring width/height diagram):
+      // a band with WIDTH (the flat outer surface the display sits
+      // on), a HEIGHT/thickness, an inner wall you see through the
+      // hole, and a top rim. Depth tilts the band: the hole closes
+      // into an ellipse, the front band face grows taller, the inner
+      // wall crescent widens — it is never a flat circle outline.
+      vb = '0 0 124 112'; cls = 'w-[84px] h-[76px] sm:w-[104px] sm:h-[94px] drop-shadow-lg';
+      const plain = digitalStyle === 'ring-plain';
+      const cx = 62, cy = 54;
+      const tilt = persp.pov === 'above' ? 0.16 : 0.16 + d01 * 0.72; // 0 = face-on, 1 = edge-on
+      const rx = 44 - (side !== 0 ? 5 * d01 : 0);
+      const ry = rx * (1 - tilt * 0.58);
+      const band = 10 + tilt * 13;              // visible band width (front face height)
+      const irx = rx - 11 - tilt * 3;           // hole
+      const iry = Math.max(6, ry - 11 + tilt * 4);
+      const holeCx = cx + side * tilt * 7;      // hole shifts towards viewer side
+      const holeCy = cy - band * 0.42;
+      const gid = `dh-${variant}-ring`;
+      const gems = Array.from({ length: 15 }, (_, i) => {
+        const a = Math.PI * (0.08 + 0.84 * i / 14); // along the front band
+        const gx = cx + Math.cos(a) * (rx - 5.5), gy = cy + Math.sin(a) * (ry - 2) + band * 0.34;
+        return { gx, gy, i };
+      });
+      art = (<>
+        <defs>
+          <linearGradient id={`${gid}-band`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={mix(colour, 0, 0.55)} />
+            <stop offset="22%" stopColor={mix(colour, 255, 0.38)} />
+            <stop offset="48%" stopColor={colour} />
+            <stop offset="76%" stopColor={mix(colour, 255, 0.22)} />
+            <stop offset="100%" stopColor={mix(colour, 0, 0.6)} />
+          </linearGradient>
+          <linearGradient id={`${gid}-rim`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={mix(colour, 0, 0.35)} />
+            <stop offset="30%" stopColor={mix(colour, 255, 0.55)} />
+            <stop offset="62%" stopColor={mix(colour, 255, 0.12)} />
+            <stop offset="100%" stopColor={mix(colour, 0, 0.45)} />
+          </linearGradient>
+          <linearGradient id={`${gid}-inner`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={mix(colour, 0, 0.72)} />
+            <stop offset="55%" stopColor={mix(colour, 0, 0.38)} />
+            <stop offset="100%" stopColor={mix(colour, 255, 0.18)} />
+          </linearGradient>
+        </defs>
+        <ellipse cx={cx} cy={cy + ry + band * 0.62} rx={rx * 0.92} ry="4.5" fill="#000" opacity="0.35" />
+        {/* full outer silhouette of the band (sides included) */}
+        <ellipse cx={cx} cy={cy + band * 0.17} rx={rx} ry={ry + band * 0.17}
+          fill={`url(#${gid}-band)`} stroke={mix(colour, 0, 0.55)} strokeWidth="0.9" />
+        {/* back rim of the band, behind the hole */}
+        <path d={`M${cx - rx} ${cy} A${rx} ${ry} 0 0 1 ${cx + rx} ${cy} L${cx + rx} ${cy + band * 0.34} A${rx} ${ry} 0 0 0 ${cx - rx} ${cy + band * 0.34} Z`}
+          fill={`url(#${gid}-rim)`} stroke={mix(colour, 0, 0.5)} strokeWidth="0.8" />
+        {/* outer silhouette / front band face (the WIDTH of the ring) */}
+        <path d={`M${cx - rx} ${cy} A${rx} ${ry} 0 0 0 ${cx + rx} ${cy} L${cx + rx} ${cy + band * 0.34} A${rx} ${ry} 0 0 1 ${cx - rx} ${cy + band * 0.34} Z`}
+          fill={`url(#${gid}-band)`} stroke={mix(colour, 0, 0.55)} strokeWidth="0.9" />
+        {/* polished highlight running around the band */}
+        <path d={`M${cx - rx + 5} ${cy + ry * 0.52 + band * 0.3} A${rx - 5} ${ry} 0 0 0 ${cx + rx - 5} ${cy + ry * 0.52 + band * 0.3}`}
+          fill="none" stroke="#fff" strokeWidth={2.2 + tilt * 2} opacity={0.28 + tilt * 0.2} strokeLinecap="round" />
+        {/* hole: inner wall crescent + dark opening */}
+        <ellipse cx={holeCx} cy={holeCy + band * 0.3} rx={irx} ry={iry} fill={`url(#${gid}-inner)`} />
+        <ellipse cx={holeCx + side * tilt * 4} cy={holeCy} rx={irx} ry={iry} fill="#0a0a0c" />
+        <path d={`M${holeCx - irx} ${holeCy} A${irx} ${iry} 0 0 0 ${holeCx + irx} ${holeCy} L${holeCx + irx} ${holeCy + band * 0.3} A${irx} ${iry} 0 0 1 ${holeCx - irx} ${holeCy + band * 0.3} Z`}
+          fill={`url(#${gid}-inner)`} opacity="0.95" />
+        <ellipse cx={holeCx} cy={holeCy} rx={irx} ry={iry} fill="none" stroke={mix(colour, 255, 0.45)} strokeWidth="1.4" opacity="0.8" />
+        {plain ? (<>
+          {/* pavé diamonds set into the front band, like the rose-gold rings */}
+          {gems.map(({ gx, gy, i }) => (
+            <g key={i}>
+              <path d={`M${gx} ${gy - 3.6} L${gx + 2.8} ${gy} L${gx} ${gy + 3.6} L${gx - 2.8} ${gy} Z`}
+                fill={extraColour} stroke="#fff" strokeWidth="0.6" />
+              <circle cx={gx - 0.8} cy={gy - 1.1} r="0.8" fill="#fff" />
+            </g>
+          ))}
+          {gems.filter((_, i) => i % 2 === 0).map(({ gx, gy, i }) => (
+            <circle key={`p-${i}`} cx={gx} cy={gy - band * 0.34} r="1.7" fill={mix(extraColour, 255, 0.55)} stroke="#fff" strokeWidth="0.4" />
+          ))}
+        </>) : (<>
+          {/* iTasbih display: a curved black panel set into the top of
+              the band, count + tasbih mark, tilting with the band */}
+          <g transform={`translate(${cx + side * tilt * 9} ${cy - ry - band * 0.1}) scale(${1 - Math.abs(side) * tilt * 0.22} ${1 - tilt * 0.3}) skewX(${-side * tilt * 10})`}>
+            <path d="M-27 3 Q0 -6 27 3 L25 17 Q0 10 -25 17 Z" fill="#050505" stroke={extraColour} strokeWidth="1.7" />
+            <path d="M-27 3 Q0 -6 27 3" fill="none" stroke="#fff" strokeWidth="1.1" opacity="0.35" />
+            <text x="13" y="13.5" textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize="13" fill="#f8fafc">{count}</text>
+            <circle cx="20" cy="9" r="3.6" fill="none" stroke={extraColour} strokeWidth="1.5" />
+            <path d="M20 6.4 Q22.4 9 20 11.6 Q17.6 9 20 6.4 Z" fill={extraColour} />
+          </g>
+          {/* sensor dots inside the band, visible through the hole */}
+          <circle cx={holeCx - irx * 0.45} cy={holeCy + iry * 0.72} r="2" fill={extraColour} opacity="0.85" />
+          <circle cx={holeCx + irx * 0.45} cy={holeCy + iry * 0.72} r="2" fill={extraColour} opacity="0.85" />
+        </>)}
+      </>);
+    } else if (digitalStyle === 'handheld') {
+      // Long handheld counter, tassel/feather its own colour (image 6)
+      vb = '0 0 64 150'; cls = 'w-10 h-[94px] sm:w-[52px] sm:h-[122px] drop-shadow-lg';
+      art = (<>
+        <path d="M18 4 Q32 -2 46 4 Q52 8 50 34 Q48 74 42 92 Q32 99 22 92 Q16 74 14 34 Q12 8 18 4 Z" fill={colour} stroke={deep} strokeWidth="2" />
+        <path d="M20 9 Q32 5 44 9 Q48 13 46 32 Q45 48 32 50 Q19 48 18 32 Q16 13 20 9 Z" fill="#111" />
+        {lcd(21, 13, 22, 15, 11)}
+        <circle cx="25" cy="38" r="3.6" fill={extraColour} /><circle cx="39" cy="38" r="3.6" fill={extraColour} />
+        <circle cx="32" cy="58" r="7.5" fill={extraColour} stroke={mix(extraColour, 255, 0.5)} strokeWidth="1.5" />
+        <circle cx="32" cy="76" r="5.4" fill={mix(colour, 255, 0.22)} stroke={deep} />
+        <path d="M32 96 L32 104" stroke={tasselColour} strokeWidth="2.4" />
+        <rect x="26" y="104" width="12" height="9" rx="3" fill={tasselColour} stroke={mix(tasselColour, 0, 0.4)} />
+        {/* The tassel itself is 40 Verlet hair strands pinned under
+            the knot, drawn as an overlay after the extruded body so
+            they hang/swing/spread with real physics, not as a rigid
+            fan rotating with the counter. */}
+      </>);
+    } else {
+      // Colour rim + colour buttons, inside always black (image 2)
+      art = (<>
+        <path d={bodyPath} fill={colour} stroke={deep} strokeWidth="2" />
+        <path d={innerPath} fill="#111" />
+        {lcd(18, 18, 44, 20, 16)}
+        <text x="25" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">RESET</text>
+        <text x="55" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">LED</text>
+        <circle cx="25" cy="56" r="4.5" fill={extraColour} stroke={mix(extraColour, 255, 0.5)} />
+        <circle cx="55" cy="56" r="4.5" fill={extraColour} stroke={mix(extraColour, 255, 0.5)} />
+        <circle cx="40" cy="68" r="10.5" fill={extraColour} stroke={mix(extraColour, 255, 0.55)} strokeWidth="1.6" />
+        <ellipse cx="36" cy="63" rx="3.6" ry="2.1" fill="#fff" opacity="0.8" transform="rotate(-25 36 63)" />
+        <text x="40" y="87" textAnchor="middle" fontSize="7" fontWeight="bold" fill="#fff">COUNT</text>
+      </>);
+    }
+    // Phone and rings draw their own side/top faces above; the other
+    // counters are extruded so their wall thickness shows too.
+    const self3d = digitalStyle === 'phone' || digitalStyle === 'ring' || digitalStyle === 'ring-plain';
+    const vbNums = vb.split(' ').map(Number);
+    const shown = self3d ? art : extrude(art, vbNums[2] / 2, vbNums[3] / 2);
+    return (
+    <div className="relative inline-block">
+      <svg viewBox={vb} className={cls} role="img" aria-label={t('dhikr.tooltip')} style={{ overflow: 'visible' }}>
+        {beadDefs(variant)}
+        {shown}
+        {digitalStyle === 'handheld' && (() => {
+          const sim = getDigitalSim(variant === 'example' ? 'example' : 'room');
+          const f = digitalFrame(persp.pov, persp.depth);
+          sim.step(0, f.root, f.bounds, f.colliders);
+          return sim.points()
+            .map((strand, k) => ({ k, z: strand.reduce((s, pt) => s + pt[2], 0) / strand.length,
+              pts: strand.map(pt => ({ x: pt[0] + 32, y: 75 - pt[1] })) }))
+            .sort((a, b) => a.z - b.z)
+            .map(({ k, pts }) => (
+              <path key={`hstrand-${k}`} d={smoothPath(pts)} fill="none" strokeLinecap="round"
+                stroke={k % 3 === 0 ? mix(tasselColour, 255, 0.3) : k % 3 === 1 ? tasselColour : mix(tasselColour, 0, 0.3)}
+                strokeWidth="2.2" opacity="0.95" />
+            ));
+        })()}
+      </svg>
+      <PatternOverlay pattern={pattern === 'plain' ? 'none' : pattern === 'wood' ? 'waves' : pattern === 'marble' ? 'waves' : pattern === 'stripes' ? 'diagonal' : pattern}
+        colour={patternColour} clipPath="polygon(12% 5%, 88% 5%, 96% 50%, 82% 93%, 18% 93%, 4% 50%)"
+        style={{ transform: `scale(${frontSx} ${frontSy}) skewY(${frontSkew}deg)`, transformOrigin: 'center center' }} />
     </div>
-  );
-  const digitalCanvas = (exampleSize: boolean) => (
-    <Widget3D className={exampleSize ? 'block w-44 h-44 sm:w-52 sm:h-52' : 'block w-28 h-28 sm:w-36 sm:h-36'}
-      label={t('dhikr.tooltip')} rotX={persp.rotX} rotY={persp.rotY} viewW={128} viewH={128}
-      sceneKey={`digital-${digitalStyle}-${colour}-${extraColour}-${interfaceColour}-${tasselColour}-${pattern}-${patternColour}-${count}`}
-      scene={() => dhikrDigitalScene(digitalStyle, colour, extraColour, interfaceColour, tasselColour, pattern, patternColour, count)} />
-  );
-  const icon = design === 'digital' ? digitalCanvas(false) : beadsCanvas(false);
+    );
+  };
+  const icon = design === 'digital' ? digitalIcon('room') : poseSvg('room', false, true);
+  // Settings example: the beads themselves, draggable ball by ball on a
+  // surface with a shelf line, so a drape over an edge can be posed.
   const example = design === 'digital'
-    ? digitalCanvas(true)
+    ? digitalIcon('example')
     : (
       <div className="w-[min(300px,46vw)] overflow-hidden rounded-xl border border-white/15"
         style={{
           backgroundImage: 'linear-gradient(rgba(255,255,255,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.07) 1px, transparent 1px), linear-gradient(180deg, #2a2a2a 0 62%, #3a3128 62% 63.5%, #241d16 63.5% 100%)',
           backgroundSize: '22px 22px, 22px 22px, 100% 100%',
         }}>
-        {beadsCanvas(true)}
+        {poseSvg('editor', true)}
       </div>
     );
 
@@ -2827,7 +3481,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
   const [showSettings, setShowSettings] = useState(false);
   const persp = useWidgetPerspective('sound', roomId);
-  const save = (d: SoundDesign, c: string, cu: boolean, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth, rotX: Math.round(persp.rotXDeg), rotY: Math.round(persp.rotYDeg) } })); } catch { /* ignore */ } };
+  const save = (d: SoundDesign, c: string, cu: boolean, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth } })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
     const d = SOUND_CYCLE.includes(v.design as SoundDesign) ? v.design as SoundDesign : 'headphones';
     const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : SOUND_DEFAULTS[d];
@@ -2835,7 +3489,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
     setDesign(d); setColour(c); setCustom(v.custom === true); setPattern(pat); setPatternColour(pc);
     const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
-    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, (pp as { rotX?: number }).rotX, (pp as { rotY?: number }).rotY);
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
     try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: v.custom === true, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const pickDesign = (next: SoundDesign) => {
@@ -2855,11 +3509,195 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
   const nextDesign = SOUND_CYCLE[(SOUND_CYCLE.indexOf(design) + 1) % SOUND_CYCLE.length];
   const label = t('sound.controls');
 
+  const hi = mix(colour, 255, 0.72), mid = mix(colour, 255, 0.12), shade = mix(colour, 0, 0.22);
+  const iconArt = design === 'headphones' ? (
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.45))' }}>
+      <defs>
+        <linearGradient id="hpBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={darker} /><stop offset="28%" stopColor={light} /><stop offset="52%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <radialGradient id="hpCup" cx="0.32" cy="0.22" r="0.95"><stop offset="0%" stopColor={hi} /><stop offset="34%" stopColor={light} /><stop offset="68%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></radialGradient>
+        <radialGradient id="hpCushion" cx="0.4" cy="0.3" r="0.9"><stop offset="0%" stopColor={light} /><stop offset="55%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></radialGradient>
+        <radialGradient id="hpCavity" cx="0.5" cy="0.42" r="0.75"><stop offset="0%" stopColor={shade} /><stop offset="70%" stopColor={darker} /><stop offset="100%" stopColor="#05070a" /></radialGradient>
+        <linearGradient id="hpMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#6b7280" /><stop offset="45%" stopColor="#e5e7eb" /><stop offset="100%" stopColor="#4b5563" /></linearGradient>
+        <pattern id="hpMesh" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><circle cx="1.5" cy="1.5" r="0.75" fill="#000" opacity="0.34" /><circle cx="0" cy="0" r="0.5" fill="#fff" opacity="0.22" /></pattern>
+        <filter id="hpBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.7" /></filter>
+      </defs>
+      <ellipse cx="60" cy="112" rx="42" ry="5" fill="#000" opacity="0.28" filter="url(#hpBlur)" />
+      <path d="M22 76 L22 54 Q22 13 60 11 Q98 13 98 54 L98 76" fill="none" stroke={darker} strokeWidth="13" strokeLinecap="round" />
+      <path d="M22 76 L22 54 Q22 13 60 11 Q98 13 98 54 L98 76" fill="none" stroke="url(#hpBand)" strokeWidth="10.5" strokeLinecap="round" />
+      <path d="M30 43 Q37 20 60 18 Q83 20 90 43" fill="none" stroke={shade} strokeWidth="8" strokeLinecap="round" />
+      <path d="M30 43 Q37 20 60 18 Q83 20 90 43" fill="none" stroke="url(#hpMesh)" strokeWidth="8" strokeLinecap="round" />
+      <path d="M31 39 Q39 20 58 17" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" opacity="0.38" filter="url(#hpBlur)" />
+      <rect x="17.5" y="63" width="8" height="17" rx="3" fill="url(#hpMetal)" />
+      <rect x="94.5" y="63" width="8" height="17" rx="3" fill="url(#hpMetal)" />
+      <g transform="rotate(13 27 88)">
+        <ellipse cx="27" cy="88" rx="15.5" ry="24" fill="url(#hpCup)" />
+        <ellipse cx="27" cy="88" rx="15.5" ry="24" fill="none" stroke={darker} strokeWidth="1.4" opacity="0.75" />
+        <ellipse cx="34" cy="87" rx="9.5" ry="19" fill="url(#hpCushion)" />
+        <ellipse cx="34" cy="87" rx="9.5" ry="19" fill="url(#hpMesh)" />
+        <ellipse cx="35.5" cy="87" rx="5.4" ry="13.5" fill="url(#hpCavity)" />
+        <ellipse cx="35.5" cy="87" rx="5.4" ry="13.5" fill="url(#hpMesh)" opacity="0.7" />
+        <path d="M16 72 Q13 88 17 104" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.42" filter="url(#hpBlur)" />
+        <circle cx="18" cy="103" r="1.5" fill={darker} /><circle cx="23" cy="108" r="1.2" fill={darker} />
+      </g>
+      <g transform="rotate(-13 93 88)">
+        <ellipse cx="93" cy="88" rx="15.5" ry="24" fill="url(#hpCup)" />
+        <ellipse cx="93" cy="88" rx="15.5" ry="24" fill="none" stroke={darker} strokeWidth="1.4" opacity="0.75" />
+        <ellipse cx="86" cy="87" rx="9.5" ry="19" fill="url(#hpCushion)" />
+        <ellipse cx="86" cy="87" rx="9.5" ry="19" fill="url(#hpMesh)" />
+        <ellipse cx="84.5" cy="87" rx="5.4" ry="13.5" fill="url(#hpCavity)" />
+        <ellipse cx="84.5" cy="87" rx="5.4" ry="13.5" fill="url(#hpMesh)" opacity="0.7" />
+        <path d="M104 72 Q107 88 103 104" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.42" filter="url(#hpBlur)" />
+        <rect x="99" y="70" width="4.5" height="9" rx="2.2" fill={darker} opacity="0.8" />
+      </g>
+    </svg>
+  ) : design === 'earbuds' ? (
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.4))' }}>
+      <defs>
+        <radialGradient id="ebBody" cx="0.3" cy="0.18" r="1"><stop offset="0%" stopColor="#ffffff" /><stop offset="38%" stopColor={hi} /><stop offset="72%" stopColor={colour} /><stop offset="100%" stopColor={deep} /></radialGradient>
+        <linearGradient id="ebStem" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={deep} /><stop offset="30%" stopColor={hi} /><stop offset="62%" stopColor={colour} /><stop offset="100%" stopColor={shade} /></linearGradient>
+        <radialGradient id="ebGrille" cx="0.42" cy="0.35" r="0.85"><stop offset="0%" stopColor="#4b5563" /><stop offset="100%" stopColor="#05070a" /></radialGradient>
+        <pattern id="ebDots" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><circle cx="1.3" cy="1.3" r="0.62" fill="#9ca3af" opacity="0.75" /></pattern>
+        <linearGradient id="ebMetal" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#6b7280" /><stop offset="48%" stopColor="#f3f4f6" /><stop offset="100%" stopColor="#4b5563" /></linearGradient>
+        <filter id="ebBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
+      </defs>
+      <ellipse cx="60" cy="113" rx="38" ry="4.5" fill="#000" opacity="0.25" filter="url(#ebBlur)" />
+      <path d="M36 46 L34 103 Q34 110 41 110 L45 110 Q51 110 51 103 L50 50 Q43 54 36 46 Z" fill="url(#ebStem)" />
+      <path d="M84 46 L86 103 Q86 110 79 110 L75 110 Q69 110 69 103 L70 50 Q77 54 84 46 Z" fill="url(#ebStem)" />
+      <rect x="34" y="104" width="17" height="6" rx="3" fill="url(#ebMetal)" />
+      <rect x="69" y="104" width="17" height="6" rx="3" fill="url(#ebMetal)" />
+      <path d="M13 38 Q11 12 38 8 Q62 9 58 34 Q55 53 38 56 Q17 57 13 38 Z" fill="url(#ebBody)" />
+      <path d="M107 38 Q109 12 82 8 Q58 9 62 34 Q65 53 82 56 Q103 57 107 38 Z" fill="url(#ebBody)" />
+      <path d="M13 38 Q11 12 38 8 Q62 9 58 34 Q55 53 38 56 Q17 57 13 38 Z" fill="none" stroke={deep} strokeWidth="1.2" opacity="0.55" />
+      <path d="M107 38 Q109 12 82 8 Q58 9 62 34 Q65 53 82 56 Q103 57 107 38 Z" fill="none" stroke={deep} strokeWidth="1.2" opacity="0.55" />
+      <ellipse cx="45" cy="31" rx="8" ry="12.5" fill="url(#ebGrille)" transform="rotate(-16 45 31)" />
+      <ellipse cx="45" cy="31" rx="8" ry="12.5" fill="url(#ebDots)" transform="rotate(-16 45 31)" />
+      <ellipse cx="75" cy="31" rx="8" ry="12.5" fill="url(#ebGrille)" transform="rotate(16 75 31)" />
+      <ellipse cx="75" cy="31" rx="8" ry="12.5" fill="url(#ebDots)" transform="rotate(16 75 31)" />
+      <circle cx="25" cy="38" r="3.2" fill="#111827" /><circle cx="24" cy="37" r="1" fill="#6b7280" />
+      <circle cx="95" cy="38" r="3.2" fill="#111827" /><circle cx="94" cy="37" r="1" fill="#6b7280" />
+      <ellipse cx="28" cy="20" rx="10" ry="5" fill="#fff" opacity="0.75" transform="rotate(-24 28 20)" filter="url(#ebBlur)" />
+      <ellipse cx="92" cy="20" rx="10" ry="5" fill="#fff" opacity="0.75" transform="rotate(24 92 20)" filter="url(#ebBlur)" />
+      <path d="M39 58 L38 101" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.55" filter="url(#ebBlur)" />
+      <path d="M81 58 L82 101" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.55" filter="url(#ebBlur)" />
+      <text x="79" y="92" textAnchor="middle" fontSize="10" fontWeight="600" fill={detail} opacity="0.75">R</text>
+    </svg>
+  ) : design === 'sport' ? (
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.45))' }}>
+      <defs>
+        <radialGradient id="spBody" cx="0.3" cy="0.22" r="0.98"><stop offset="0%" stopColor={hi} /><stop offset="30%" stopColor={light} /><stop offset="66%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></radialGradient>
+        <radialGradient id="spFace" cx="0.36" cy="0.28" r="0.9"><stop offset="0%" stopColor={light} /><stop offset="58%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></radialGradient>
+        <linearGradient id="spHook" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={light} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <linearGradient id="spBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#bfdbfe" /><stop offset="38%" stopColor="#3b82c4" /><stop offset="100%" stopColor="#123a5e" /></linearGradient>
+        <filter id="spBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
+      </defs>
+      <ellipse cx="60" cy="113" rx="42" ry="4.5" fill="#000" opacity="0.28" filter="url(#spBlur)" />
+      <path d="M38 57 Q14 52 15 28 Q16 7 38 7 Q57 8 55 30" fill="none" stroke={darker} strokeWidth="11" strokeLinecap="round" />
+      <path d="M38 57 Q14 52 15 28 Q16 7 38 7 Q57 8 55 30" fill="none" stroke="url(#spHook)" strokeWidth="8.6" strokeLinecap="round" />
+      <path d="M82 66 Q106 61 105 37 Q104 16 82 16 Q63 17 65 39" fill="none" stroke={darker} strokeWidth="11" strokeLinecap="round" />
+      <path d="M82 66 Q106 61 105 37 Q104 16 82 16 Q63 17 65 39" fill="none" stroke="url(#spHook)" strokeWidth="8.6" strokeLinecap="round" />
+      <path d="M20 34 Q20 13 38 11" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity="0.4" filter="url(#spBlur)" />
+      <path d="M100 43 Q100 22 82 20" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity="0.4" filter="url(#spBlur)" />
+      <rect x="44" y="44" width="11" height="15" rx="3" fill="url(#spBlue)" transform="rotate(38 49.5 51.5)" />
+      <rect x="65" y="53" width="11" height="15" rx="3" fill="url(#spBlue)" transform="rotate(-38 70.5 60.5)" />
+      <ellipse cx="61" cy="68" rx="7" ry="10" fill={darker} transform="rotate(38 61 68)" />
+      <ellipse cx="61" cy="68" rx="4" ry="7" fill={shade} transform="rotate(38 61 68)" />
+      <ellipse cx="104" cy="90" rx="7" ry="10" fill={darker} transform="rotate(-38 104 90)" />
+      <ellipse cx="104" cy="90" rx="4" ry="7" fill={shade} transform="rotate(-38 104 90)" />
+      <circle cx="38" cy="76" r="25" fill="url(#spBody)" />
+      <circle cx="82" cy="85" r="25" fill="url(#spBody)" />
+      <circle cx="38" cy="76" r="25" fill="none" stroke={darker} strokeWidth="1.4" opacity="0.8" />
+      <circle cx="82" cy="85" r="25" fill="none" stroke={darker} strokeWidth="1.4" opacity="0.8" />
+      <circle cx="38" cy="76" r="17.5" fill="url(#spFace)" />
+      <circle cx="82" cy="85" r="17.5" fill="url(#spFace)" />
+      <path d="M31 84 Q31 70 42 66 M39 88 Q39 74 50 70" fill="none" stroke="#7cc0f2" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M75 93 Q75 79 86 75 M83 97 Q83 83 94 79" fill="none" stroke="#7cc0f2" strokeWidth="3.2" strokeLinecap="round" />
+      <circle cx="53" cy="68" r="1.5" fill={darker} /><circle cx="56" cy="72" r="1.5" fill={darker} /><circle cx="58" cy="76" r="1.5" fill={darker} />
+      <circle cx="97" cy="77" r="1.5" fill={darker} /><circle cx="100" cy="81" r="1.5" fill={darker} /><circle cx="102" cy="85" r="1.5" fill={darker} />
+      <ellipse cx="28" cy="62" rx="10" ry="5" fill="#fff" opacity="0.42" transform="rotate(-28 28 62)" filter="url(#spBlur)" />
+      <ellipse cx="72" cy="71" rx="10" ry="5" fill="#fff" opacity="0.42" transform="rotate(-28 72 71)" filter="url(#spBlur)" />
+    </svg>
+  ) : design === 'speaker' ? (
+    <svg viewBox="0 0 140 96" className="w-24 h-16 sm:w-32 sm:h-[86px]" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.45))' }}>
+      <defs>
+        <linearGradient id="skBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={light} /><stop offset="26%" stopColor={colour} /><stop offset="72%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <linearGradient id="skTop" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={darker} /><stop offset="45%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <radialGradient id="skCone" cx="0.42" cy="0.38" r="0.85"><stop offset="0%" stopColor={light} /><stop offset="55%" stopColor={shade} /><stop offset="100%" stopColor="#05070a" /></radialGradient>
+        <linearGradient id="skRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#f0abfc" /><stop offset="30%" stopColor="#a855f7" /><stop offset="58%" stopColor="#2563eb" /><stop offset="82%" stopColor="#22d3ee" /><stop offset="100%" stopColor="#4ade80" /></linearGradient>
+        <pattern id="skMesh" width="4.4" height="4.4" patternUnits="userSpaceOnUse"><path d="M0 4.4 L4.4 0 M-1.1 1.1 L1.1 -1.1 M3.3 5.5 L5.5 3.3" stroke="#000" strokeWidth="1.05" opacity="0.42" /><path d="M0 0 L4.4 4.4 M-1.1 3.3 L1.1 5.5 M3.3 -1.1 L5.5 1.1" stroke="#fff" strokeWidth="0.65" opacity="0.2" /></pattern>
+        <clipPath id="skClip"><rect x="16" y="13" width="116" height="66" rx="30" /></clipPath>
+        <filter id="skBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.8" /></filter>
+      </defs>
+      <ellipse cx="74" cy="88" rx="58" ry="5" fill="#000" opacity="0.3" filter="url(#skBlur)" />
+      <rect x="16" y="13" width="116" height="66" rx="30" fill="url(#skBody)" />
+      <g clipPath="url(#skClip)">
+        <rect x="16" y="13" width="116" height="66" rx="30" fill="url(#skMesh)" />
+        <ellipse cx="74" cy="19" rx="52" ry="8" fill="#fff" opacity="0.2" filter="url(#skBlur)" />
+        <ellipse cx="74" cy="75" rx="54" ry="9" fill="#000" opacity="0.42" filter="url(#skBlur)" />
+        <path d="M118 18 Q132 30 132 46 Q132 62 118 74 Q126 46 118 18 Z" fill="#000" opacity="0.3" filter="url(#skBlur)" />
+        <path d="M34 20 Q78 12 122 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.35" filter="url(#skBlur)" />
+      </g>
+      <rect x="16" y="13" width="116" height="66" rx="30" fill="none" stroke={darker} strokeWidth="1.5" opacity="0.85" />
+      <ellipse cx="19" cy="46" rx="11" ry="29" fill={darker} />
+      <ellipse cx="19" cy="46" rx="8.6" ry="24.5" fill="none" stroke="url(#skRing)" strokeWidth="3.4" />
+      <ellipse cx="19" cy="46" rx="5.2" ry="17" fill="url(#skCone)" />
+      <path d="M14.5 28 Q12 46 15 63" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity="0.5" filter="url(#skBlur)" />
+      <path d="M43 17 Q82 11 116 19 Q121 20 119 25 Q117 30 108 29 L52 27 Q40 26 39 22 Q39 18 43 17 Z" fill="url(#skTop)" />
+      <circle cx="52" cy="22.5" r="4" fill="none" stroke={pale} strokeWidth="1.3" />
+      <path d="M52 19.6 L52 23" stroke={pale} strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M66 19 L66 26 M62.5 22.5 L69.5 22.5 M64 20 L68 25 M68 20 L64 25" stroke={pale} strokeWidth="1.15" strokeLinecap="round" />
+      <path d="M79 19.4 L86 22.8 L79 26.2 Z" fill={pale} />
+      <path d="M94 19.8 L94 25.8 M91 22.8 L97 22.8" stroke={pale} strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M104 22.8 L110 22.8" stroke={pale} strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="115" cy="21" r="1.15" fill="#60a5fa" />
+      <circle cx="119" cy="21.6" r="0.95" fill={pale} opacity="0.8" /><circle cx="122.5" cy="22.2" r="0.95" fill={pale} opacity="0.65" />
+      <rect x="42" y="78" width="10" height="4" rx="2" fill={darker} />
+      <rect x="100" y="78" width="10" height="4" rx="2" fill={darker} />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.4))' }}>
+      <defs>
+        <radialGradient id="wdBody" cx="0.3" cy="0.2" r="1"><stop offset="0%" stopColor="#ffffff" /><stop offset="40%" stopColor={hi} /><stop offset="74%" stopColor={colour} /><stop offset="100%" stopColor={deep} /></radialGradient>
+        <linearGradient id="wdPill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={hi} /><stop offset="55%" stopColor={colour} /><stop offset="100%" stopColor={shade} /></linearGradient>
+        <linearGradient id="wdMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#f3f4f6" /><stop offset="45%" stopColor="#9ca3af" /><stop offset="100%" stopColor="#374151" /></linearGradient>
+        <filter id="wdBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.5" /></filter>
+      </defs>
+      <ellipse cx="60" cy="114" rx="40" ry="4.5" fill="#000" opacity="0.24" filter="url(#wdBlur)" />
+      {[
+        'M28 82 Q10 48 34 28 Q62 6 88 24 Q108 40 92 60 Q74 80 48 70 Q26 61 34 42 Q42 24 66 28 Q88 32 84 50',
+        'M92 82 Q108 52 88 34 Q66 15 42 26 Q18 38 28 58 Q38 76 62 70',
+        'M70 58 Q58 72 44 74',
+      ].map((d, i) => (
+        <g key={i} fill="none" strokeLinecap="round">
+          <path d={d} stroke="#000" strokeWidth="4.6" opacity="0.22" transform="translate(1.4 2)" />
+          <path d={d} stroke={shade} strokeWidth="4.2" />
+          <path d={d} stroke={colour} strokeWidth="3.1" />
+          <path d={d} stroke="#fff" strokeWidth="1" opacity="0.65" transform="translate(-0.8 -0.9)" />
+        </g>
+      ))}
+      <rect x="70" y="12" width="36" height="10" rx="5" fill="url(#wdPill)" stroke={deep} strokeWidth="1" opacity="0.98" transform="rotate(16 88 17)" />
+      <path d="M76 17.5 L82 19.2" stroke={detail} strokeWidth="1.6" strokeLinecap="round" />
+      <text x="96" y="25" fontSize="9" fill={detail}>+</text>
+      <path d="M28 82 L26 94 M92 82 L94 94" stroke={shade} strokeWidth="6" strokeLinecap="round" />
+      <path d="M28 82 L26 94 M92 82 L94 94" stroke={colour} strokeWidth="4.4" strokeLinecap="round" />
+      <path d="M15 101 Q15 90 27 89 Q39 90 38 102 Q37 113 26 113 Q16 112 15 101 Z" fill="url(#wdBody)" stroke={deep} strokeWidth="1.1" />
+      <path d="M105 101 Q105 90 93 89 Q81 90 82 102 Q83 113 94 113 Q104 112 105 101 Z" fill="url(#wdBody)" stroke={deep} strokeWidth="1.1" />
+      <ellipse cx="29" cy="101" rx="3.4" ry="5.6" fill="#111827" />
+      <ellipse cx="91" cy="101" rx="3.4" ry="5.6" fill="#111827" />
+      <ellipse cx="21" cy="95" rx="5.5" ry="2.8" fill="#fff" opacity="0.8" transform="rotate(-24 21 95)" filter="url(#wdBlur)" />
+      <ellipse cx="99" cy="95" rx="5.5" ry="2.8" fill="#fff" opacity="0.8" transform="rotate(24 99 95)" filter="url(#wdBlur)" />
+      <rect x="42" y="70" width="21" height="9" rx="4" fill="url(#wdPill)" stroke={deep} strokeWidth="1" transform="rotate(-7 52 74)" />
+      <path d="M42 75 L27 77" stroke="url(#wdMetal)" strokeWidth="4.6" strokeLinecap="round" />
+      <path d="M35 73.6 L35 78.4 M30.5 74.2 L30.5 78.6" stroke="#1f2937" strokeWidth="1.5" />
+      <circle cx="26" cy="77" r="2.4" fill="url(#wdMetal)" />
+    </svg>
+  );
+
   const icon = (
-    <Widget3D className="block w-24 h-24 sm:w-28 sm:h-28" label={label}
-      rotX={persp.rotX} rotY={persp.rotY} viewW={122} viewH={122}
-      sceneKey={`sound-${design}-${colour}-${pattern}-${patternColour}`}
-      scene={() => soundScene(design, colour, pattern, patternColour)} />
+    <div className="relative inline-block">
+      {iconArt}
+      <PatternOverlay pattern={pattern} colour={patternColour}
+        clipPath={design === 'speaker' ? 'inset(12% 8% 12% 8% round 30px)' : 'ellipse(49% 49% at 50% 50%)'} />
+    </div>
   );
   return (
    <>
@@ -2876,15 +3714,15 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
         onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
         <SlidersHorizontal className="w-3 h-3" />
       </button>
-      {icon}
+      <PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>
       <PerspectiveHandle persp={persp} btn={btn} />
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
-      example={icon}
+      example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${t(`sound.design.${design}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
-      preset={{ iconId: 'sound', roomId, applyStyle, getStyle: () => ({ design, colour, custom, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth, rotX: Math.round(persp.rotXDeg), rotY: Math.round(persp.rotYDeg) } }) }}
+      preset={{ iconId: 'sound', roomId, applyStyle, getStyle: () => ({ design, colour, custom, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
