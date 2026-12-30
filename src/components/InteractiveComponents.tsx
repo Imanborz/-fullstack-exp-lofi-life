@@ -1705,7 +1705,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
 
 // --- Dhikr counter widget: poseable prayer beads / digital finger counter ---
 // The oval stone-bead style was removed at Iman's request. The beads
-// are a doll: 33 balls on a string plus a tail (imam bead, ornate cap,
+// are a doll: 27 balls on a string plus a tail (imam bead, ornate cap,
 // two chain ends with leaf charms), and EVERY part is its own body
 // part. In the settings window the example is draggable ball by ball;
 // neighbours follow fluidly through the string (chain constraints +
@@ -1760,11 +1760,18 @@ const DHIKR_EXAMPLES = [
   { ar: 'سبحان الله العظيم', tr: 'Subhan Allahil Azim' },
 ];
 
-// Pose nodes: 0-32 the balls, 33 imam bead, 34 cap, 35/36 chain end
-// beads, 37/38 leaf charms (the tail). Canvas is 190 x 160.
+// Pose nodes: the balls first, then imam bead, cap, two chain end
+// beads and two leaf charms (the tail). Canvas is 190 x 160. Six
+// balls were removed (33 -> 27) so the string fits the posing space.
 interface PoseNode { x: number; y: number }
-const DHIKR_BEADS = 33;
-const DHIKR_NODES = 39;
+const DHIKR_BEADS = 27;
+const DHIKR_IMAM = DHIKR_BEADS;
+const DHIKR_CAP = DHIKR_BEADS + 1;
+const DHIKR_END1 = DHIKR_BEADS + 2;
+const DHIKR_END2 = DHIKR_BEADS + 3;
+const DHIKR_LEAF1 = DHIKR_BEADS + 4;
+const DHIKR_LEAF2 = DHIKR_BEADS + 5;
+const DHIKR_NODES = DHIKR_BEADS + 6;
 type DhikrPoseKind = 'draped' | 'hanging' | 'lying';
 const dhikrDefaultPose = (kind: DhikrPoseKind): { nodes: PoseNode[]; loop: boolean } => {
   const beads: PoseNode[] = [];
@@ -1772,7 +1779,7 @@ const dhikrDefaultPose = (kind: DhikrPoseKind): { nodes: PoseNode[]; loop: boole
     // S-curve lying across a surface, tail hanging off the right end
     for (let i = 0; i < DHIKR_BEADS; i++) {
       const f = i / (DHIKR_BEADS - 1);
-      beads.push({ x: 14 + f * 144, y: 58 + 40 * Math.sin(f * Math.PI * 2.6 - 0.4) + f * 10 });
+      beads.push({ x: 20 + f * 124, y: 58 + 36 * Math.sin(f * Math.PI * 2.6 - 0.4) + f * 10 });
     }
     const end = beads[DHIKR_BEADS - 1];
     return { loop: false, nodes: [...beads,
@@ -1783,8 +1790,8 @@ const dhikrDefaultPose = (kind: DhikrPoseKind): { nodes: PoseNode[]; loop: boole
   // Draped loop (like Iman's photos: part lying higher, the rest
   // falling with gravity, tail hanging from the low junction) or a
   // hanging loop seen from the front.
-  const cx = kind === 'draped' ? 96 : 95, cy = kind === 'draped' ? 56 : 48;
-  const rx = kind === 'draped' ? 72 : 50, ry = kind === 'draped' ? 40 : 44;
+  const cx = 95, cy = kind === 'draped' ? 54 : 48;
+  const rx = kind === 'draped' ? 62 : 44, ry = kind === 'draped' ? 36 : 40;
   const rot = kind === 'draped' ? -17 * Math.PI / 180 : 0;
   const start = kind === 'draped' ? 2.0 : Math.PI / 2;
   for (let i = 0; i < DHIKR_BEADS; i++) {
@@ -1802,7 +1809,7 @@ const dhikrEdges = (loop: boolean): [number, number][] => {
   const edges: [number, number][] = [];
   for (let i = 0; i < DHIKR_BEADS - 1; i++) edges.push([i, i + 1]);
   if (loop) edges.push([DHIKR_BEADS - 1, 0]);
-  edges.push([0, 33], [DHIKR_BEADS - 1, 33], [33, 34], [34, 35], [34, 36], [35, 37], [36, 38]);
+  edges.push([0, DHIKR_IMAM], [DHIKR_BEADS - 1, DHIKR_IMAM], [DHIKR_IMAM, DHIKR_CAP], [DHIKR_CAP, DHIKR_END1], [DHIKR_CAP, DHIKR_END2], [DHIKR_END1, DHIKR_LEAF1], [DHIKR_END2, DHIKR_LEAF2]);
   return edges;
 };
 const clampNode = (n: PoseNode): PoseNode => ({
@@ -1840,9 +1847,20 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
   const [tasselColour, setTasselColour] = useState<string>(() => hex(load().tasselColour, '#dc2626'));
   const [pose, setPose] = useState<PoseNode[]>(() => {
     const v = load();
-    if (Array.isArray(v.pose) && v.pose.length === DHIKR_NODES
-      && v.pose.every((n: PoseNode) => n && Number.isFinite(n.x) && Number.isFinite(n.y))) {
+    const valid = Array.isArray(v.pose)
+      && v.pose.every((n: PoseNode) => n && Number.isFinite(n.x) && Number.isFinite(n.y));
+    if (valid && v.pose.length === DHIKR_NODES) {
       return v.pose.map((n: PoseNode) => clampNode(n));
+    }
+    if (valid && v.pose.length === 39) {
+      // Migrate a saved 33-ball pose: drop six balls evenly along the
+      // string, keep the tail and the arrangement, and shrink it a
+      // little towards the middle so it fits the posing space.
+      const beads = Array.from({ length: DHIKR_BEADS }, (_, i) =>
+        v.pose[Math.round(i * 32 / (DHIKR_BEADS - 1))]);
+      return [...beads, ...v.pose.slice(33)].map((n: PoseNode) => clampNode({
+        x: 95 + (n.x - 95) * 0.86, y: 78 + (n.y - 78) * 0.86,
+      }));
     }
     return dhikrDefaultPose('draped').nodes;
   });
@@ -2106,7 +2124,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
   };
   const poseSvg = (variant: string, editor: boolean) => {
     const beads = pose.slice(0, DHIKR_BEADS);
-    const imam = pose[33], cap = pose[34];
+    const imam = pose[DHIKR_IMAM], cap = pose[DHIKR_CAP];
     const angleTo = (a: PoseNode, b: PoseNode) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
     const leaf = (pt: PoseNode, from: PoseNode, i: number) => (
       <g key={i} transform={`rotate(${angleTo(from, pt) - 90} ${pt.x} ${pt.y})`}>
@@ -2129,7 +2147,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
         <path d={stringPath(beads, poseLoop)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
         <path d={stringPath([beads[0], imam, ...(extras === 'none' ? [] : [cap])], false)} fill="none" stroke={`url(#dh-${variant}-metal)`} strokeWidth="2" />
         <path d={stringPath([beads[DHIKR_BEADS - 1], imam], false)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
-        {extras !== 'none' && [35, 36].map(endIdx => (
+        {extras !== 'none' && [DHIKR_END1, DHIKR_END2].map(endIdx => (
           <path key={endIdx}
             d={stringPath(extras === 'feather-no-balls' ? [cap, pose[endIdx + 2]]
               : extras === 'balls' || extras === 'strings' ? [cap, pose[endIdx]]
@@ -2138,8 +2156,8 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
         ))}
         {extras === 'strings' && [-7, -3.5, 0, 3.5, 7].map((dx, k) => (
           <path key={`strand-${k}`}
-            d={stringPath([cap, { x: (pose[35].x + pose[36].x) / 2 + dx, y: (pose[35].y + pose[36].y) / 2 + 4 },
-              { x: (k < 3 ? pose[35].x : pose[36].x) + dx * 0.7, y: Math.max(pose[35].y, pose[36].y) + 12 }], false)}
+            d={stringPath([cap, { x: (pose[DHIKR_END1].x + pose[DHIKR_END2].x) / 2 + dx, y: (pose[DHIKR_END1].y + pose[DHIKR_END2].y) / 2 + 4 },
+              { x: (k < 3 ? pose[DHIKR_END1].x : pose[DHIKR_END2].x) + dx * 0.7, y: Math.max(pose[DHIKR_END1].y, pose[DHIKR_END2].y) + 12 }], false)}
             fill="none" stroke={mix(extraColour, 0, 0.15)} strokeWidth="1.5" strokeLinecap="round" opacity="0.9" />
         ))}
         {/* the balls, each its own body part */}
@@ -2161,16 +2179,16 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
           <circle cx={cap.x} cy={cap.y} r="1.3" fill={holder === 'gold' ? '#7c4a03' : '#565d68'} />
         </g>
         )}
-        {(extras === 'feather' || extras === 'balls') && ball(pose[35], 4.6, 35, variant, true)}
-        {(extras === 'feather' || extras === 'balls') && ball(pose[36], 4.6, 36, variant, true)}
-        {(extras === 'feather' || extras === 'feather-no-balls') && leaf(pose[37], extras === 'feather' ? pose[35] : cap, 37)}
-        {(extras === 'feather' || extras === 'feather-no-balls') && leaf(pose[38], extras === 'feather' ? pose[36] : cap, 38)}
+        {(extras === 'feather' || extras === 'balls') && ball(pose[DHIKR_END1], 4.6, DHIKR_END1, variant, true)}
+        {(extras === 'feather' || extras === 'balls') && ball(pose[DHIKR_END2], 4.6, DHIKR_END2, variant, true)}
+        {(extras === 'feather' || extras === 'feather-no-balls') && leaf(pose[DHIKR_LEAF1], extras === 'feather' ? pose[DHIKR_END1] : cap, DHIKR_LEAF1)}
+        {(extras === 'feather' || extras === 'feather-no-balls') && leaf(pose[DHIKR_LEAF2], extras === 'feather' ? pose[DHIKR_END2] : cap, DHIKR_LEAF2)}
         {/* draggable handles in the settings example: every ball and
             every tail part can be grabbed and positioned */}
         {editor && pose.map((pt, i) => {
-          if (extras === 'none' && i >= 34) return null;
-          if ((extras === 'strings' || extras === 'balls') && i >= 37) return null;
-          if (extras === 'feather-no-balls' && (i === 35 || i === 36)) return null;
+          if (extras === 'none' && i >= DHIKR_CAP) return null;
+          if ((extras === 'strings' || extras === 'balls') && i >= DHIKR_LEAF1) return null;
+          if (extras === 'feather-no-balls' && (i === DHIKR_END1 || i === DHIKR_END2)) return null;
           return (
           <circle key={`hit-${i}`} cx={pt.x} cy={pt.y} r="8.5" fill="transparent"
             tabIndex={0} role="button"
