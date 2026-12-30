@@ -1734,6 +1734,21 @@ const DHIKR_MATERIAL_PATTERNS: Record<DhikrMaterial, DhikrPattern> = {
 type DhikrExtras = 'feather' | 'strings' | 'balls' | 'feather-no-balls' | 'none';
 const DHIKR_EXTRAS: DhikrExtras[] = ['feather', 'strings', 'balls', 'feather-no-balls', 'none'];
 type DhikrHolder = 'gold' | 'silver';
+// Digital counter styles from Iman's photos: diamond/pearl frame,
+// coloured rim+buttons with black inside, one-colour with different
+// shade buttons (+ strap), phone with separate interface colour,
+// smart ring with counter / plain ring without, handheld with tassel.
+type DhikrDigitalStyle = 'diamond' | 'colour-buttons' | 'same-colour' | 'phone' | 'ring' | 'ring-plain' | 'handheld';
+const DHIKR_DIGITAL_STYLES: DhikrDigitalStyle[] = ['diamond', 'colour-buttons', 'same-colour', 'phone', 'ring', 'ring-plain', 'handheld'];
+const DHIKR_DIGITAL_DEFAULTS: Record<DhikrDigitalStyle, { colour: string; extra: string; iface: string; tassel: string }> = {
+  diamond: { colour: '#f8f3e7', extra: '#d4af37', iface: '#111111', tassel: '#d4af37' },
+  'colour-buttons': { colour: '#06b6d4', extra: '#06b6d4', iface: '#111111', tassel: '#06b6d4' },
+  'same-colour': { colour: '#0ea5e9', extra: '#0369a1', iface: '#111111', tassel: '#0ea5e9' },
+  phone: { colour: '#111827', extra: '#22d3ee', iface: '#22d3ee', tassel: '#22d3ee' },
+  ring: { colour: '#111111', extra: '#d4af37', iface: '#111111', tassel: '#d4af37' },
+  'ring-plain': { colour: '#b76e79', extra: '#f9a8d4', iface: '#111111', tassel: '#b76e79' },
+  handheld: { colour: '#7f1d1d', extra: '#dc2626', iface: '#111111', tassel: '#dc2626' },
+};
 const DHIKR_EXAMPLES = [
   { ar: 'سبحان الله', tr: 'Subhan Allah' },
   { ar: 'الحمد لله', tr: 'Alhamdu-lil-lah' },
@@ -1819,6 +1834,10 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
   const [extras, setExtras] = useState<DhikrExtras>(() => { const v = load(); return DHIKR_EXTRAS.includes(v.extras) ? v.extras : 'feather'; });
   const [extraColour, setExtraColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.extraColour || '') ? v.extraColour : '#15803d'; });
   const [holder, setHolder] = useState<DhikrHolder>(() => load().holder === 'gold' ? 'gold' : 'silver');
+  const [digitalStyle, setDigitalStyle] = useState<DhikrDigitalStyle>(() => { const v = load(); return DHIKR_DIGITAL_STYLES.includes(v.digitalStyle) ? v.digitalStyle : 'colour-buttons'; });
+  const hex = (v: unknown, fb: string) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : fb;
+  const [interfaceColour, setInterfaceColour] = useState<string>(() => hex(load().interfaceColour, '#22d3ee'));
+  const [tasselColour, setTasselColour] = useState<string>(() => hex(load().tasselColour, '#dc2626'));
   const [pose, setPose] = useState<PoseNode[]>(() => {
     const v = load();
     if (Array.isArray(v.pose) && v.pose.length === DHIKR_NODES
@@ -1837,7 +1856,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
   const saveAll = (patch: Record<string, unknown>) => {
     try {
       localStorage.setItem(key, JSON.stringify({
-        design, colour, custom, pattern, patternColour, material, extras, extraColour, holder, pose, poseLoop, count, record, ...patch,
+        design, colour, custom, pattern, patternColour, material, extras, extraColour, holder, digitalStyle, interfaceColour, tasselColour, pose, poseLoop, count, record, ...patch,
       }));
     } catch { /* ignore */ }
   };
@@ -1858,6 +1877,16 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
   const pickExtras = (ex: DhikrExtras) => { setExtras(ex); saveAll({ extras: ex }); };
   const pickExtraColour = (c: string) => { setExtraColour(c); saveAll({ extraColour: c }); };
   const pickHolder = (h: DhikrHolder) => { setHolder(h); saveAll({ holder: h }); };
+  const pickDigitalStyle = (st: DhikrDigitalStyle) => {
+    const d = DHIKR_DIGITAL_DEFAULTS[st];
+    // Switching style shows that style's photo colours; colours can
+    // then be changed separately in B (body/buttons/interface/tassel).
+    setDigitalStyle(st); setColour(d.colour); setExtraColour(d.extra);
+    setInterfaceColour(d.iface); setTasselColour(d.tassel); setCustom(true);
+    saveAll({ digitalStyle: st, colour: d.colour, extraColour: d.extra, interfaceColour: d.iface, tasselColour: d.tassel, custom: true });
+  };
+  const pickInterfaceColour = (c: string) => { setInterfaceColour(c); saveAll({ interfaceColour: c }); };
+  const pickTasselColour = (c: string) => { setTasselColour(c); saveAll({ tasselColour: c }); };
   const pickPosePreset = (kind: DhikrPoseKind) => {
     const next = dhikrDefaultPose(kind);
     setPose(next.nodes); setPoseLoop(next.loop);
@@ -2156,25 +2185,133 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
       </svg>
     );
   };
-  const digitalIcon = (variant: string) => (
+  const digitalIcon = (variant: string) => {
+    // Hard object: no fluid posing, only the shared perspective
+    // changer (above/behind/left/right + depth) like the prayer mat.
+    const lcd = (x: number, y: number, w: number, h: number, fs = 15) => (
+      <g><rect x={x} y={y} width={w} height={h} rx="3" fill="#cfe3d2" stroke="#000" strokeOpacity="0.35" />
+      <text x={x + w - 4} y={y + h - 4} textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize={fs} fill="#1a2b1e">{count}</text></g>
+    );
+    const bodyPath = "M14 6 Q40 -2 66 6 Q78 10 76 44 Q74 78 58 88 Q40 96 22 88 Q6 78 4 44 Q2 10 14 6 Z";
+    const innerPath = "M16 12 Q40 6 64 12 Q72 16 70 44 Q68 72 55 81 Q40 88 25 81 Q12 72 10 44 Q8 16 16 12 Z";
+    let vb = '0 0 80 96', cls = 'w-14 h-[68px] sm:w-[72px] sm:h-[86px] drop-shadow-lg', art: React.ReactNode = null;
+    if (digitalStyle === 'diamond') {
+      // Pearl + diamond frame around a tally counter (image 1)
+      const gems: React.ReactNode[] = [];
+      for (let i = 0; i < 22; i++) {
+        const a = i / 22 * Math.PI * 2;
+        const gx = 40 + Math.cos(a) * 34, gy = 48 + Math.sin(a) * 43;
+        gems.push(i % 2 === 0
+          ? <circle key={i} cx={gx} cy={gy} r="4.6" fill="#fff8ec" stroke="#d8c9a3" />
+          : <path key={i} d={`M${gx} ${gy - 4} L${gx + 3.4} ${gy} L${gx} ${gy + 4} L${gx - 3.4} ${gy} Z`} fill="#e0f2fe" stroke={extraColour} strokeWidth="0.8" />);
+      }
+      art = (<>
+        <path d={bodyPath} fill={colour} stroke={extraColour} strokeWidth="2.5" />
+        <path d={innerPath} fill="#1c1917" />
+        {gems}
+        <text x="40" y="17" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">TALLY COUNTER</text>
+        {lcd(19, 20, 42, 19, 15)}
+        <text x="40" y="49" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">COUNT&nbsp;&nbsp;RESET</text>
+        <circle cx="40" cy="66" r="12" fill="none" stroke={extraColour} strokeWidth="2" strokeDasharray="3 2.4" />
+        <circle cx="40" cy="66" r="8" fill={extraColour} stroke="#fff7d6" strokeWidth="1.5" />
+        <circle cx="58" cy="57" r="4" fill="#e5e7eb" stroke={extraColour} />
+      </>);
+    } else if (digitalStyle === 'same-colour') {
+      // All one colour, buttons a different shade of it, clear strap (image 3)
+      vb = '0 0 80 128'; cls = 'w-12 h-[78px] sm:w-[62px] sm:h-[99px] drop-shadow-lg';
+      art = (<>
+        <rect x="31" y="0" width="18" height="34" rx="8" fill="#ffffff" opacity="0.45" stroke="#cbd5e1" />
+        <rect x="31" y="94" width="18" height="34" rx="8" fill="#ffffff" opacity="0.45" stroke="#cbd5e1" />
+        {[8, 18, 28, 102, 112, 122].map(y => <circle key={y} cx="40" cy={y} r="2.4" fill="#fff" opacity="0.8" />)}
+        <g transform="translate(0 16)">
+          <path d={bodyPath} fill={colour} stroke={deep} strokeWidth="2" />
+          <path d={innerPath} fill={mix(colour, 0, 0.72)} />
+          <text x="40" y="17" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">TALLY COUNTER</text>
+          {lcd(19, 20, 42, 19, 15)}
+          <text x="40" y="49" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">COUNT&nbsp;&nbsp;RESET</text>
+          <circle cx="40" cy="67" r="11" fill={extraColour} stroke={mix(extraColour, 255, 0.55)} strokeWidth="2" />
+          <ellipse cx="36" cy="62" rx="4" ry="2.4" fill="#fff" opacity="0.75" transform="rotate(-25 36 62)" />
+          <circle cx="59" cy="58" r="4.4" fill={extraColour} stroke={mix(extraColour, 255, 0.55)} />
+        </g>
+      </>);
+    } else if (digitalStyle === 'phone') {
+      // Phone body colour separate from interface/counter colour (image 4)
+      vb = '0 0 72 124'; cls = 'w-11 h-[76px] sm:w-[58px] sm:h-[100px] drop-shadow-lg';
+      art = (<>
+        <rect x="4" y="2" width="64" height="120" rx="11" fill={colour} stroke={mix(colour, 255, 0.35)} strokeWidth="2" />
+        <rect x="9" y="9" width="54" height="106" rx="7" fill="#0b1220" />
+        <rect x="9" y="9" width="54" height="13" rx="7" fill={interfaceColour} />
+        <circle cx="18" cy="15.5" r="3" fill="#0b1220" opacity="0.65" />
+        <circle cx="36" cy="62" r="25" fill={interfaceColour} />
+        <circle cx="36" cy="62" r="25" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="118 40" transform="rotate(-90 36 62)" />
+        <text x="36" y="70" textAnchor="middle" fontFamily="monospace" fontWeight="bold" fontSize={count > 999 ? 15 : 21} fill="#0b1220">{count}</text>
+        <text x="36" y="99" textAnchor="middle" fontSize="7" fontWeight="bold" fill="#e5e7eb">{t('dhikr.count').toUpperCase()}</text>
+        <circle cx="36" cy="108" r="2.6" fill="#e5e7eb" opacity="0.8" />
+      </>);
+    } else if (digitalStyle === 'ring' || digitalStyle === 'ring-plain') {
+      // Smart ring with counter display, or plain ring, no counter (image 5)
+      vb = '0 0 100 100'; cls = 'w-[72px] h-[72px] sm:w-[92px] sm:h-[92px] drop-shadow-lg';
+      const plain = digitalStyle === 'ring-plain';
+      art = (<>
+        <circle cx="50" cy="54" r="38" fill="none" stroke={colour} strokeWidth="15" />
+        <circle cx="50" cy="54" r="38" fill="none" stroke={mix(colour, 255, 0.45)} strokeWidth="15" strokeDasharray="70 170" transform="rotate(115 50 54)" opacity="0.75" />
+        <circle cx="50" cy="54" r="30.5" fill="none" stroke={mix(colour, 0, 0.45)} strokeWidth="1.6" />
+        <circle cx="50" cy="54" r="45.5" fill="none" stroke={mix(colour, 0, 0.45)} strokeWidth="1.6" />
+        {plain ? (<>
+          {[0, 1, 2, 3, 4, 5, 6].map(i => {
+            const a = (-115 + i * 22) * Math.PI / 180;
+            const gx = 50 + Math.cos(a) * 38, gy = 54 + Math.sin(a) * 38;
+            return <path key={i} d={`M${gx} ${gy - 4.6} L${gx + 3.6} ${gy} L${gx} ${gy + 4.6} L${gx - 3.6} ${gy} Z`} fill={extraColour} stroke="#fff" strokeWidth="0.7" />;
+          })}
+        </>) : (<>
+          <rect x="24" y="7" width="52" height="20" rx="9" fill="#050505" stroke={extraColour} strokeWidth="1.6" />
+          <text x="62" y="21.5" textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize="13" fill="#f8fafc">{count}</text>
+          <circle cx="69" cy="17" r="3.4" fill="none" stroke={extraColour} strokeWidth="1.4" />
+        </>)}
+      </>);
+    } else if (digitalStyle === 'handheld') {
+      // Long handheld counter, tassel/feather its own colour (image 6)
+      vb = '0 0 64 150'; cls = 'w-10 h-[94px] sm:w-[52px] sm:h-[122px] drop-shadow-lg';
+      art = (<>
+        <path d="M18 4 Q32 -2 46 4 Q52 8 50 34 Q48 74 42 92 Q32 99 22 92 Q16 74 14 34 Q12 8 18 4 Z" fill={colour} stroke={deep} strokeWidth="2" />
+        <path d="M20 9 Q32 5 44 9 Q48 13 46 32 Q45 48 32 50 Q19 48 18 32 Q16 13 20 9 Z" fill="#111" />
+        {lcd(21, 13, 22, 15, 11)}
+        <circle cx="25" cy="38" r="3.6" fill={extraColour} /><circle cx="39" cy="38" r="3.6" fill={extraColour} />
+        <circle cx="32" cy="58" r="7.5" fill={extraColour} stroke={mix(extraColour, 255, 0.5)} strokeWidth="1.5" />
+        <circle cx="32" cy="76" r="5.4" fill={mix(colour, 255, 0.22)} stroke={deep} />
+        <path d="M32 96 L32 104" stroke={tasselColour} strokeWidth="2.4" />
+        <rect x="26" y="104" width="12" height="9" rx="3" fill={tasselColour} stroke={mix(tasselColour, 0, 0.4)} />
+        {[-11, -7.5, -4, 0, 4, 7.5, 11].map((dx, i) => (
+          <path key={i} d={`M32 113 Q${32 + dx * 0.55} 130 ${32 + dx} 147`} fill="none"
+            stroke={i % 2 ? mix(tasselColour, 0, 0.22) : tasselColour} strokeWidth="2.5" strokeLinecap="round" />
+        ))}
+      </>);
+    } else {
+      // Colour rim + colour buttons, inside always black (image 2)
+      art = (<>
+        <path d={bodyPath} fill={colour} stroke={deep} strokeWidth="2" />
+        <path d={innerPath} fill="#111" />
+        {lcd(18, 18, 44, 20, 16)}
+        <text x="25" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">RESET</text>
+        <text x="55" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">LED</text>
+        <circle cx="25" cy="56" r="4.5" fill={extraColour} stroke={mix(extraColour, 255, 0.5)} />
+        <circle cx="55" cy="56" r="4.5" fill={extraColour} stroke={mix(extraColour, 255, 0.5)} />
+        <circle cx="40" cy="68" r="10.5" fill={extraColour} stroke={mix(extraColour, 255, 0.55)} strokeWidth="1.6" />
+        <ellipse cx="36" cy="63" rx="3.6" ry="2.1" fill="#fff" opacity="0.8" transform="rotate(-25 36 63)" />
+        <text x="40" y="87" textAnchor="middle" fontSize="7" fontWeight="bold" fill="#fff">COUNT</text>
+      </>);
+    }
+    return (
     <div className="relative inline-block">
-      <svg viewBox="0 0 80 96" className="w-14 h-[68px] sm:w-[72px] sm:h-[86px] drop-shadow-lg" role="img" aria-label={t('dhikr.tooltip')}>
+      <svg viewBox={vb} className={cls} role="img" aria-label={t('dhikr.tooltip')}>
         {beadDefs(variant)}
-        <path d="M14 6 Q40 -2 66 6 Q78 10 76 44 Q74 78 58 88 Q40 96 22 88 Q6 78 4 44 Q2 10 14 6 Z" fill={colour} stroke={deep} strokeWidth="2" />
-        <path d="M16 12 Q40 6 64 12 Q72 16 70 44 Q68 72 55 81 Q40 88 25 81 Q12 72 10 44 Q8 16 16 12 Z" fill="#111" />
-        <rect x="18" y="18" width="44" height="20" rx="3" fill="#cfe3d2" />
-        <text x="58" y="34" textAnchor="end" fontFamily="monospace" fontWeight="bold" fontSize="16" fill="#1a2b1e">{count}</text>
-        <text x="26" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">RESET</text>
-        <text x="54" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">RECORD</text>
-        <circle cx="26" cy="55" r="4.5" fill={light} stroke={deep} />
-        <circle cx="54" cy="55" r="4.5" fill={light} stroke={deep} />
-        <circle cx="40" cy="66" r="10" fill={colour} stroke={light} strokeWidth="1.5" />
-        <text x="40" y="86" textAnchor="middle" fontSize="7" fill="#fff">COUNT</text>
+        {art}
       </svg>
       <PatternOverlay pattern={pattern === 'plain' ? 'none' : pattern === 'wood' ? 'waves' : pattern === 'marble' ? 'waves' : pattern === 'stripes' ? 'diagonal' : pattern}
         colour={patternColour} clipPath="polygon(12% 5%, 88% 5%, 96% 50%, 82% 93%, 18% 93%, 4% 50%)" />
     </div>
-  );
+    );
+  };
   const icon = design === 'digital' ? digitalIcon('room') : poseSvg('room', false);
   // Settings example: the beads themselves, draggable ball by ball on a
   // surface with a shelf line, so a drape over an edge can be posed.
@@ -2242,7 +2379,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={example}
-      caption={`${t(`dhikr.design.${design}`)}${design === 'beads' ? ` · ${t(`dhikr.material.${material}`)}` : ''}\n${t(`dhikr.pattern.${pattern}`)}${design === 'beads' ? `\n${t('dhikr.pose.hint')}` : ''}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
+      caption={`${t(`dhikr.design.${design}`)}${design === 'beads' ? ` · ${t(`dhikr.material.${material}`)}` : ` · ${t(`dhikr.digital.${digitalStyle}`)}`}\n${t(`dhikr.pattern.${pattern}`)}${design === 'beads' ? `\n${t('dhikr.pose.hint')}` : ''}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
       sections={[
         { kind: 'patterns', children: (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -2263,9 +2400,19 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
         ) },
         { kind: 'colors', children: (
           <div className="space-y-5">
-            <ColourSwatches label={t('dhikr.colour.balls')} value={colour} onPick={pickColour} />
-            <ColourSwatches label={t('dhikr.colour.extras')} value={extraColour} onPick={pickExtraColour} />
+            <ColourSwatches label={t(design === 'beads' ? 'dhikr.colour.balls'
+              : digitalStyle === 'phone' ? 'dhikr.colour.phone'
+              : digitalStyle === 'ring' || digitalStyle === 'ring-plain' ? 'dhikr.colour.ring' : 'dhikr.colour.body')}
+              value={colour} onPick={pickColour} />
+            <ColourSwatches label={t(design === 'beads' ? 'dhikr.colour.extras' : 'dhikr.colour.buttons')} value={extraColour} onPick={pickExtraColour} />
+            {design === 'digital' && digitalStyle === 'phone' && (
+              <ColourSwatches label={t('dhikr.colour.interface')} value={interfaceColour} onPick={pickInterfaceColour} />
+            )}
+            {design === 'digital' && digitalStyle === 'handheld' && (
+              <ColourSwatches label={t('dhikr.colour.tassel')} value={tasselColour} onPick={pickTasselColour} />
+            )}
             <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} onPick={pickPatternColour} />
+            {design === 'beads' && (
             <div>
               <div className="mb-2 text-sm font-medium text-white">{t('dhikr.holder')}</div>
               <div className="flex gap-2">
@@ -2279,6 +2426,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
                 ))}
               </div>
             </div>
+            )}
           </div>
         ) },
         { kind: 'styles', children: (
@@ -2286,6 +2434,14 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
             <StyleOptions options={DHIKR_CYCLE.map(d => ({
               id: d, label: t(`dhikr.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
             }))} />
+            {design === 'digital' && (
+              <div>
+                <div className="mb-2 text-sm font-medium text-white">{t('dhikr.digital.style')}</div>
+                <StyleOptions options={DHIKR_DIGITAL_STYLES.map(st => ({
+                  id: st, label: t(`dhikr.digital.${st}`), selected: digitalStyle === st, onPick: () => pickDigitalStyle(st),
+                }))} />
+              </div>
+            )}
             {design === 'beads' && (
               <div>
                 <div className="mb-2 text-sm font-medium text-white">{t('dhikr.material')}</div>
@@ -2333,13 +2489,13 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
                 </div>
                 <div className="flex items-center justify-between mt-1 px-1">
                   <button type="button" aria-label={t('dhikr.reset')} onClick={reset}
-                    className="w-9 h-9 rounded-full cursor-pointer border border-white/30" style={{ background: light }} />
+                    className="w-9 h-9 rounded-full cursor-pointer border border-white/30"                      style={{ background: extraColour }} />
                   <button type="button" aria-label={t('dhikr.record')} onClick={() => setShowRecord(v => !v)}
-                    className="w-9 h-9 rounded-full cursor-pointer border border-white/30" style={{ background: light }} />
+                    className="w-9 h-9 rounded-full cursor-pointer border border-white/30" style={{ background: extraColour }} />
                 </div>
                 <button type="button" aria-label={t('dhikr.count')} onClick={increment}
                   className="mx-auto mt-2 block w-20 h-20 rounded-full cursor-pointer border-2 active:scale-95 transition-transform"
-                  style={{ background: `radial-gradient(circle at 35% 30%, ${light}, ${colour} 60%, ${deep})`, borderColor: light }} />
+                  style={{ background: `radial-gradient(circle at 35% 30%, ${mix(digitalStyle === 'phone' ? interfaceColour : extraColour, 255, 0.45)}, ${digitalStyle === 'phone' ? interfaceColour : extraColour} 60%, ${mix(digitalStyle === 'phone' ? interfaceColour : extraColour, 0, 0.35)})`, borderColor: light }} />
                 <div className="text-center text-white text-xs font-semibold mt-1">{t('dhikr.count').toUpperCase()}</div>
               </div>
             </div>
