@@ -1894,10 +1894,12 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
 // The oval stone-bead style was removed at Iman's request. The beads
 // are a doll: 27 balls on a string plus a tail (imam bead, ornate cap,
 // two chain ends with leaf charms), and EVERY part is its own body
-// part. In the settings window the example is draggable ball by ball,
-// and ONLY the held part moves: no ball or extra ever moves unless
-// it is dragged itself. The pose stays exactly as left, in the room
-// and after refresh, until it is rearranged.
+// part. In the settings window the example is draggable ball by ball
+// with a fluid follow (near parts move with the held part, far parts
+// lag and sag). The strings / long tassel act like spaghetti, not a
+// hard stick: drag from the top and they hang below, push them into
+// a wall and they bend along it. The pose stays as left on release,
+// in the room and after refresh, until it is rearranged.
 type DhikrDesign = 'beads' | 'digital';
 const DHIKR_CYCLE: DhikrDesign[] = ['beads', 'digital'];
 const DHIKR_DEFAULTS: Record<DhikrDesign, string> = { beads: '#15803d', digital: '#1d4ed8' };
@@ -1970,6 +1972,77 @@ const DHIKR_SPACING = 10.4;
 const clampNode = (n: PoseNode): PoseNode => ({
   x: Math.min(176, Math.max(14, n.x)), y: Math.min(144, Math.max(10, n.y)),
 });
+// Walls of the 190 x 160 posing canvas for rendered cord: strands
+// may reach nearer the edge than the pose nodes themselves, and
+// when they hit a wall they bend / pile along it instead of poking
+// through or staying a rigid straight line.
+const clampWall = (n: PoseNode): PoseNode => ({
+  x: Math.min(186, Math.max(4, n.x)), y: Math.min(156, Math.max(4, n.y)),
+});
+// Smooth curve through points (Catmull-Rom -> cubic Bezier).
+const smoothPath = (pts: PoseNode[]): string => {
+  if (pts.length < 2) return '';
+  if (pts.length === 2) return `M${pts[0].x} ${pts[0].y} L${pts[1].x} ${pts[1].y}`;
+  let d = `M${pts[0].x} ${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    d += ` C${p1.x + (p2.x - p0.x) / 6} ${p1.y + (p2.y - p0.y) / 6} ${p2.x - (p3.x - p1.x) / 6} ${p2.y - (p3.y - p1.y) / 6} ${p2.x} ${p2.y}`;
+  }
+  return d;
+};
+// A length of cord between two pinned ends, simulated like cooked
+// spaghetti: it has a little slack, gravity pulls the middle down
+// so it hangs / drapes instead of staying a hard straight stick,
+// a light bending stiffness keeps it smooth, and the canvas walls
+// stop it so it bends along the wall when pushed into one. Drag
+// the top end and the cord hangs below it; drag the far end up to
+// the upper left and the cord sags down and back up to it.
+const ropePoints = (a: PoseNode, b: PoseNode, slack = 1.16, segments = 16): PoseNode[] => {
+  const dist = Math.hypot(b.x - a.x, b.y - a.y);
+  if (dist < 1) return [a, b];
+  // A cord already hanging straight down is taut: almost no slack.
+  // The more sideways it is held, the more it can drape.
+  const horiz = Math.abs(b.x - a.x) / dist;
+  const rest = dist / segments * (1 + (slack - 1) * (0.15 + 0.85 * horiz));
+  const pts: PoseNode[] = [];
+  for (let i = 0; i <= segments; i++) {
+    pts.push({ x: a.x + (b.x - a.x) * i / segments, y: a.y + (b.y - a.y) * i / segments });
+  }
+  for (let iter = 0; iter < 90; iter++) {
+    for (let i = 1; i < segments; i++) {
+      pts[i].y += 0.16; // gravity
+      const mx = (pts[i - 1].x + pts[i + 1].x) / 2, my = (pts[i - 1].y + pts[i + 1].y) / 2;
+      pts[i].x += (mx - pts[i].x) * 0.12; // bending stiffness
+      pts[i].y += (my - pts[i].y) * 0.12;
+      pts[i] = clampWall(pts[i]);
+    }
+    for (let i = 0; i < segments; i++) {
+      const p = pts[i], q = pts[i + 1];
+      let vx = q.x - p.x, vy = q.y - p.y;
+      const len = Math.hypot(vx, vy) || 0.001;
+      const diff = (len - rest) / len;
+      vx *= diff; vy *= diff;
+      const wa = i === 0 ? 0 : i === segments - 1 ? 1 : 0.5;
+      const wb = i === segments - 1 ? 0 : i === 0 ? 1 : 0.5;
+      pts[i] = clampWall({ x: p.x + vx * wa, y: p.y + vy * wa });
+      pts[i + 1] = clampWall({ x: q.x - vx * wb, y: q.y - vy * wb });
+    }
+    pts[0] = { ...a }; pts[segments] = { ...b };
+  }
+  return pts;
+};
+// Cord through several pinned points (cap -> end -> tip), each span
+// draping with its own slack, drawn as one smooth spaghetti curve.
+const ropePath = (pts: PoseNode[], slack = 1.16): string => {
+  if (pts.length < 2) return '';
+  const all: PoseNode[] = [];
+  for (let i = 1; i < pts.length; i++) {
+    const span = ropePoints(pts[i - 1], pts[i], slack, 12);
+    all.push(...(i === 1 ? span : span.slice(1)));
+  }
+  return smoothPath(all);
+};
 // Spread `count` balls evenly along a path (by arc length), so every
 // gap between neighbours is the same instead of some balls bunching
 // up while empty string shows elsewhere.
@@ -2308,12 +2381,81 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   // --- Pose dragging: each ball / tail part is its own body part ---
   const poseDragRef = useRef<{ index: number; start: PoseNode[] } | null>(null);
   const moveNode = (index: number, target: PoseNode, start: PoseNode[]) => {
-    // Iman: only the part being held and dragged moves. Every other
-    // ball and extra stays exactly where it was — no fluid follow,
-    // no gravity sag, no string constraints pulling neighbours along.
-    // Moving an extra from the bottom to the upper left must not
-    // move the beads, and no ball moves unless dragged itself.
-    const nodes = start.map((pt, j) => j === index ? clampNode(target) : { ...pt });
+    const edges = dhikrEdges(poseLoop);
+    // Graph distance from the dragged part, along the string / tail
+    const dist = new Array(DHIKR_NODES).fill(Infinity);
+    dist[index] = 0;
+    for (let pass = 0; pass < DHIKR_NODES; pass++) {
+      for (const [a, b] of edges) {
+        if (dist[a] + 1 < dist[b]) dist[b] = dist[a] + 1;
+        if (dist[b] + 1 < dist[a]) dist[a] = dist[b] + 1;
+      }
+    }
+    const origin = start[index];
+    const dx = target.x - origin.x, dy = target.y - origin.y;
+    // Fluid follow (restored at Iman's request — parts staying put
+    // made posing harder): near parts move almost with the dragged
+    // part, far parts lag behind; the in-between parts sag with
+    // gravity while dragging. Computed from the press-start pose,
+    // so nothing accumulates or collapses — on release the pose
+    // stays as left.
+    const nodes = start.map((pt, j) => {
+      if (j === index) return clampNode(target);
+      // The extras (tail) follow as strongly as the balls, so
+      // adjusting a bead always moves the extras with it instead of
+      // leaving them behind at the bottom.
+      const falloff = 6;
+      const inf = Math.exp(-dist[j] / falloff);
+      return clampNode({
+        x: pt.x + dx * inf,
+        y: pt.y + dy * inf + inf * (1 - inf) * 16,
+      });
+    });
+    // Spaghetti tail: everything hanging below the held part is
+    // pulled down by gravity while it is dragged, so dragging from
+    // the top (a bead, the imam bead, the cap) lets the strings /
+    // tassel hang below instead of keeping a rigid sideways angle,
+    // and a part pushed into a wall slides down and bends along it
+    // (the wall clamp in the constraint loop) instead of poking
+    // through. The pull grows with how far the top is dragged and
+    // fades for parts far along the string, so a small adjustment
+    // does not snap a hand-posed tail straight down. Dragging a
+    // tip itself pins that tip; only what hangs below it falls.
+    const hangsBelow = (j: number) =>
+      index < DHIKR_IMAM ? j >= DHIKR_IMAM
+      : index === DHIKR_IMAM ? j >= DHIKR_CAP
+      : index === DHIKR_CAP ? j > DHIKR_CAP
+      : index === DHIKR_END1 ? j === DHIKR_LEAF1
+      : index === DHIKR_END2 ? j === DHIKR_LEAF2
+      : false;
+    const dragAmt = Math.min(1, Math.hypot(dx, dy) / 30);
+    const gravityOf = (j: number) => hangsBelow(j)
+      ? (extras === 'balls' ? 0.35 : 0.65) * dragAmt * Math.exp(-Math.max(0, dist[j] - 1) / 7)
+      : 0;
+    // String constraints: ball-to-ball segments always return to
+    // DHIKR_SPACING (a real string doesn't stretch, so no empty
+    // string can open up between balls while posing); tail segments
+    // keep their starting length but are free to bend at any angle.
+    const rest = edges.map(([a, b]) => a < DHIKR_BEADS && b < DHIKR_BEADS
+      ? DHIKR_SPACING
+      : Math.hypot(start[a].x - start[b].x, start[a].y - start[b].y));
+    for (let iter = 0; iter < 48; iter++) {
+      for (let j = DHIKR_IMAM; j < DHIKR_NODES; j++) {
+        if (j !== index) nodes[j] = clampNode({ x: nodes[j].x, y: nodes[j].y + gravityOf(j) });
+      }
+      edges.forEach(([a, b], ei) => {
+        const pa = nodes[a], pb = nodes[b];
+        let vx = pb.x - pa.x, vy = pb.y - pa.y;
+        const len = Math.hypot(vx, vy) || 0.001;
+        const diff = (len - rest[ei]) / len;
+        vx *= diff; vy *= diff;
+        const wa = a === index ? 0 : b === index ? 1 : 0.5;
+        const wb = b === index ? 0 : a === index ? 1 : 0.5;
+        nodes[a] = clampNode({ x: pa.x + vx * wa * 0.7, y: pa.y + vy * wa * 0.7 });
+        nodes[b] = clampNode({ x: pb.x - vx * wb * 0.7, y: pb.y - vy * wb * 0.7 });
+      });
+      nodes[index] = clampNode(target);
+    }
     setPose(nodes);
     saveAll({ pose: nodes });
   };
@@ -2485,58 +2627,101 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     const beads = pose.slice(0, DHIKR_BEADS);
     const imam = pose[DHIKR_IMAM], cap = pose[DHIKR_CAP];
     const angleTo = (a: PoseNode, b: PoseNode) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
-    const leaf = (pt: PoseNode, from: PoseNode, i: number) => (
-      <g key={i} transform={`rotate(${angleTo(from, pt) - 90} ${pt.x} ${pt.y})`}>
+    const leaf = (pt: PoseNode, from: PoseNode, i: number) => {
+      // The feather hangs along the draped cord's direction at the
+      // tip, so it bends with the string instead of pointing along
+      // a rigid straight line from its anchor.
+      const cord = ropePoints(from, pt, 1.1, 10);
+      const tangent = angleTo(cord[cord.length - 3] ?? from, pt);
+      return (
+      <g key={i} transform={`rotate(${tangent - 90} ${pt.x} ${pt.y})`}>
         <path d={`M${pt.x} ${pt.y - 13} Q${pt.x + 7} ${pt.y - 1} ${pt.x} ${pt.y + 16} Q${pt.x - 7} ${pt.y - 1} ${pt.x} ${pt.y - 13} Z`}
           fill={`url(#dh-${variant}-feather)`} stroke={holder === 'gold' ? '#92600a' : '#565d68'} strokeWidth="0.9" />
         <path d={`M${pt.x} ${pt.y - 12} L${pt.x} ${pt.y + 15}`} stroke={mix(featherColour, 0, 0.35)} strokeWidth="0.8" />
         <path d={`M${pt.x} ${pt.y - 5} L${pt.x + 4} ${pt.y - 8} M${pt.x} ${pt.y + 1} L${pt.x - 4} ${pt.y - 2} M${pt.x} ${pt.y + 7} L${pt.x + 3.6} ${pt.y + 4}`}
           stroke={mix(featherColour, 0, 0.35)} strokeWidth="0.6" fill="none" />
       </g>
-    );
+      );
+    };
     // Long tassel of hanging strings (Iman's photo): an ornate
     // gold/silver pendant at the cap, a knot under it, then a dense
     // bundle of long strands fanning down to the draggable tip
     // (first leaf node). Strand colour is the feathers / strings /
     // tassel colour from B, so it can be changed like the feathers.
+    // The bundle is spaghetti, not a hard cone: it hangs, sags and
+    // bends against walls (see ropePoints).
     const tassel = () => {
       const tip = pose[DHIKR_LEAF1];
-      const dx = tip.x - cap.x, dy = tip.y - cap.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const ux = dx / len, uy = dy / len, px = -uy, py = ux;
-      const knot = { x: cap.x + ux * 15, y: cap.y + uy * 15 };
-      const at = (along: number, side: number) => ({
-        x: cap.x + ux * along + px * side, y: cap.y + uy * along + py * side,
-      });
-      const edgeL = at(len - 3, -16), edgeR = at(len - 3, 16), midTip = at(len + 2, 0);
+      // Spaghetti spine: the bundle follows a draped cord from the
+      // cap to the tip — it hangs and sags under gravity, bends
+      // when pushed into a wall, and only straightens when pulled
+      // taut, instead of rotating as one hard cone.
+      const spine = ropePoints(cap, tip, 1.18, 18);
+      const tangentAt = (i: number) => {
+        const a = spine[Math.max(0, i - 1)], b = spine[Math.min(spine.length - 1, i + 1)];
+        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        return { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+      };
+      const widthAt = (i: number) => {
+        const f = Math.max(0, (i / (spine.length - 1) - 0.16) / 0.84);
+        return 3.4 + 12.1 * Math.pow(f, 0.8);
+      };
+      const offsetAt = (i: number, side: number) => {
+        const t = tangentAt(i);
+        return clampWall({ x: spine[i].x - t.y * side, y: spine[i].y + t.x * side });
+      };
+      // The knot sits a little way along the cord, under the pendant
+      let knotIdx = 2, walked = 0;
+      for (let i = 1; i < spine.length; i++) {
+        walked += Math.hypot(spine[i].x - spine[i - 1].x, spine[i].y - spine[i - 1].y);
+        if (walked >= 14) { knotIdx = i; break; }
+        knotIdx = i;
+      }
+      const knot = spine[knotIdx];
+      const bundleIdx = spine.map((_, i) => i).filter(i => i >= knotIdx);
+      const edgeL = bundleIdx.map(i => offsetAt(i, -widthAt(i)));
+      const edgeR = bundleIdx.map(i => offsetAt(i, widthAt(i))).reverse();
       const dark = holder === 'gold' ? '#7c4a03' : '#565d68';
+      const capAngle = angleTo(spine[0], spine[2] ?? tip);
+      const knotAngle = angleTo(spine[Math.max(0, knotIdx - 1)], spine[Math.min(spine.length - 1, knotIdx + 1)]);
       return (
         <g key="tassel">
-          {/* dense bundle under the individual strands */}
-          <path d={`M${knot.x - px * 3.4} ${knot.y - py * 3.4} Q${at(len * 0.55, -13).x} ${at(len * 0.55, -13).y} ${edgeL.x} ${edgeL.y} Q${midTip.x} ${midTip.y} ${edgeR.x} ${edgeR.y} Q${at(len * 0.55, 13).x} ${at(len * 0.55, 13).y} ${knot.x + px * 3.4} ${knot.y + py * 3.4} Z`}
+          {/* dense bundle under the individual strands, following
+              the bent spine and squashing against a wall */}
+          <path d={`${smoothPath([...edgeL, ...edgeR])} Z`}
             fill={`url(#dh-${variant}-feather)`} stroke={mix(featherColour, 0, 0.4)} strokeWidth="0.8" />
-          {/* long individual strings, fanning out as they hang */}
+          {/* long individual strings, fanning out as they hang and
+              bending with the spine, each with its own slight wave */}
           {Array.from({ length: 19 }, (_, k) => {
             const f = k / 18 * 2 - 1;
-            const start = at(16, f * 2.6);
-            const ctrl = at(len * 0.55, f * 11);
-            const end = at(len - 2 + Math.abs(f) * -2.5, f * 15.5);
+            const pts = bundleIdx.map(i => {
+              const prog = i / (spine.length - 1);
+              const wave = Math.sin(prog * 9 + k * 1.7) * 0.8 * prog;
+              return offsetAt(i, f * widthAt(i) * 0.96 + wave);
+            });
+            const tEnd = tangentAt(spine.length - 1);
+            const last = pts[pts.length - 1];
+            pts[pts.length - 1] = clampWall({
+              x: last.x + tEnd.x * (2 - Math.abs(f) * 2.5),
+              y: last.y + tEnd.y * (2 - Math.abs(f) * 2.5),
+            });
             return (
-              <path key={k} d={`M${start.x} ${start.y} Q${ctrl.x} ${ctrl.y} ${end.x} ${end.y}`}
+              <path key={k} d={smoothPath(pts)}
                 fill="none" strokeLinecap="round"
                 stroke={k % 3 === 0 ? mix(featherColour, 255, 0.3) : k % 3 === 1 ? featherColour : mix(featherColour, 0, 0.3)}
                 strokeWidth={k % 2 ? 1.7 : 2.1} opacity="0.95" />
             );
           })}
           {/* knot wrapping the bundle under the pendant */}
-          <g transform={`rotate(${angleTo(cap, tip) - 90} ${knot.x} ${knot.y})`}>
+          <g transform={`rotate(${knotAngle - 90} ${knot.x} ${knot.y})`}>
             <rect x={knot.x - 4.6} y={knot.y - 3.4} width="9.2" height="7" rx="3"
               fill={mix(featherColour, 0, 0.18)} stroke={mix(featherColour, 0, 0.45)} strokeWidth="0.8" />
             <path d={`M${knot.x - 4.6} ${knot.y - 0.6} L${knot.x + 4.6} ${knot.y - 0.6} M${knot.x - 4.6} ${knot.y + 1.6} L${knot.x + 4.6} ${knot.y + 1.6}`}
               stroke={mix(featherColour, 255, 0.35)} strokeWidth="0.9" opacity="0.8" />
           </g>
-          {/* ornate pendant (holder metal) above the knot */}
-          <g transform={`rotate(${angleTo(cap, tip) - 90} ${cap.x} ${cap.y})`}>
+          {/* ornate pendant (holder metal) above the knot, tilted
+              along the cord where it leaves the cap */}
+          <g transform={`rotate(${capAngle - 90} ${cap.x} ${cap.y})`}>
             <path d={`M${cap.x} ${cap.y - 7} C${cap.x + 8.5} ${cap.y - 2} ${cap.x + 9} ${cap.y + 8} ${cap.x} ${cap.y + 17} C${cap.x - 9} ${cap.y + 8} ${cap.x - 8.5} ${cap.y - 2} ${cap.x} ${cap.y - 7} Z`}
               fill={`url(#dh-${variant}-metal)`} stroke={dark} strokeWidth="0.9" />
             <path d={`M${cap.x} ${cap.y - 3.5} C${cap.x + 5} ${cap.y} ${cap.x + 5.4} ${cap.y + 7} ${cap.x} ${cap.y + 13} C${cap.x - 5.4} ${cap.y + 7} ${cap.x - 5} ${cap.y} ${cap.x} ${cap.y - 3.5} Z`}
@@ -2560,24 +2745,26 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         {beadDefs(variant)}
         {/* string + tail chains under the balls */}
         <path d={stringPath(beads, poseLoop)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
-        <path d={stringPath([beads[0], imam, ...(extras === 'none' ? [] : [cap])], false)} fill="none" stroke={`url(#dh-${variant}-metal)`} strokeWidth="2" />
+        <path d={ropePath([beads[0], imam, ...(extras === 'none' ? [] : [cap])], 1.06)} fill="none" stroke={`url(#dh-${variant}-metal)`} strokeWidth="2" />
         <path d={stringPath([beads[DHIKR_BEADS - 1], imam], false)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
         {extras !== 'none' && extras !== 'tassel' && [DHIKR_END1, DHIKR_END2].map(endIdx => (
           <path key={endIdx}
-            d={stringPath(extras === 'feather-no-balls' ? [cap, pose[endIdx + 2]]
+            d={ropePath(extras === 'feather-no-balls' ? [cap, pose[endIdx + 2]]
               : extras === 'balls' || extras === 'strings' ? [cap, pose[endIdx]]
-              : [cap, pose[endIdx], pose[endIdx + 2]], false)} fill="none"
+              : [cap, pose[endIdx], pose[endIdx + 2]],
+              extras === 'strings' ? 1.2 : extras === 'balls' ? 1.05 : 1.1)} fill="none"
             stroke={`url(#dh-${variant}-metal)`} strokeWidth="1.7" strokeDasharray="2.6 1.7" strokeLinecap="round" />
         ))}
         {extras === 'strings' && [-7, -3.5, 0, 3.5, 7].map((dx, k) => {
-          // Strands run cap -> end node -> bottom tip (leaf node), so
-          // dragging the bottom tip moves the strand ends with it.
+          // Strands run cap -> end node -> bottom tip (leaf node) as
+          // draped cord with slack, so they hang and bend like
+          // spaghetti; dragging the bottom tip moves the ends with it.
           const end = k < 3 ? pose[DHIKR_END1] : pose[DHIKR_END2];
           const tip = k < 3 ? pose[DHIKR_LEAF1] : pose[DHIKR_LEAF2];
           return (
           <path key={`strand-${k}`}
-            d={stringPath([cap, { x: end.x + dx, y: end.y },
-              { x: tip.x + dx * 0.8, y: tip.y }], false)}
+            d={ropePath([cap, clampWall({ x: end.x + dx, y: end.y }),
+              clampWall({ x: tip.x + dx * 0.8, y: tip.y })], 1.22)}
             fill="none" stroke={mix(featherColour, 0, 0.15)} strokeWidth="1.5" strokeLinecap="round" opacity="0.9" />
           );
         })}
@@ -2633,13 +2820,13 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
                 transform={`rotate(${angleTo(from, pt) - 90} ${pt.x} ${pt.y})`} {...hitProps}>{title}</ellipse>
             );
           }
-          // Tassel: grab anywhere on the bundle, top to bottom tip
+          // Tassel: grab anywhere on the bundle, top to bottom tip;
+          // the grab area follows the bent spine, not a straight line
           if (extras === 'tassel' && i === DHIKR_LEAF1) {
-            const mid = { x: (cap.x + pt.x) / 2, y: (cap.y + pt.y) / 2 };
-            const len = Math.hypot(pt.x - cap.x, pt.y - cap.y);
             return (
-              <ellipse key={`hit-${i}`} cx={mid.x} cy={mid.y} rx="18" ry={len / 2 + 7} fill="transparent"
-                transform={`rotate(${angleTo(cap, pt) - 90} ${mid.x} ${mid.y})`} {...hitProps}>{title}</ellipse>
+              <path key={`hit-${i}`} d={smoothPath(ropePoints(cap, pt, 1.18, 18))}
+                fill="none" stroke="transparent" strokeWidth="36" strokeLinecap="round"
+                {...hitProps}>{title}</path>
             );
           }
           return (
