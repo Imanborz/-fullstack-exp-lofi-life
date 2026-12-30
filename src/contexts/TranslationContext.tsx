@@ -147,7 +147,7 @@ const translations = {
     'book.form.flat': 'Lay book flat', 'book.form.standing': 'Stand book up', 'book.form.original': 'Original book', 'book.colour': 'Book colour', 'book.colour.custom': 'Choose any colour',
     'calendar.shape.front': 'Calendar front view', 'calendar.shape.left-wall': 'Calendar on left wall', 'calendar.shape.right-wall': 'Calendar on right wall', 'calendar.colour': 'Calendar colour', 'calendar.colour.custom': 'Choose any colour',
     'clock.round': 'Round clock', 'clock.format.square-text': 'Square clock with text', 'clock.format.round-analog': 'Round analog clock', 'clock.format.round-digital': 'Round digital clock', 'clock.format.square-digital': 'Square digital clock', 'clock.square': 'Square clock', 'clock.colour': 'Clock colour',
-    'clock.options': 'Clock options', 'clock.alarm': 'Alarm', 'clock.movement': 'Movement', 'clock.alarm.on': 'Turn on alarm', 'clock.alarm.off': 'Turn off alarm', 'clock.movement.on': 'Turn on movement', 'clock.movement.off': 'Turn off movement', 'clock.adhan.choose': 'Adhan (call to prayer)', 'clock.adhan.stop': 'Stop adhan',
+    'clock.options': 'Clock options', 'clock.alarm': 'Alarm', 'clock.movement': 'Movement', 'clock.alarm.on': 'Turn on alarm', 'clock.alarm.off': 'Turn off alarm', 'clock.movement.on': 'Turn on movement', 'clock.movement.off': 'Turn off movement', 'clock.adhan.choose': 'Adhan (call to prayer)', 'clock.adhan.stop': 'Stop adhan', 'clock.test': 'Test', 'clock.test.stop': 'Stop test', 'clock.test.hint': 'See how the clock moves at prayer time',
     'clock.colour.black': 'Black', 'clock.colour.transparent': 'Transparent', 'clock.colour.white': 'White', 'clock.colour.gold': 'Gold',
 
     // Room filters

@@ -96,7 +96,10 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
   const [prefs, setPrefs] = useState<ClockAlarmPrefs>(loadClockAlarmPrefs);
   const [showMenu, setShowMenu] = useState(false);
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
+  const [testing, setTesting] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const testTimerRef = useRef<number | null>(null);
+  const testAudioRef = useRef<HTMLAudioElement | null>(null);
   const firedRef = useRef<string>('');
   const downPosRef = useRef<{ x: number; y: number } | null>(null);
   const updatePrefs = (patch: Partial<ClockAlarmPrefs>) => setPrefs(prev => {
@@ -108,7 +111,9 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
   const offset = prayerOffsetMinutes();
   const nowMinutes = time.getHours() * 60 + time.getMinutes();
   const activePrayer = slots.find(sl => ((sl.minutes + offset) % 1440 + 1440) % 1440 === nowMinutes);
-  const moving = !!activePrayer && prefs.movement;
+  // Test preview forces the movement so people can see it even before
+  // turning movement on; the adhan only plays in the test if alarm is on.
+  const moving = (!!activePrayer && prefs.movement) || testing;
   useEffect(() => {
     if (!activePrayer || !prefs.alarm) return;
     const key = `${time.toDateString()}-${activePrayer.name}`;
@@ -122,7 +127,39 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
     audio.play().catch(() => { /* autoplay blocked until user interacts */ });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePrayer?.name, prefs.alarm, prefs.adhan]);
+  const endTest = () => {
+    if (testTimerRef.current !== null) { window.clearTimeout(testTimerRef.current); testTimerRef.current = null; }
+    setTesting(false);
+    // Only stop the adhan this test started, never a real prayer alarm
+    testAudioRef.current?.pause();
+    testAudioRef.current = null;
+  };
+  const startTest = () => {
+    if (testing) { endTest(); return; }
+    audioRef.current?.pause();
+    testAudioRef.current = null;
+    if (prefs.alarm) {
+      const src = ADHAN_OPTIONS.find(o => o.id === prefs.adhan)?.src;
+      if (src) {
+        const audio = new Audio(src);
+        audioRef.current = audio;
+        testAudioRef.current = audio;
+        audio.play().catch(() => {});
+      }
+    }
+    setTesting(true);
+    testTimerRef.current = window.setTimeout(endTest, 5000);
+  };
+  useEffect(() => () => {
+    if (testTimerRef.current !== null) window.clearTimeout(testTimerRef.current);
+    testAudioRef.current?.pause();
+  }, []);
   const previewAdhan = (id: AdhanId) => {
+    // Previewing a voice cancels any running test (without pausing here,
+    // the pause below covers the test's audio too)
+    if (testTimerRef.current !== null) { window.clearTimeout(testTimerRef.current); testTimerRef.current = null; }
+    setTesting(false);
+    testAudioRef.current = null;
     updatePrefs({ adhan: id });
     audioRef.current?.pause();
     const audio = new Audio(ADHAN_OPTIONS.find(o => o.id === id)!.src);
@@ -266,6 +303,25 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
                 className="min-w-11 rounded-lg px-3 py-2 text-base text-gray-900 hover:bg-primary/10 cursor-pointer">▶</button>
             </div>
           ))}
+          {/* Test box: preview the prayer-time movement for a few seconds.
+              The mini clock in the box vibrates (visible while this window
+              is open) and so does the real clock in the room; the chosen
+              adhan plays too, but only if the alarm toggle is on. */}
+          <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-3">
+            <div aria-hidden="true"
+              className={`shrink-0 rounded-lg border px-2.5 py-1.5 font-mono text-base font-bold leading-none ${testing ? 'clock-prayer-moving' : ''}`}
+              style={{ background: colour === 'transparent' ? 'rgba(0,0,0,0.85)' : style.bg, color: style.fg, borderColor: style.border }}>
+              {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-base font-semibold leading-tight text-gray-900">{t('clock.test')}</div>
+              <div className="text-sm leading-snug text-gray-600">{t('clock.test.hint')}</div>
+            </div>
+            <button type="button" onClick={startTest} aria-pressed={testing}
+              className="shrink-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">
+              {testing ? `⏹ ${t('clock.test.stop')}` : `▶ ${t('clock.test')}`}
+            </button>
+          </div>
           {audioRef.current && !audioRef.current.paused && (
             <button type="button" onClick={() => audioRef.current?.pause()}
               className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">⏹ {t('clock.adhan.stop')}</button>
