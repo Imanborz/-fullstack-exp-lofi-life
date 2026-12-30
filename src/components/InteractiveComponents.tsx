@@ -1187,7 +1187,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   // Rolled mat artwork, reusable for the room widget and for the
   // example in the centred pattern/colour screen (unique SVG ids).
   const rolledMat = (uid: string, className: string) => (
-    <svg viewBox="0 0 128 64" className={`${className} drop-shadow-lg`} role="img" aria-label={tooltip}>
+    <svg viewBox="0 0 128 64" className={className} role="img" aria-label={tooltip}>
       <defs>
         <linearGradient id={`${uid}-roll`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={light} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={deep} />
@@ -1296,11 +1296,8 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
       : 'absolute inset-0';
     return (
       <div className={outer} role={variant === 'room' ? 'img' : undefined} aria-label={variant === 'room' ? tooltip : undefined}>
-        {matPov !== 'above' && (
-          <div aria-hidden className="absolute left-[6%] right-[6%] bottom-[1%] h-[12%] rounded-[50%] bg-black/40 blur-md" />
-        )}
-        <div className={inner} style={{ transform, transformOrigin: 'center center',
-          filter: matPov === 'above' ? undefined : 'drop-shadow(0 10px 8px rgba(0,0,0,0.35))' }}>
+        {/* No shadow around the mat (Iman asked for it removed) */}
+        <div className={inner} style={{ transform, transformOrigin: 'center center' }}>
           {content}
         </div>
       </div>
