@@ -957,7 +957,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   // Vertical rectangle mat. New styles: reference border pattern around
   // a plain centre (no mihrab middle, as Iman asked); classic unchanged.
   const rectMat = (style: RectPattern, uid: string) => (
-    <svg viewBox="0 0 64 128" className="w-full h-full block" aria-hidden="true">
+    <svg viewBox="0 0 64 128" className="w-full h-full block overflow-visible" aria-hidden="true">
       <defs>{unrolledTile(style === 'classic' ? 'diamonds' : style, uid)}</defs>
       <rect x="3" y="2" width="58" height="118" rx="3" fill={colour} stroke={deep} strokeWidth="2" />
       {style === 'classic' ? (<>
@@ -970,7 +970,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
       </>) : style === 'plain' ? (<>
         <rect x="8" y="7" width="48" height="108" fill="none" stroke={pat} strokeWidth="1.6" />
         <rect x="12" y="11" width="40" height="100" fill="none" stroke={patSoft} strokeWidth="1" />
-        {star8(32, 17, 3.4, pat)}
+        {/* No star in the middle: plain centre stays completely flat */}
       </>) : (<>
         {/* Best fit to Iman's image 3 (9-mat sheet): thick ornate border,
             fringe ticks at both ends, plain centre (middle removed) */}
@@ -978,7 +978,6 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         <rect x="6" y="5" width="52" height="112" fill={`url(#${uid})`} />
         <rect x="6" y="5" width="52" height="112" fill="none" stroke={pat} strokeWidth="1.5" />
         <rect x="9.5" y="8.5" width="45" height="105" fill="none" stroke={lace} strokeOpacity="0.75" strokeWidth="0.9" />
-        {fringe(7, 57, 2, 5, patSoft)}
         {star8(11, 10, 2.8, lace)}{star8(53, 10, 2.8, lace)}{star8(11, 112, 2.8, lace)}{star8(53, 112, 2.8, lace)}
         {/* Plain centre — pattern is the border only, no middle figure */}
         <rect x="17" y="16" width="30" height="90" fill={colour} stroke={pat} strokeWidth="1.5" />
@@ -987,6 +986,9 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         {style === 'vine' && <>{star5(32, 10, 3.4, pat)}{star5(21, 10, 2.2, patSoft)}{star5(43, 10, 2.2, patSoft)}</>}
         {style === 'floral' && <>{flowerAt(11, 61, 4.4, 'fl')}{flowerAt(53, 61, 4.4, 'fr')}</>}
       </>)}
+      {/* Fringe threads at both ends: same threads below, mirrored on top
+          (negative length draws upward; overflow-visible lets them show) */}
+      {fringe(6, 58, 2, -6, deep)}
       {fringe(6, 58, 120, 6, deep)}
     </svg>
   );
