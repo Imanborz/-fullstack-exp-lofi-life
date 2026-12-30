@@ -819,13 +819,17 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
         <div className="quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2">
           {view === 'topics' && <BookNightModeToggle className="quran-round-btn" />}
           {view === 'reader' && (<>
-          <div className="quran-toggle-group flex items-center gap-2">
-            <Switch checked={showTransliteration} onCheckedChange={setShowTransliteration} />
-            <span className="text-sm">{t('quran.show.transliteration.label')}</span>
+          <div className="quran-toggle-group quran-show-toggle flex items-center gap-2"
+            onClick={(e) => { if (!(e.target as HTMLElement).closest('[role="switch"]')) setShowTransliteration(!showTransliteration); }}>
+            <Switch checked={showTransliteration} onCheckedChange={setShowTransliteration}
+              aria-label={t('quran.show.transliteration.label')} title={t('quran.show.transliteration.label')} />
+            <span className="text-sm">{t('quran.transliteration.section')}</span>
           </div>
-          <div className="quran-toggle-group flex items-center gap-2">
-            <Switch checked={showTranslation} onCheckedChange={setShowTranslation} />
-            <span className="text-sm">{t('quran.show.translation.label')}</span>
+          <div className="quran-toggle-group quran-show-toggle flex items-center gap-2"
+            onClick={(e) => { if (!(e.target as HTMLElement).closest('[role="switch"]')) setShowTranslation(!showTranslation); }}>
+            <Switch checked={showTranslation} onCheckedChange={setShowTranslation}
+              aria-label={t('quran.show.translation.label')} title={t('quran.show.translation.label')} />
+            <span className="text-sm">{t('quran.translation.section')}</span>
           </div>
           </>)}
           <div className="quran-font-controls flex items-center" data-no-window-drag>
