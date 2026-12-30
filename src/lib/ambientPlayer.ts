@@ -21,6 +21,13 @@ export const SOUND_LABELS: Record<string, string> = {
   toad: 'Toad', whales: 'Whales', wolves: 'Wolves',
   basketball: 'Basketball game', tennis: 'Tennis match',
   badminton: 'Badminton hall', lake: 'Lake water',
+  'american-football': 'American football', archery: 'Archery',
+  bowling: 'Bowling', boxing: 'Boxing', chess: 'Chess pieces',
+  cycling: 'Cycling', fishing: 'Fishing reel', golf: 'Golf hits',
+  weights: 'Weights', 'ice-hockey': 'Ice hockey',
+  skateboard: 'Skateboard', skiing: 'Skiing', surf: 'Surf waves',
+  swimming: 'Swimming pool', 'table-tennis': 'Table tennis',
+  volleyball: 'Volleyball',
   'bus-cozy': 'Cozy bus', 'bus-noisy': 'Noisy bus',
   'plane-cabin': 'Plane cabin', 'plane-flying': 'Flying plane', 'plane-quiet': 'Quiet plane',
   'tram-cozy': 'Cozy tram', 'tram-full': 'Full tram', 'tram-silent': 'Silent tram',
@@ -44,6 +51,10 @@ const SOUND_TRIM: Record<string, number> = {
   city: 0.75, pages: 0.9, kitchen: 0.8, forest: 0.8, pool: 0.75,
   cooking: 0.8, dishes: 0.8, match: 0.75, people: 0.9, mumbling: 0.95, traffic: 0.7, cats: 1.0,
   basketball: 0.75, tennis: 0.75, badminton: 0.75, lake: 0.8,
+  'american-football': 0.75, archery: 0.75, bowling: 0.75, boxing: 0.75,
+  chess: 0.8, cycling: 0.8, fishing: 0.8, golf: 0.8, weights: 0.8,
+  'ice-hockey': 0.75, skateboard: 0.75, skiing: 0.75, surf: 0.8,
+  swimming: 0.75, 'table-tennis': 0.75, volleyball: 0.75,
   'bus-cozy': 0.75, 'bus-noisy': 0.7, 'plane-cabin': 0.75, 'plane-flying': 0.7,
   'plane-quiet': 0.75, 'tram-cozy': 0.75, 'tram-full': 0.7, 'tram-silent': 0.75,
   'train-empty': 0.75, 'train-cozy': 0.75,
@@ -224,6 +235,29 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
     case 'basketball': return [{ file: 'basketball', kind: 'loop' }];
     case 'tennis': return [{ file: 'tennis', kind: 'loop' }];
     case 'badminton': return [{ file: 'badminton', kind: 'loop' }];
+    // Sport rooms (Iman's auditioned picks, 2026-12-30). Loop files
+    // are crossfade-seamed (fade out/in at the seam, never ping-pong),
+    // so they loop for hours with no audible cut. Basketball = picks
+    // #1+#3 mixed, surf = picks #2+#3 mixed, on one slider each.
+    case 'american-football': return [{ file: 'sport-american-football', kind: 'loop' }];
+    case 'archery': return [{ file: 'sport-archery', kind: 'loop' }];
+    case 'bowling': return [{ file: 'sport-bowling', kind: 'loop' }];
+    case 'boxing': return [{ file: 'sport-boxing', kind: 'loop' }];
+    case 'chess': return [{ file: 'sport-chess', kind: 'loop' }];
+    // Cycling: plays once, then repeats every 2 minutes.
+    case 'cycling': return [{ file: 'sport-cycling', kind: 'interval', firstDelayMs: 1000, intervalMs: 120000 }];
+    // Fishing reel: plays once, then repeats every 4 minutes.
+    case 'fishing': return [{ file: 'sport-fishing', kind: 'interval', firstDelayMs: 1000, intervalMs: 240000 }];
+    case 'golf': return [{ file: 'sport-golf', kind: 'loop' }];
+    // Weights: plays once, then repeats every 4 minutes.
+    case 'weights': return [{ file: 'sport-weights', kind: 'interval', firstDelayMs: 1000, intervalMs: 240000 }];
+    case 'ice-hockey': return [{ file: 'sport-ice-hockey', kind: 'loop' }];
+    case 'skateboard': return [{ file: 'sport-skateboard', kind: 'loop' }];
+    case 'skiing': return [{ file: 'sport-skiing', kind: 'loop' }];
+    case 'surf': return [{ file: 'sport-surf', kind: 'loop' }];
+    case 'swimming': return [{ file: 'sport-swimming', kind: 'loop' }];
+    case 'table-tennis': return [{ file: 'sport-table-tennis', kind: 'loop' }];
+    case 'volleyball': return [{ file: 'sport-volleyball', kind: 'loop' }];
     case 'lake': return [{ file: 'lake-1', kind: 'loop' }];
     case 'birds': return [{
       file: BIRDS_FOREST_ROOMS.has(ctx.roomId) ? 'birds-forest' : 'birds-city',

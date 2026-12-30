@@ -343,8 +343,7 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "crowd",
-   "ball",
+   "american-football",
    "wind",
    "mumbling",
    "birds",
@@ -362,8 +361,7 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "crowd",
-   "ball",
+   "archery",
    "wind",
    "mumbling",
    "birds",
@@ -400,7 +398,6 @@ export const ROOMS: RoomDef[] = [
   ],
   "sounds": [
    "basketball",
-   "crowd",
    "mumbling",
    "birds",
    "cats"
@@ -417,8 +414,7 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "crowd",
-   "ball",
+   "bowling",
    "wind",
    "birds",
    "cats",
@@ -436,8 +432,7 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "ball",
-   "crowd",
+   "boxing",
    "mumbling",
    "birds",
    "cats"
@@ -454,6 +449,7 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
+   "chess",
    "pages",
    "rain",
    "city",
@@ -475,9 +471,8 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
+   "cycling",
    "wind",
-   "crowd",
-   "ball",
    "mumbling",
    "birds",
    "cats"
@@ -496,6 +491,7 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
+   "fishing",
    "rain",
    "lake",
    "birds",
@@ -516,9 +512,9 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
+   "golf",
    "birds",
    "wind",
-   "ball",
    "mumbling",
    "cats"
   ]
@@ -534,8 +530,7 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "crowd",
-   "ball",
+   "weights",
    "wind",
    "mumbling",
    "birds",
@@ -554,9 +549,8 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
+   "ice-hockey",
    "wind",
-   "crowd",
-   "ball",
    "mumbling",
    "birds",
    "cats"
@@ -592,9 +586,7 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "crowd",
-   "ball",
-   "wind",
+   "skateboard",
    "mumbling",
    "birds",
    "cats"
@@ -613,10 +605,9 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
+   "skiing",
    "wind",
    "fireplace",
-   "crowd",
-   "ball",
    "mumbling",
    "birds",
    "cats"
@@ -656,10 +647,7 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "rain",
-   "waves",
-   "crowd",
-   "ball",
+   "surf",
    "mumbling",
    "birds",
    "cats",
@@ -678,8 +666,7 @@ export const ROOMS: RoomDef[] = [
    "steam"
   ],
   "sounds": [
-   "pool",
-   "waves",
+   "swimming",
    "mumbling",
    "birds",
    "cats"
@@ -696,8 +683,7 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "crowd",
-   "ball",
+   "table-tennis",
    "wind",
    "mumbling",
    "birds",
@@ -733,10 +719,8 @@ export const ROOMS: RoomDef[] = [
    "twinkle"
   ],
   "sounds": [
-   "crowd",
-   "ball",
+   "volleyball",
    "wind",
-   "waves",
    "mumbling",
    "birds",
    "cats",

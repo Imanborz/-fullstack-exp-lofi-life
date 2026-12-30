@@ -35,9 +35,6 @@ true peak -3 dB) for use as quiet room ambience. No synthesized sounds are used.
 | `dishes.mp3` (300s) | WASHING UP DISHES_KITCHEN AMBIENCE_FOLEY | https://freesound.org/people/AUDIO_ANOMALIES_SOUND_DESIGN/sounds/561742/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam |
 | `match.mp3` (300s) | Ambiance soccer-game | https://freesound.org/people/Jink82/sounds/681746/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
 | `crowd-brazil.mp3` (300s) | Soccer game in Brazil, end of the game | https://freesound.org/people/felix.blume/sounds/611925/ | CC0 1.0 | long segment from 20s, no ping-pong, fade seam |
-| `basketball.mp3` (300s) | High School Basketball Game.wav | https://freesound.org/people/aPearLibrary/sounds/361656/ | CC0 1.0 | long segment from 120s, no ping-pong, fade seam |
-| `tennis.mp3` (300s) | Tennis Match, Cincinnati Open | https://freesound.org/people/treytatum3/sounds/819358/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
-| `badminton.mp3` (300s) | University indoor gymnasium ambient (badminton area) | https://freesound.org/people/lastraindrop/sounds/734893/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
 | `cafe-1.mp3` (300s) | Cafe Ambience | https://freesound.org/people/bittermelonheart/sounds/732984/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
 | `cafe-2.mp3` (300s) | restaurant ambience | https://freesound.org/people/Artiom_Constantinov/sounds/859329/ | CC0 1.0 | long segment from 60s, no ping-pong, fade seam |
 | `cafe-3.mp3` (300s) | AMB_Int_Restaurant_Pizzeria_001.wav | https://freesound.org/people/conleec/sounds/149443/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam |
@@ -125,3 +122,31 @@ Interval clips are the exact segments Iman specified.
 | `alive-toad-call.mp3` | Frogs — derjuli | https://freesound.org/people/derjuli/sounds/535066/ | CC0 1.0 | seconds 12-14 every 30 seconds |
 | `alive-whales.mp3` | whale song | https://freesound.org/people/muri_kuri/sounds/684188/ | CC0 1.0 | first 5s once every 4 minutes (pick #3) |
 | `alive-wolves.mp3` | Wolf howl — NaturesTemper | https://freesound.org/people/NaturesTemper/sounds/398430/ | CC0 1.0 | once every 5 minutes (pick #2) |
+
+Sport room sounds (Iman's auditioned picks 2026-12-30; martial arts
+and soccer had no pick and keep their existing sounds). Loop files
+are crossfade-seamed (fade out/in at the seam, never ping-pong) and
+loudness-normalized approx. -23 LUFS, so they loop for hours with
+no audible cut.
+
+| File | Recording | Source | License | Edit / playback |
+|---|---|---|---|---|
+| `sport-american-football.mp3` | College Football Game.wav | https://freesound.org/people/timmyg62/sounds/328623/ | CC0 1.0 | Iman pick #3; loop |
+| `sport-archery.mp3` | Razorback Archery.wav | https://freesound.org/people/arcandio/sounds/347884/ | CC0 1.0 | Iman pick #1; loop |
+| `badminton.mp3` | high school gym playing badminton Montreal, Canada.flac | https://freesound.org/people/kyles/sounds/455778/ | CC0 1.0 | Iman pick #1; loop |
+| `basketball.mp3` | hi-fi szczepin_01092013_creativesound_basketball on lubinska street.wav + Playing Basketball | https://freesound.org/people/miastodzwiekow/sounds/201066/ + https://freesound.org/people/Urkki69/sounds/588637/ | CC0 1.0 | Iman pick #1+#3; picks #1+#3 mixed, loop |
+| `sport-bowling.mp3` | Bowling room machine with pins falling, bowling ball and machine | https://freesound.org/people/felix.blume/sounds/684422/ | CC0 1.0 | Iman pick #3; loop |
+| `sport-boxing.mp3` | boxing with bag | https://freesound.org/people/alebrujo/sounds/192589/ | CC0 1.0 | Iman pick #2; loop |
+| `sport-chess.mp3` | Chess Pieces | https://freesound.org/people/MattyCauldron/sounds/765866/ | CC0 1.0 | Iman pick #3; loop |
+| `sport-cycling.mp3` | Bicycle Pedalling Rolling Braking_01 | https://freesound.org/people/Rudmer_Rotteveel/sounds/719482/ | CC0 1.0 | Iman pick #1; plays once, repeats every 2 minutes |
+| `sport-fishing.mp3` | fishing reel.wav | https://freesound.org/people/170129/sounds/408252/ | CC0 1.0 | Iman pick #1; plays once, repeats every 4 minutes |
+| `sport-golf.mp3` | golf ball hits stereo.wav | https://freesound.org/people/fluctuating_frequency/sounds/622415/ | CC0 1.0 | Iman pick #2; loop |
+| `sport-weights.mp3` | Metal weights.wav | https://freesound.org/people/Stefan21100190/sounds/593108/ | CC0 1.0 | Iman pick #2; plays once, repeats every 4 minutes |
+| `sport-ice-hockey.mp3` | ice hockey outside field recording with zoom h2n | https://freesound.org/people/Garuda1982/sounds/422610/ | CC0 1.0 | Iman pick #3; loop |
+| `sport-skateboard.mp3` | Skateboarder at the canal | https://freesound.org/people/AppleCorey/sounds/665078/ | CC0 1.0 | Iman pick #2; loop |
+| `sport-skiing.mp3` | skiing and snowboarding | https://freesound.org/people/Selector/sounds/680075/ | CC0 1.0 | Iman pick #2; loop |
+| `sport-surf.mp3` | Waves, shore, surf + Black Sea beautiful surf | https://freesound.org/people/ondercast/sounds/534346/ + https://freesound.org/people/ceejay/sounds/76080/ | CC0 1.0 | Iman pick #2+#3; picks #2+#3 mixed, loop |
+| `sport-swimming.mp3` | Swimming Pool Leisure Centre | https://freesound.org/people/acollier123/sounds/242959/ | CC0 1.0 | Iman pick #2; loop |
+| `sport-table-tennis.mp3` | Ping Pong | https://freesound.org/people/lazlozoid/sounds/235225/ | CC0 1.0 | Iman pick #2; loop |
+| `tennis.mp3` | tennis.wav | https://freesound.org/people/Kreaton/sounds/61290/ | CC0 1.0 | Iman pick #2; loop |
+| `sport-volleyball.mp3` | volleyball players training in big gym running around shoe movement and ball bounces bg.flac | https://freesound.org/people/kyles/sounds/637932/ | CC0 1.0 | Iman pick #3; loop |
