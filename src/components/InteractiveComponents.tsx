@@ -11,6 +11,7 @@ import { SoundControls } from './SoundControls';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { fetchTodayPrayers, prayerOffsetMinutes, type PrayerSlot } from '@/lib/prayerSchedule';
+import { ROOMS } from '@/lib/rooms';
 
 // Reveal widget corner controls on touch (no hover): show ~4s, reset on each touch
 const revealControls = (el: HTMLElement | null) => {
@@ -34,12 +35,75 @@ const BOOK_PRESETS = ['#7c4a21','#166534','#b91c1c','#1e40af','#ea580c','#7e22ce
 type WidgetSectionKind = 'patterns' | 'colors' | 'styles';
 const WIDGET_SECTION_LETTER: Record<WidgetSectionKind, string> = { patterns: 'A', colors: 'B', styles: 'C' };
 
-const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections }: {
+// Icon styles are saved per room (widget-style-v1-<icon>-<room>), so
+// each room can have its own look; the old global style is the
+// starting point for rooms that have none yet. Under the example:
+// "Copy style to all rooms" writes this room's customisations into
+// every room, and "Add to preset" saves them as a renameable preset
+// (Preset 1, Preset 2, ...) that can later be added to any room.
+type WidgetStyle = Record<string, unknown>;
+interface WidgetPreset { id: string; name: string; style: WidgetStyle }
+const widgetStyleKey = (iconId: string, roomId: string) => `widget-style-v1-${iconId}-${roomId}`;
+const widgetPerspKey = (iconId: string, roomId: string) => `widget-perspective-${iconId}-${roomId}-v1`;
+const loadWidgetStyle = (iconId: string, roomId: string, legacyKey?: string): WidgetStyle => {
+  try {
+    const raw = localStorage.getItem(widgetStyleKey(iconId, roomId));
+    if (raw) return JSON.parse(raw);
+    if (legacyKey) return JSON.parse(localStorage.getItem(legacyKey) || '{}');
+  } catch { /* ignore */ }
+  return {};
+};
+interface WidgetPresetControls {
+  iconId: string; roomId: string;
+  getStyle: () => WidgetStyle;
+  applyStyle: (style: WidgetStyle) => void;
+}
+
+const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections, preset }: {
   open: boolean; onOpenChange: (v: boolean) => void;
   example: React.ReactNode; caption: string;
   sections: { kind: WidgetSectionKind; children: React.ReactNode }[];
+  preset?: WidgetPresetControls;
 }) => {
   const { t } = useTranslation();
+  const [presets, setPresets] = useState<WidgetPreset[]>([]);
+  const [showPresets, setShowPresets] = useState(false);
+  const [presetNote, setPresetNote] = useState('');
+  useEffect(() => {
+    if (!open || !preset) return;
+    try {
+      const v = JSON.parse(localStorage.getItem(`widget-presets-v1-${preset.iconId}`) || '[]');
+      setPresets(Array.isArray(v) ? v.filter((x: WidgetPreset) => x && typeof x.name === 'string' && x.style) : []);
+    } catch { setPresets([]); }
+    setShowPresets(false); setPresetNote('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, preset?.iconId]);
+  const savePresets = (next: WidgetPreset[]) => {
+    setPresets(next);
+    if (preset) { try { localStorage.setItem(`widget-presets-v1-${preset.iconId}`, JSON.stringify(next)); } catch { /* ignore */ } }
+  };
+  const copyStyleToAllRooms = () => {
+    if (!preset) return;
+    const style = preset.getStyle();
+    try {
+      for (const room of ROOMS) {
+        localStorage.setItem(widgetStyleKey(preset.iconId, room.id), JSON.stringify(style));
+        const persp = style.__persp as { pov?: string; depth?: number } | undefined;
+        if (persp) localStorage.setItem(widgetPerspKey(preset.iconId, room.id), JSON.stringify(persp));
+      }
+    } catch { /* ignore */ }
+    setPresetNote(t('widget.copiedAll'));
+  };
+  const addToPreset = () => {
+    if (!preset) return;
+    const next = [...presets, {
+      id: `${Date.now()}-${presets.length}`,
+      name: `${t('widget.preset')} ${presets.length + 1}`,
+      style: preset.getStyle(),
+    }];
+    savePresets(next); setShowPresets(true); setPresetNote(t('widget.presetAdded'));
+  };
+  const presetBtn = 'w-full min-h-11 rounded-lg border border-white/30 bg-white/5 px-2 py-2 text-sm font-medium leading-tight text-white cursor-pointer hover:bg-white/15';
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   // One click/tap on the screen behind the window closes it. Don't
   // rely on Radix's outside dismissal alone (it defers touch to the
@@ -86,6 +150,33 @@ const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections }
             <div className="text-white/70 text-[11px] font-semibold uppercase tracking-wide">{t('widget.example')}</div>
             <div className="flex min-h-40 items-center justify-center sm:min-h-48">{example}</div>
             <div className="max-w-[12rem] whitespace-pre-line text-center text-xs font-medium leading-tight text-white">{caption}</div>
+            {preset && (
+              <div className="w-full space-y-2">
+                <button type="button" className={presetBtn} onClick={copyStyleToAllRooms}>{t('widget.copyAll')}</button>
+                <button type="button" className={presetBtn} onClick={addToPreset}>{t('widget.addPreset')}</button>
+                {presets.length > 0 && (
+                  <button type="button" className={presetBtn} aria-expanded={showPresets}
+                    onClick={() => setShowPresets(v => !v)}>{t('widget.presets')} ({presets.length})</button>
+                )}
+                {showPresets && presets.map(pr => (
+                  <div key={pr.id} className="space-y-1 rounded-lg border border-white/15 bg-white/5 p-2">
+                    <div className="flex items-center gap-1">
+                      <input value={pr.name} aria-label={t('widget.preset')}
+                        onChange={e => savePresets(presets.map(x => x.id === pr.id ? { ...x, name: e.target.value } : x))}
+                        className="min-w-0 flex-1 rounded-md border border-white/25 bg-black/40 px-2 py-1.5 text-sm text-white" />
+                      <button type="button" aria-label={t('widget.deletePreset')}
+                        onClick={() => savePresets(presets.filter(x => x.id !== pr.id))}
+                        className="h-9 w-9 shrink-0 rounded-md border border-white/25 text-white cursor-pointer hover:bg-white/15">✕</button>
+                    </div>
+                    <button type="button" className={presetBtn}
+                      onClick={() => { preset.applyStyle(pr.style); setPresetNote(t('widget.presetApplied')); }}>
+                      {t('widget.addToRoom')}
+                    </button>
+                  </div>
+                ))}
+                {presetNote && <div aria-live="polite" className="text-center text-xs font-medium text-emerald-300">{presetNote}</div>}
+              </div>
+            )}
           </div>
           <div className="min-w-0 flex-1 space-y-5">
             {sections.map(section => (
@@ -198,9 +289,15 @@ const PatternOverlay = ({ pattern, colour, clipPath, borderRadius }: {
 type WidgetPov = 'above' | 'behind' | 'left' | 'right';
 const WIDGET_POVS: WidgetPov[] = ['above', 'behind', 'left', 'right'];
 const WIDGET_POV_AROUND: WidgetPov[] = ['left', 'behind', 'right'];
-const useWidgetPerspective = (id: string) => {
-  const key = `widget-perspective-${id}-v1`;
-  const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+const useWidgetPerspective = (id: string, roomId?: string) => {
+  const key = roomId ? widgetPerspKey(id, roomId) : `widget-perspective-${id}-v1`;
+  const load = () => {
+    try {
+      const raw = localStorage.getItem(key)
+        ?? (roomId ? localStorage.getItem(`widget-perspective-${id}-v1`) : null);
+      return JSON.parse(raw || '{}');
+    } catch { return {}; }
+  };
   const [pov, setPov] = useState<WidgetPov>(() => { const v = load(); return WIDGET_POVS.includes(v.pov) ? v.pov : 'above'; });
   const [depth, setDepth] = useState<number>(() => { const v = load(); return typeof v.depth === 'number' && Number.isFinite(v.depth) ? Math.min(100, Math.max(0, Math.round(v.depth))) : 55; });
   const save = (p: WidgetPov, d: number) => { try { localStorage.setItem(key, JSON.stringify({ pov: p, depth: d })); } catch { /* ignore */ } };
@@ -258,7 +355,8 @@ const useWidgetPerspective = (id: string) => {
   const transform = pov === 'above' ? undefined
     : pov === 'behind' ? `perspective(${persp}px) rotateX(${angle}deg)`
     : `perspective(${persp}px) rotateX(${angle * 0.45}deg) rotateY(${pov === 'left' ? angle : -angle}deg)`;
-  return { pov, depth, pickPov, pickDepth, transform, handleProps };
+  const apply = (p: WidgetPov, d: number) => { setPov(p); setDepth(d); save(p, d); };
+  return { pov, depth, pickPov, pickDepth, apply, transform, handleProps };
 };
 type WidgetPerspective = ReturnType<typeof useWidgetPerspective>;
 const PerspectiveHandle = ({ persp, btn }: { persp: WidgetPerspective; btn: string }) => {
@@ -326,7 +424,8 @@ const loadClockAlarmPrefs = (): ClockAlarmPrefs => {
   } catch { return { alarm: false, movement: true, adhan: 'madinah' }; }
 };
 
-const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
+const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
+  roomId: string;
   position: Position;
   scale: number;
   rotation: number;
@@ -338,16 +437,39 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
 }) => {
   const { t, language } = useTranslation();
   const [time, setTime] = useState(new Date());
-  const [format, setFormat] = useState<ClockFormat>(() => { try { const v = localStorage.getItem('clock-format-v1'); return v === 'round' ? 'round-analog' : (CLOCK_CYCLE as string[]).includes(v ?? '') ? v as ClockFormat : 'square-text'; } catch { return 'square-text'; } });
+  const load = (): WidgetStyle => {
+    const v = loadWidgetStyle('clock', roomId);
+    if (Object.keys(v).length) return v;
+    try {
+      const pat = JSON.parse(localStorage.getItem('clock-pattern-v1') || '{}');
+      return { format: localStorage.getItem('clock-format-v1'), colour: localStorage.getItem('clock-colour-v1'),
+        pattern: pat.pattern, patternColour: pat.colour };
+    } catch { return {}; }
+  };
+  const [format, setFormat] = useState<ClockFormat>(() => { const v = load().format; return v === 'round' ? 'round-analog' : (CLOCK_CYCLE as string[]).includes(v as string) ? v as ClockFormat : 'square-text'; });
   const [colour, setColour] = useState<ClockColour>(() => {
-    try { const v = localStorage.getItem('clock-colour-v1'); return v === 'transparent' || v === 'white' || v === 'gold' ? v : 'black'; } catch { return 'black'; }
+    const v = load().colour; return v === 'transparent' || v === 'white' || v === 'gold' ? v : 'black';
   });
   const [showSettings, setShowSettings] = useState(false);
-  const [pattern, setPattern] = useState<WidgetPattern>(() => { try { const v = JSON.parse(localStorage.getItem('clock-pattern-v1') || '{}'); return WIDGET_PATTERNS.includes(v.pattern) ? v.pattern : 'none'; } catch { return 'none'; } });
-  const [patternColour, setPatternColour] = useState<string>(() => { try { const v = JSON.parse(localStorage.getItem('clock-pattern-v1') || '{}'); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : '#f0dfc0'; } catch { return '#f0dfc0'; } });
-  const persp = useWidgetPerspective('clock');
-  const pickPattern = (pat: WidgetPattern) => { setPattern(pat); try { localStorage.setItem('clock-pattern-v1', JSON.stringify({ pattern: pat, colour: patternColour })); } catch { /* ignore */ } };
-  const pickPatternColour = (c: string) => { setPatternColour(c); try { localStorage.setItem('clock-pattern-v1', JSON.stringify({ pattern, colour: c })); } catch { /* ignore */ } };
+  const [pattern, setPattern] = useState<WidgetPattern>(() => { const v = load(); return WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none'; });
+  const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
+  const persp = useWidgetPerspective('clock', roomId);
+  const saveStyle = (patch: WidgetStyle) => {
+    try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({
+      format, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth }, ...patch })); } catch { /* ignore */ }
+  };
+  const pickPattern = (pat: WidgetPattern) => { setPattern(pat); saveStyle({ pattern: pat }); };
+  const pickPatternColour = (c: string) => { setPatternColour(c); saveStyle({ patternColour: c }); };
+  const applyStyle = (v: WidgetStyle) => {
+    const f = (CLOCK_CYCLE as string[]).includes(v.format as string) ? v.format as ClockFormat : 'square-text';
+    const c: ClockColour = v.colour === 'transparent' || v.colour === 'white' || v.colour === 'gold' ? v.colour : 'black';
+    const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
+    const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
+    setFormat(f); setColour(c); setPattern(pat); setPatternColour(pc);
+    const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
+    try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({ format: f, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
+  };
   const [prefs, setPrefs] = useState<ClockAlarmPrefs>(loadClockAlarmPrefs);
   const [showMenu, setShowMenu] = useState(false);
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
@@ -511,20 +633,13 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
     const timer = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const cycleFormat = () => setFormat(prev => {
-    const next = CLOCK_CYCLE[(CLOCK_CYCLE.indexOf(prev) + 1) % CLOCK_CYCLE.length];
-    try { localStorage.setItem('clock-format-v1', next); } catch { /* ignore */ }
-    return next;
-  });
+  const cycleFormat = () => {
+    const next = CLOCK_CYCLE[(CLOCK_CYCLE.indexOf(format) + 1) % CLOCK_CYCLE.length];
+    setFormat(next); saveStyle({ format: next });
+  };
   const nextFormat = CLOCK_CYCLE[(CLOCK_CYCLE.indexOf(format) + 1) % CLOCK_CYCLE.length];
-  const pickFormat = (f: ClockFormat) => {
-    setFormat(f);
-    try { localStorage.setItem('clock-format-v1', f); } catch { /* ignore */ }
-  };
-  const pickColour = (c: ClockColour) => {
-    setColour(c);
-    try { localStorage.setItem('clock-colour-v1', c); } catch { /* ignore */ }
-  };
+  const pickFormat = (f: ClockFormat) => { setFormat(f); saveStyle({ format: f }); };
+  const pickColour = (c: ClockColour) => { setColour(c); saveStyle({ colour: c }); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const style = CLOCK_STYLES[colour];
@@ -620,6 +735,7 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${t(`clock.format.${format}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
+      preset={{ iconId: 'clock', roomId, applyStyle, getStyle: () => ({ format, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour === 'transparent' ? '#334155' : colour === 'gold' ? '#d4af37' : colour === 'white' ? '#f5f5f4' : '#111111'}
@@ -763,30 +879,41 @@ const mix = (hex: string, target: number, amt: number) => {
 };
 const luminance = (hex: string) => { const [r, g, b] = hexRgb(hex); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
 
-const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, playing, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
-  bookId: string; name: string; tooltip: string; defaultColour: string;
+const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDragging, playing, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
+  roomId: string; bookId: string; name: string; tooltip: string; defaultColour: string;
   state: ComponentState; isDragging: boolean; playing?: boolean;
   onOpen: () => void;
   onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
   onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
 }) => {
   const { t } = useTranslation();
-  const key = `book-style-${bookId}-v1`;
+  const key = widgetStyleKey(`book-${bookId}`, roomId);
+  const load = () => loadWidgetStyle(`book-${bookId}`, roomId, `book-style-${bookId}-v1`);
   const [form, setForm] = useState<BookForm>(() => {
-    try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return v.form === 'flat' || v.form === 'standing' ? v.form : 'original'; } catch { return 'original'; }
+    try { const v = load(); return v.form === 'flat' || v.form === 'standing' ? v.form : 'original'; } catch { return 'original'; }
   });
   const [colour, setColour] = useState<string>(() => {
-    try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : defaultColour; } catch { return defaultColour; }
+    try { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : defaultColour; } catch { return defaultColour; }
   });
   const [pattern, setPattern] = useState<WidgetPattern>(() => {
-    try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return WIDGET_PATTERNS.includes(v.pattern) ? v.pattern : 'none'; } catch { return 'none'; }
+    try { const v = load(); return WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none'; } catch { return 'none'; }
   });
   const [patternColour, setPatternColour] = useState<string>(() => {
-    try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return /^#[0-9a-f]{6}$/i.test(v.patternColour || '') ? v.patternColour : '#f0dfc0'; } catch { return '#f0dfc0'; }
+    try { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; } catch { return '#f0dfc0'; }
   });
   const [showSettings, setShowSettings] = useState(false);
-  const persp = useWidgetPerspective(`book-${bookId}`);
-  const save = (f: BookForm, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc })); } catch { /* ignore */ } };
+  const persp = useWidgetPerspective(`book-${bookId}`, roomId);
+  const save = (f: BookForm, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth } })); } catch { /* ignore */ } };
+  const applyStyle = (v: WidgetStyle) => {
+    const f: BookForm = v.form === 'flat' || v.form === 'standing' ? v.form : 'original';
+    const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : defaultColour;
+    const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
+    const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
+    setForm(f); setColour(c); setPattern(pat); setPatternColour(pc);
+    const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
+    try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
+  };
   const cycleForm = () => {
     const next: BookForm = form === 'original' ? 'flat' : form === 'flat' ? 'standing' : 'original';
     setForm(next); save(next, colour);
@@ -931,6 +1058,7 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${name}\n${t(`book.form.name.${form}`)} · ${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
+      preset={{ iconId: `book-${bookId}`, roomId, applyStyle, getStyle: () => ({ form, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
@@ -959,23 +1087,33 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
 type CalendarShape = 'front' | 'left-wall' | 'right-wall';
 const CALENDAR_CYCLE: CalendarShape[] = ['front', 'left-wall', 'right-wall'];
 
-const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
-  state: ComponentState; isDragging: boolean;
+const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
+  roomId: string; state: ComponentState; isDragging: boolean;
   onOpen: () => void;
   onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
   onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
 }) => {
   const { t, language } = useTranslation();
   const [date] = useState(() => new Date());
-  const key = 'calendar-style-v1';
-  const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
-  const [shape, setShape] = useState<CalendarShape>(() => { const v = load(); return CALENDAR_CYCLE.includes(v.shape) ? v.shape : 'front'; });
-  const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : '#b91c1c'; });
-  const [pattern, setPattern] = useState<WidgetPattern>(() => { const v = load(); return WIDGET_PATTERNS.includes(v.pattern) ? v.pattern : 'none'; });
-  const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.patternColour || '') ? v.patternColour : '#f0dfc0'; });
+  const key = widgetStyleKey('calendar', roomId);
+  const load = () => loadWidgetStyle('calendar', roomId, 'calendar-style-v1');
+  const [shape, setShape] = useState<CalendarShape>(() => { const v = load(); return CALENDAR_CYCLE.includes(v.shape as CalendarShape) ? v.shape as CalendarShape : 'front'; });
+  const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : '#b91c1c'; });
+  const [pattern, setPattern] = useState<WidgetPattern>(() => { const v = load(); return WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none'; });
+  const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
   const [showSettings, setShowSettings] = useState(false);
-  const persp = useWidgetPerspective('calendar');
-  const save = (sh: CalendarShape, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c, pattern: pat, patternColour: pc })); } catch { /* ignore */ } };
+  const persp = useWidgetPerspective('calendar', roomId);
+  const save = (sh: CalendarShape, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth } })); } catch { /* ignore */ } };
+  const applyStyle = (v: WidgetStyle) => {
+    const sh = CALENDAR_CYCLE.includes(v.shape as CalendarShape) ? v.shape as CalendarShape : 'front';
+    const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : '#b91c1c';
+    const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
+    const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
+    setShape(sh); setColour(c); setPattern(pat); setPatternColour(pc);
+    const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
+    try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
+  };
   const cycleShape = () => {
     const next = CALENDAR_CYCLE[(CALENDAR_CYCLE.indexOf(shape) + 1) % CALENDAR_CYCLE.length];
     setShape(next); save(next, colour);
@@ -1090,6 +1228,7 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${t(`calendar.shape.${shape}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
+      preset={{ iconId: 'calendar', roomId, applyStyle, getStyle: () => ({ shape, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
@@ -1162,27 +1301,40 @@ const MAT_POV_AROUND: MatPov[] = ['left', 'behind', 'right'];
 const ARCH_PATTERNS: ArchPattern[] = ['classic', 'triangles', 'floral', 'stars', 'crescent',
   'diamonds', 'medallion', 'vine', 'dots', 'mosque', 'geometric', 'plain'];
 
-const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
-  state: ComponentState; isDragging: boolean; tooltip: string;
+const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
+  roomId: string; state: ComponentState; isDragging: boolean; tooltip: string;
   onOpen: () => void;
   onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
   onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
 }) => {
   const { t } = useTranslation();
-  const key = 'prayer-mat-style-v1';
-  const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
-  const [design, setDesign] = useState<MatDesign>(() => { const v = load(); return MAT_CYCLE.includes(v.design) ? v.design : 'ornate'; });
-  const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : MAT_DEFAULTS[MAT_CYCLE.includes(v.design) ? v.design as MatDesign : 'ornate']; });
+  const key = widgetStyleKey('prayer-mat', roomId);
+  const load = () => loadWidgetStyle('prayer-mat', roomId, 'prayer-mat-style-v1');
+  const [design, setDesign] = useState<MatDesign>(() => { const v = load(); return MAT_CYCLE.includes(v.design as MatDesign) ? v.design as MatDesign : 'ornate'; });
+  const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : MAT_DEFAULTS[MAT_CYCLE.includes(v.design as MatDesign) ? v.design as MatDesign : 'ornate']; });
   const [custom, setCustom] = useState<boolean>(() => load().custom === true);
-  const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.patternColour || '') ? v.patternColour : MAT_PATTERN_DEFAULTS[MAT_CYCLE.includes(v.design) ? v.design as MatDesign : 'ornate']; });
+  const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : MAT_PATTERN_DEFAULTS[MAT_CYCLE.includes(v.design as MatDesign) ? v.design as MatDesign : 'ornate']; });
   const [patternCustom, setPatternCustom] = useState<boolean>(() => load().patternCustom === true);
-  const [rolledPattern, setRolledPattern] = useState<RolledPattern>(() => { const v = load(); return ROLLED_PATTERNS.includes(v.rolledPattern) ? v.rolledPattern : 'flowers'; });
-  const [rectPattern, setRectPattern] = useState<RectPattern>(() => { const v = load(); return RECT_PATTERNS.includes(v.rectPattern) ? v.rectPattern : 'classic'; });
-  const [archPattern, setArchPattern] = useState<ArchPattern>(() => { const v = load(); return ARCH_PATTERNS.includes(v.archPattern) ? v.archPattern : 'classic'; });
-  const [matPov, setMatPov] = useState<MatPov>(() => { const v = load(); return MAT_POVS.includes(v.matPov) ? v.matPov : 'above'; });
-  const [matDepth, setMatDepth] = useState<number>(() => { const v = load(); return typeof v.matDepth === 'number' && Number.isFinite(v.matDepth) ? Math.min(100, Math.max(0, Math.round(v.matDepth))) : 55; });
+  const [rolledPattern, setRolledPattern] = useState<RolledPattern>(() => { const v = load(); return ROLLED_PATTERNS.includes(v.rolledPattern as RolledPattern) ? v.rolledPattern as RolledPattern : 'flowers'; });
+  const [rectPattern, setRectPattern] = useState<RectPattern>(() => { const v = load(); return RECT_PATTERNS.includes(v.rectPattern as RectPattern) ? v.rectPattern as RectPattern : 'classic'; });
+  const [archPattern, setArchPattern] = useState<ArchPattern>(() => { const v = load(); return ARCH_PATTERNS.includes(v.archPattern as ArchPattern) ? v.archPattern as ArchPattern : 'classic'; });
+  const [matPov, setMatPov] = useState<MatPov>(() => { const v = load(); return MAT_POVS.includes(v.matPov as MatPov) ? v.matPov as MatPov : 'above'; });
+  const [matDepth, setMatDepth] = useState<number>(() => { const v = load(); return typeof v.matDepth === 'number' && Number.isFinite(v.matDepth) ? Math.min(100, Math.max(0, Math.round(v.matDepth as number))) : 55; });
   const [showSettings, setShowSettings] = useState(false);
   const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean, rp: RolledPattern = rolledPattern, rect: RectPattern = rectPattern, arch: ArchPattern = archPattern, pov: MatPov = matPov, depth: number = matDepth) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu, rolledPattern: rp, rectPattern: rect, archPattern: arch, matPov: pov, matDepth: depth })); } catch { /* ignore */ } };
+  const applyStyle = (v: WidgetStyle) => {
+    const d = MAT_CYCLE.includes(v.design as MatDesign) ? v.design as MatDesign : 'ornate';
+    const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : MAT_DEFAULTS[d];
+    const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : MAT_PATTERN_DEFAULTS[d];
+    const rp = ROLLED_PATTERNS.includes(v.rolledPattern as RolledPattern) ? v.rolledPattern as RolledPattern : 'flowers';
+    const rect = RECT_PATTERNS.includes(v.rectPattern as RectPattern) ? v.rectPattern as RectPattern : 'classic';
+    const arch = ARCH_PATTERNS.includes(v.archPattern as ArchPattern) ? v.archPattern as ArchPattern : 'classic';
+    const pov = MAT_POVS.includes(v.matPov as MatPov) ? v.matPov as MatPov : 'above';
+    const depth = typeof v.matDepth === 'number' && Number.isFinite(v.matDepth) ? Math.min(100, Math.max(0, Math.round(v.matDepth as number))) : 55;
+    setDesign(d); setColour(c); setCustom(v.custom === true); setPatternColour(pc); setPatternCustom(v.patternCustom === true);
+    setRolledPattern(rp); setRectPattern(rect); setArchPattern(arch); setMatPov(pov); setMatDepth(depth);
+    save(d, c, v.custom === true, pc, v.patternCustom === true, rp, rect, arch, pov, depth);
+  };
   const pickDesign = (next: MatDesign) => {
     const c = custom ? colour : MAT_DEFAULTS[next];
     const pc = patternCustom ? patternColour : MAT_PATTERN_DEFAULTS[next];
@@ -1629,6 +1781,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={matExample}
       caption={`${t(`mat.design.${design}`)}\n${patternName}${design !== 'rolled' && matPov !== 'above' ? `\n${t(`mat.pov.${matPov}`)} · ${matDepth}%` : ''}`}
+      preset={{ iconId: 'prayer-mat', roomId, applyStyle, getStyle: () => ({ design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, matPov, matDepth }) }}
       sections={[
         { kind: 'patterns', children: (
     design === 'rolled' ? (
@@ -1843,10 +1996,10 @@ const dhikrDefaultPose = (kind: DhikrPoseKind): { nodes: PoseNode[]; loop: boole
     }
     const beads = dhikrResample(curve, DHIKR_BEADS, false);
     const end = beads[DHIKR_BEADS - 1];
-    return { loop: false, nodes: dhikrTighten([...beads,
+    return { loop: false, nodes: dhikrLengthenTail(dhikrTighten([...beads,
       { x: end.x + 9, y: end.y + 7 }, { x: end.x + 12, y: end.y + 16 },
       { x: end.x + 1, y: end.y + 29 }, { x: end.x + 20, y: end.y + 31 },
-      { x: end.x - 1, y: end.y + 39 }, { x: end.x + 22, y: end.y + 41 }], false) };
+      { x: end.x - 1, y: end.y + 39 }, { x: end.x + 22, y: end.y + 41 }], false), 'feather') };
   }
   // Draped loop (like Iman's photos: part lying higher, the rest
   // falling with gravity, tail hanging from the low junction) or a
@@ -1862,10 +2015,10 @@ const dhikrDefaultPose = (kind: DhikrPoseKind): { nodes: PoseNode[]; loop: boole
   }
   const beads = dhikrResample(curve, DHIKR_BEADS, true);
   const j = beads[0];
-  return { loop: true, nodes: dhikrTighten([...beads,
+  return { loop: true, nodes: dhikrLengthenTail(dhikrTighten([...beads,
     { x: j.x - 4, y: j.y + 13 }, { x: j.x - 6, y: j.y + 23 },
     { x: j.x - 18, y: j.y + 35 }, { x: j.x + 5, y: j.y + 37 },
-    { x: j.x - 20, y: j.y + 45 }, { x: j.x + 8, y: j.y + 47 }], true) };
+    { x: j.x - 20, y: j.y + 45 }, { x: j.x + 8, y: j.y + 47 }], true), 'feather') };
 };
 const dhikrEdges = (loop: boolean): [number, number][] => {
   const edges: [number, number][] = [];
@@ -1875,93 +2028,168 @@ const dhikrEdges = (loop: boolean): [number, number][] => {
   return edges;
 };
 
-const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
-  state: ComponentState; isDragging: boolean; isOpen: boolean;
+// Feather/string tails hang on much longer strings (like Iman's
+// photos): push the end balls / feathers away from the cap to a
+// minimum string length, keeping the direction they were posed in.
+const dhikrLengthenTail = (nodes: PoseNode[], extras: DhikrExtras): PoseNode[] => {
+  if (extras === 'none' || extras === 'balls') return nodes;
+  const out = nodes.map(n => ({ ...n }));
+  const stretch = (from: number, to: number, min: number, fallback: PoseNode) => {
+    const a = out[from], b = out[to];
+    let vx = b.x - a.x, vy = b.y - a.y;
+    const len = Math.hypot(vx, vy);
+    if (len >= min) return;
+    if (len < 0.01) { vx = fallback.x; vy = fallback.y; }
+    const l = Math.hypot(vx, vy) || 1;
+    out[to] = clampNode({ x: a.x + vx / l * min, y: a.y + vy / l * min });
+  };
+  if (extras === 'feather') {
+    stretch(DHIKR_CAP, DHIKR_END1, 30, { x: -0.5, y: 1 });
+    stretch(DHIKR_CAP, DHIKR_END2, 30, { x: 0.5, y: 1 });
+    stretch(DHIKR_END1, DHIKR_LEAF1, 30, { x: -0.3, y: 1 });
+    stretch(DHIKR_END2, DHIKR_LEAF2, 30, { x: 0.3, y: 1 });
+  } else if (extras === 'feather-no-balls') {
+    stretch(DHIKR_CAP, DHIKR_LEAF1, 54, { x: -0.5, y: 1 });
+    stretch(DHIKR_CAP, DHIKR_LEAF2, 54, { x: 0.5, y: 1 });
+  } else if (extras === 'strings') {
+    stretch(DHIKR_CAP, DHIKR_END1, 34, { x: -0.5, y: 1 });
+    stretch(DHIKR_CAP, DHIKR_END2, 34, { x: 0.5, y: 1 });
+  }
+  return out;
+};
+
+const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
+  roomId: string; state: ComponentState; isDragging: boolean; isOpen: boolean;
   onOpen: () => void; onClose: () => void;
   onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
   onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
 }) => {
   const { t } = useTranslation();
-  const key = 'dhikr-counter-v1';
-  const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+  // Beads and digital counter are customised separately and saved
+  // per room: switching to the digital counter (or another room)
+  // never changes the beads as adjusted here, and vice versa. The
+  // count/record stay global, in their own key.
+  const key = widgetStyleKey('dhikr', roomId);
+  const load = () => loadWidgetStyle('dhikr', roomId, 'dhikr-counter-v1');
+  const loadCount = () => {
+    try {
+      const raw = localStorage.getItem('dhikr-count-v1');
+      if (raw) return JSON.parse(raw);
+      const legacy = JSON.parse(localStorage.getItem('dhikr-counter-v1') || '{}');
+      return { count: legacy.count, record: legacy.record };
+    } catch { return {}; }
+  };
   const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0;
-  const [design, setDesign] = useState<DhikrDesign>(() => { const v = load(); return DHIKR_CYCLE.includes(v.design) ? v.design : 'beads'; });
-  const [colour, setColour] = useState<string>(() => {
+  const [design, setDesign] = useState<DhikrDesign>(() => { const v = load(); return DHIKR_CYCLE.includes(v.design as DhikrDesign) ? v.design as DhikrDesign : 'beads'; });
+  const hexOk = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : null;
+  const [beadsColour, setBeadsColour] = useState<string>(() => {
     const v = load();
     // A saved oval-stone style (removed) falls back to the round beads
     // and their default colour, unless the colour was chosen by hand.
-    if (!DHIKR_CYCLE.includes(v.design) && v.custom !== true) return DHIKR_DEFAULTS.beads;
-    return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : DHIKR_DEFAULTS[DHIKR_CYCLE.includes(v.design) ? v.design as DhikrDesign : 'beads'];
+    if (!DHIKR_CYCLE.includes(v.design as DhikrDesign) && v.custom !== true) return DHIKR_DEFAULTS.beads;
+    return hexOk(v.beadsColour) ?? (v.design !== 'digital' ? hexOk(v.colour) : null) ?? DHIKR_DEFAULTS.beads;
+  });
+  const [digitalColour, setDigitalColour] = useState<string>(() => {
+    const v = load();
+    return hexOk(v.digitalColour) ?? (v.design === 'digital' ? hexOk(v.colour) : null)
+      ?? DHIKR_DIGITAL_DEFAULTS[DHIKR_DIGITAL_STYLES.includes(v.digitalStyle as DhikrDigitalStyle) ? v.digitalStyle as DhikrDigitalStyle : 'colour-buttons'].colour;
   });
   const [custom, setCustom] = useState<boolean>(() => load().custom === true);
-  const [pattern, setPattern] = useState<DhikrPattern>(() => { const v = load(); return DHIKR_PATTERNS.includes(v.pattern) ? v.pattern : 'plain'; });
-  const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.patternColour || '') ? v.patternColour : '#f5e6c8'; });
-  const [material, setMaterial] = useState<DhikrMaterial>(() => { const v = load(); return DHIKR_MATERIALS.includes(v.material) ? v.material : 'shiny'; });
-  const [extras, setExtras] = useState<DhikrExtras>(() => { const v = load(); return DHIKR_EXTRAS.includes(v.extras) ? v.extras : 'feather'; });
-  const [extraColour, setExtraColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.extraColour || '') ? v.extraColour : '#15803d'; });
+  const [pattern, setPattern] = useState<DhikrPattern>(() => { const v = load(); return DHIKR_PATTERNS.includes(v.pattern as DhikrPattern) ? v.pattern as DhikrPattern : 'plain'; });
+  const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f5e6c8'; });
+  const [material, setMaterial] = useState<DhikrMaterial>(() => { const v = load(); return DHIKR_MATERIALS.includes(v.material as DhikrMaterial) ? v.material as DhikrMaterial : 'shiny'; });
+  const [extras, setExtras] = useState<DhikrExtras>(() => { const v = load(); return DHIKR_EXTRAS.includes(v.extras as DhikrExtras) ? v.extras as DhikrExtras : 'feather'; });
+  const [beadsExtra, setBeadsExtra] = useState<string>(() => {
+    const v = load();
+    return hexOk(v.beadsExtra) ?? (v.design !== 'digital' ? hexOk(v.extraColour) : null) ?? '#15803d';
+  });
+  const [digitalExtra, setDigitalExtra] = useState<string>(() => {
+    const v = load();
+    return hexOk(v.digitalExtra) ?? (v.design === 'digital' ? hexOk(v.extraColour) : null) ?? '#06b6d4';
+  });
+  // Feathers / strings have their own colour, separate from the
+  // extras (imam bead + end balls) and from the holder (gold/silver).
+  const [featherColour, setFeatherColour] = useState<string>(() => {
+    const v = load();
+    return hexOk(v.featherColour) ?? hexOk(v.beadsExtra) ?? (v.design !== 'digital' ? hexOk(v.extraColour) : null) ?? '#15803d';
+  });
   const [holder, setHolder] = useState<DhikrHolder>(() => load().holder === 'gold' ? 'gold' : 'silver');
-  const [digitalStyle, setDigitalStyle] = useState<DhikrDigitalStyle>(() => { const v = load(); return DHIKR_DIGITAL_STYLES.includes(v.digitalStyle) ? v.digitalStyle : 'colour-buttons'; });
+  const [digitalStyle, setDigitalStyle] = useState<DhikrDigitalStyle>(() => { const v = load(); return DHIKR_DIGITAL_STYLES.includes(v.digitalStyle as DhikrDigitalStyle) ? v.digitalStyle as DhikrDigitalStyle : 'colour-buttons'; });
   const hex = (v: unknown, fb: string) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : fb;
   const [interfaceColour, setInterfaceColour] = useState<string>(() => hex(load().interfaceColour, '#22d3ee'));
   const [tasselColour, setTasselColour] = useState<string>(() => hex(load().tasselColour, '#dc2626'));
   const [pose, setPose] = useState<PoseNode[]>(() => {
     const v = load();
     const valid = Array.isArray(v.pose)
-      && v.pose.every((n: PoseNode) => n && Number.isFinite(n.x) && Number.isFinite(n.y));
-    if (valid && v.pose.length === DHIKR_NODES) {
+      && (v.pose as PoseNode[]).every((n: PoseNode) => n && Number.isFinite(n.x) && Number.isFinite(n.y));
+    if (valid && (v.pose as PoseNode[]).length === DHIKR_NODES) {
       // Close any empty-string gaps a saved pose may have (e.g. left
       // behind where the six removed balls used to sit): the balls
       // are redistributed evenly and pulled together, keeping the
       // arrangement and the tail.
-      return dhikrTighten(v.pose, v.poseLoop !== false);
+      return dhikrLengthenTail(dhikrTighten(v.pose as PoseNode[], v.poseLoop !== false),
+        DHIKR_EXTRAS.includes(v.extras as DhikrExtras) ? v.extras as DhikrExtras : 'feather');
     }
-    if (valid && v.pose.length === 39) {
+    if (valid && (v.pose as PoseNode[]).length === 39) {
       // Migrate a saved 33-ball pose: re-space the remaining balls
       // evenly along the same string (not just drop six, which left
       // empty string where they were), keep the tail, and tighten.
-      const beads = dhikrResample(v.pose.slice(0, 33), DHIKR_BEADS, v.poseLoop !== false);
-      return dhikrTighten([...beads, ...v.pose.slice(33)], v.poseLoop !== false);
+      const beads = dhikrResample((v.pose as PoseNode[]).slice(0, 33), DHIKR_BEADS, v.poseLoop !== false);
+      return dhikrLengthenTail(dhikrTighten([...beads, ...(v.pose as PoseNode[]).slice(33)], v.poseLoop !== false), 'feather');
     }
     return dhikrDefaultPose('draped').nodes;
   });
   const [poseLoop, setPoseLoop] = useState<boolean>(() => load().poseLoop !== false);
-  const [count, setCount] = useState<number>(() => num(load().count));
-  const [record, setRecord] = useState<number>(() => Math.max(num(load().record), num(load().count)));
+  const [count, setCount] = useState<number>(() => num(loadCount().count));
+  const [record, setRecord] = useState<number>(() => Math.max(num(loadCount().record), num(loadCount().count)));
   const [showSettings, setShowSettings] = useState(false);
   const [showExamples, setShowExamples] = useState(false);
   const [showRecord, setShowRecord] = useState(false);
-  const persp = useWidgetPerspective('dhikr');
+  const persp = useWidgetPerspective('dhikr', roomId);
+  const colour = design === 'beads' ? beadsColour : digitalColour;
+  const extraColour = design === 'beads' ? beadsExtra : digitalExtra;
   const saveAll = (patch: Record<string, unknown>) => {
     try {
       localStorage.setItem(key, JSON.stringify({
-        design, colour, custom, pattern, patternColour, material, extras, extraColour, holder, digitalStyle, interfaceColour, tasselColour, pose, poseLoop, count, record, ...patch,
+        design, beadsColour, digitalColour, custom, pattern, patternColour, material, extras,
+        beadsExtra, digitalExtra, featherColour, holder, digitalStyle, interfaceColour,
+        tasselColour, pose, poseLoop, __persp: { pov: persp.pov, depth: persp.depth }, ...patch,
       }));
     } catch { /* ignore */ }
   };
-  const pickDesign = (next: DhikrDesign) => {
-    const c = custom ? colour : DHIKR_DEFAULTS[next];
-    setDesign(next); setColour(c); saveAll({ design: next, colour: c });
-  };
+  // Switching beads <-> digital only changes which one is shown in
+  // this room; both keep their own colours/pose/style untouched.
+  const pickDesign = (next: DhikrDesign) => { setDesign(next); saveAll({ design: next }); };
   const cycleDesign = () => pickDesign(DHIKR_CYCLE[(DHIKR_CYCLE.indexOf(design) + 1) % DHIKR_CYCLE.length]);
-  const pickColour = (c: string) => { setColour(c); setCustom(true); saveAll({ colour: c, custom: true }); };
+  const pickColour = (c: string) => {
+    if (design === 'beads') { setBeadsColour(c); setCustom(true); saveAll({ beadsColour: c, custom: true }); }
+    else { setDigitalColour(c); saveAll({ digitalColour: c }); }
+  };
   const pickPattern = (pat: DhikrPattern) => { setPattern(pat); saveAll({ pattern: pat }); };
   const pickPatternColour = (c: string) => { setPatternColour(c); saveAll({ patternColour: c }); };
   const pickMaterial = (m: DhikrMaterial) => {
-    const c = custom ? colour : DHIKR_MATERIAL_DEFAULTS[m];
+    const c = custom ? beadsColour : DHIKR_MATERIAL_DEFAULTS[m];
     const pat = DHIKR_MATERIAL_PATTERNS[m];
-    setMaterial(m); setColour(c); setPattern(pat);
-    saveAll({ material: m, colour: c, pattern: pat });
+    setMaterial(m); setBeadsColour(c); setPattern(pat);
+    saveAll({ material: m, beadsColour: c, pattern: pat });
   };
-  const pickExtras = (ex: DhikrExtras) => { setExtras(ex); saveAll({ extras: ex }); };
-  const pickExtraColour = (c: string) => { setExtraColour(c); saveAll({ extraColour: c }); };
+  const pickExtras = (ex: DhikrExtras) => {
+    const nextPose = dhikrLengthenTail(pose, ex);
+    setExtras(ex); setPose(nextPose); saveAll({ extras: ex, pose: nextPose });
+  };
+  const pickExtraColour = (c: string) => {
+    if (design === 'beads') { setBeadsExtra(c); saveAll({ beadsExtra: c }); }
+    else { setDigitalExtra(c); saveAll({ digitalExtra: c }); }
+  };
+  const pickFeatherColour = (c: string) => { setFeatherColour(c); saveAll({ featherColour: c }); };
   const pickHolder = (h: DhikrHolder) => { setHolder(h); saveAll({ holder: h }); };
   const pickDigitalStyle = (st: DhikrDigitalStyle) => {
     const d = DHIKR_DIGITAL_DEFAULTS[st];
     // Switching style shows that style's photo colours; colours can
     // then be changed separately in B (body/buttons/interface/tassel).
-    setDigitalStyle(st); setColour(d.colour); setExtraColour(d.extra);
-    setInterfaceColour(d.iface); setTasselColour(d.tassel); setCustom(true);
-    saveAll({ digitalStyle: st, colour: d.colour, extraColour: d.extra, interfaceColour: d.iface, tasselColour: d.tassel, custom: true });
+    setDigitalStyle(st); setDigitalColour(d.colour); setDigitalExtra(d.extra);
+    setInterfaceColour(d.iface); setTasselColour(d.tassel);
+    saveAll({ digitalStyle: st, digitalColour: d.colour, digitalExtra: d.extra, interfaceColour: d.iface, tasselColour: d.tassel });
   };
   const pickInterfaceColour = (c: string) => { setInterfaceColour(c); saveAll({ interfaceColour: c }); };
   const pickTasselColour = (c: string) => { setTasselColour(c); saveAll({ tasselColour: c }); };
@@ -1970,11 +2198,58 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
     setPose(next.nodes); setPoseLoop(next.loop);
     saveAll({ pose: next.nodes, poseLoop: next.loop });
   };
+  const saveCount = (n: number, r: number) => {
+    try { localStorage.setItem('dhikr-count-v1', JSON.stringify({ count: n, record: r })); } catch { /* ignore */ }
+  };
   const increment = () => {
     const n = count + 1, r = Math.max(record, n);
-    setCount(n); setRecord(r); saveAll({ count: n, record: r });
+    setCount(n); setRecord(r); saveCount(n, r);
   };
-  const reset = () => { setCount(0); saveAll({ count: 0 }); };
+  const reset = () => { setCount(0); saveCount(0, record); };
+  const getStyle = (): WidgetStyle => ({
+    design, beadsColour, digitalColour, custom, pattern, patternColour, material, extras,
+    beadsExtra, digitalExtra, featherColour, holder, digitalStyle, interfaceColour,
+    tasselColour, pose, poseLoop, __persp: { pov: persp.pov, depth: persp.depth },
+  });
+  const applyStyle = (v: WidgetStyle) => {
+    const d = DHIKR_CYCLE.includes(v.design as DhikrDesign) ? v.design as DhikrDesign : 'beads';
+    const ex = DHIKR_EXTRAS.includes(v.extras as DhikrExtras) ? v.extras as DhikrExtras : 'feather';
+    const validPose = Array.isArray(v.pose) && (v.pose as PoseNode[]).length === DHIKR_NODES
+      && (v.pose as PoseNode[]).every(n => n && Number.isFinite(n.x) && Number.isFinite(n.y));
+    const nextPose = validPose
+      ? dhikrLengthenTail(dhikrTighten(v.pose as PoseNode[], v.poseLoop !== false), ex)
+      : dhikrDefaultPose('draped').nodes;
+    setDesign(d);
+    setBeadsColour(hexOk(v.beadsColour) ?? DHIKR_DEFAULTS.beads);
+    setDigitalColour(hexOk(v.digitalColour) ?? DHIKR_DEFAULTS.digital);
+    setCustom(v.custom === true);
+    setPattern(DHIKR_PATTERNS.includes(v.pattern as DhikrPattern) ? v.pattern as DhikrPattern : 'plain');
+    setPatternColour(hexOk(v.patternColour) ?? '#f5e6c8');
+    setMaterial(DHIKR_MATERIALS.includes(v.material as DhikrMaterial) ? v.material as DhikrMaterial : 'shiny');
+    setExtras(ex);
+    setBeadsExtra(hexOk(v.beadsExtra) ?? '#15803d');
+    setDigitalExtra(hexOk(v.digitalExtra) ?? '#06b6d4');
+    setFeatherColour(hexOk(v.featherColour) ?? hexOk(v.beadsExtra) ?? '#15803d');
+    setHolder(v.holder === 'gold' ? 'gold' : 'silver');
+    setDigitalStyle(DHIKR_DIGITAL_STYLES.includes(v.digitalStyle as DhikrDigitalStyle) ? v.digitalStyle as DhikrDigitalStyle : 'colour-buttons');
+    setInterfaceColour(hexOk(v.interfaceColour) ?? '#22d3ee');
+    setTasselColour(hexOk(v.tasselColour) ?? '#dc2626');
+    setPose(nextPose); setPoseLoop(v.poseLoop !== false);
+    const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
+    try {
+      localStorage.setItem(key, JSON.stringify({
+        design: d, beadsColour: hexOk(v.beadsColour) ?? DHIKR_DEFAULTS.beads,
+        digitalColour: hexOk(v.digitalColour) ?? DHIKR_DEFAULTS.digital, custom: v.custom === true,
+        pattern: v.pattern, patternColour: hexOk(v.patternColour) ?? '#f5e6c8', material: v.material,
+        extras: ex, beadsExtra: hexOk(v.beadsExtra) ?? '#15803d', digitalExtra: hexOk(v.digitalExtra) ?? '#06b6d4',
+        featherColour: hexOk(v.featherColour) ?? hexOk(v.beadsExtra) ?? '#15803d',
+        holder: v.holder === 'gold' ? 'gold' : 'silver', digitalStyle: v.digitalStyle,
+        interfaceColour: hexOk(v.interfaceColour) ?? '#22d3ee', tasselColour: hexOk(v.tasselColour) ?? '#dc2626',
+        pose: nextPose, poseLoop: v.poseLoop !== false, __persp: pp,
+      }));
+    } catch { /* ignore */ }
+  };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const deep = mix(colour, 0, 0.4), light = mix(colour, 255, 0.35);
@@ -2085,6 +2360,12 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
         <stop offset="60%" stopColor={extraColour} />
         <stop offset="100%" stopColor={mix(extraColour, 0, 0.5)} />
       </radialGradient>
+      <radialGradient id={`dh-${variant}-feather`} cx="0.32" cy="0.26" r="0.95">
+        <stop offset="0%" stopColor={mix(featherColour, 255, 0.8)} />
+        <stop offset="30%" stopColor={mix(featherColour, 255, 0.35)} />
+        <stop offset="60%" stopColor={featherColour} />
+        <stop offset="100%" stopColor={mix(featherColour, 0, 0.5)} />
+      </radialGradient>
       <linearGradient id={`dh-${variant}-metal`} x1="0" y1="0" x2="1" y2="0">
         {holder === 'gold'
           ? <><stop offset="0%" stopColor="#92600a" /><stop offset="40%" stopColor="#fde68a" />
@@ -2192,11 +2473,11 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
     const angleTo = (a: PoseNode, b: PoseNode) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
     const leaf = (pt: PoseNode, from: PoseNode, i: number) => (
       <g key={i} transform={`rotate(${angleTo(from, pt) - 90} ${pt.x} ${pt.y})`}>
-        <path d={`M${pt.x} ${pt.y - 9} Q${pt.x + 6} ${pt.y - 1} ${pt.x} ${pt.y + 10} Q${pt.x - 6} ${pt.y - 1} ${pt.x} ${pt.y - 9} Z`}
-          fill={`url(#dh-${variant}-extra)`} stroke={holder === 'gold' ? '#92600a' : '#565d68'} strokeWidth="0.9" />
-        <path d={`M${pt.x} ${pt.y - 8} L${pt.x} ${pt.y + 9}`} stroke="#565d68" strokeWidth="0.8" />
-        <path d={`M${pt.x} ${pt.y - 3} L${pt.x + 3.4} ${pt.y - 5.4} M${pt.x} ${pt.y + 1} L${pt.x - 3.4} ${pt.y - 1.4} M${pt.x} ${pt.y + 5} L${pt.x + 3} ${pt.y + 2.8}`}
-          stroke="#565d68" strokeWidth="0.6" fill="none" />
+        <path d={`M${pt.x} ${pt.y - 13} Q${pt.x + 7} ${pt.y - 1} ${pt.x} ${pt.y + 16} Q${pt.x - 7} ${pt.y - 1} ${pt.x} ${pt.y - 13} Z`}
+          fill={`url(#dh-${variant}-feather)`} stroke={holder === 'gold' ? '#92600a' : '#565d68'} strokeWidth="0.9" />
+        <path d={`M${pt.x} ${pt.y - 12} L${pt.x} ${pt.y + 15}`} stroke={mix(featherColour, 0, 0.35)} strokeWidth="0.8" />
+        <path d={`M${pt.x} ${pt.y - 5} L${pt.x + 4} ${pt.y - 8} M${pt.x} ${pt.y + 1} L${pt.x - 4} ${pt.y - 2} M${pt.x} ${pt.y + 7} L${pt.x + 3.6} ${pt.y + 4}`}
+          stroke={mix(featherColour, 0, 0.35)} strokeWidth="0.6" fill="none" />
       </g>
     );
     return (
@@ -2220,9 +2501,9 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
         ))}
         {extras === 'strings' && [-7, -3.5, 0, 3.5, 7].map((dx, k) => (
           <path key={`strand-${k}`}
-            d={stringPath([cap, { x: (pose[DHIKR_END1].x + pose[DHIKR_END2].x) / 2 + dx, y: (pose[DHIKR_END1].y + pose[DHIKR_END2].y) / 2 + 4 },
-              { x: (k < 3 ? pose[DHIKR_END1].x : pose[DHIKR_END2].x) + dx * 0.7, y: Math.max(pose[DHIKR_END1].y, pose[DHIKR_END2].y) + 12 }], false)}
-            fill="none" stroke={mix(extraColour, 0, 0.15)} strokeWidth="1.5" strokeLinecap="round" opacity="0.9" />
+            d={stringPath([cap, { x: (pose[DHIKR_END1].x + pose[DHIKR_END2].x) / 2 + dx, y: (pose[DHIKR_END1].y + pose[DHIKR_END2].y) / 2 + 10 },
+              { x: (k < 3 ? pose[DHIKR_END1].x : pose[DHIKR_END2].x) + dx * 0.7, y: Math.min(154, Math.max(pose[DHIKR_END1].y, pose[DHIKR_END2].y) + 30) }], false)}
+            fill="none" stroke={mix(featherColour, 0, 0.15)} strokeWidth="1.5" strokeLinecap="round" opacity="0.9" />
         ))}
         {/* the balls, each its own body part */}
         {beads.map((pt, i) => ball(pt, 4.9, i, variant, false,
@@ -2462,6 +2743,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={example}
       caption={`${t(`dhikr.design.${design}`)}${design === 'beads' ? ` · ${t(`dhikr.material.${material}`)}` : ` · ${t(`dhikr.digital.${digitalStyle}`)}`}\n${t(`dhikr.pattern.${pattern}`)}${design === 'beads' ? `\n${t('dhikr.pose.hint')}` : ''}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
+      preset={{ iconId: 'dhikr', roomId, applyStyle, getStyle }}
       sections={[
         { kind: 'patterns', children: (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -2487,6 +2769,9 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
               : digitalStyle === 'ring' || digitalStyle === 'ring-plain' ? 'dhikr.colour.ring' : 'dhikr.colour.body')}
               value={colour} onPick={pickColour} />
             <ColourSwatches label={t(design === 'beads' ? 'dhikr.colour.extras' : 'dhikr.colour.buttons')} value={extraColour} onPick={pickExtraColour} />
+            {design === 'beads' && (
+              <ColourSwatches label={t('dhikr.colour.feather')} value={featherColour} onPick={pickFeatherColour} />
+            )}
             {design === 'digital' && digitalStyle === 'phone' && (
               <ColourSwatches label={t('dhikr.colour.interface')} value={interfaceColour} onPick={pickInterfaceColour} />
             )}
@@ -2624,23 +2909,33 @@ type SoundDesign = 'headphones' | 'earbuds' | 'sport' | 'speaker' | 'wired';
 const SOUND_CYCLE: SoundDesign[] = ['headphones', 'earbuds', 'sport', 'speaker', 'wired'];
 const SOUND_DEFAULTS: Record<SoundDesign, string> = { headphones: '#2b3440', earbuds: '#f2f2f2', sport: '#171a21', speaker: '#26282c', wired: '#f2f2f2' };
 
-const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
-  state: ComponentState; isDragging: boolean;
+const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
+  roomId: string; state: ComponentState; isDragging: boolean;
   onOpen: () => void;
   onMouseDown: (e: React.MouseEvent) => void; onTouchStart: (e: React.TouchEvent) => void;
   onResizeMouseDown: (e: React.MouseEvent) => void; onResizeTouchStart: (e: React.TouchEvent) => void;
 }) => {
   const { t } = useTranslation();
-  const key = 'sound-widget-style-v1';
-  const load = () => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
-  const [design, setDesign] = useState<SoundDesign>(() => { const v = load(); return SOUND_CYCLE.includes(v.design) ? v.design : 'headphones'; });
-  const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.colour || '') ? v.colour : SOUND_DEFAULTS[SOUND_CYCLE.includes(v.design) ? v.design as SoundDesign : 'headphones']; });
+  const key = widgetStyleKey('sound', roomId);
+  const load = () => loadWidgetStyle('sound', roomId, 'sound-widget-style-v1');
+  const [design, setDesign] = useState<SoundDesign>(() => { const v = load(); return SOUND_CYCLE.includes(v.design as SoundDesign) ? v.design as SoundDesign : 'headphones'; });
+  const [colour, setColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : SOUND_DEFAULTS[SOUND_CYCLE.includes(v.design as SoundDesign) ? v.design as SoundDesign : 'headphones']; });
   const [custom, setCustom] = useState<boolean>(() => load().custom === true);
-  const [pattern, setPattern] = useState<WidgetPattern>(() => { const v = load(); return WIDGET_PATTERNS.includes(v.pattern) ? v.pattern : 'none'; });
-  const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.patternColour || '') ? v.patternColour : '#f0dfc0'; });
+  const [pattern, setPattern] = useState<WidgetPattern>(() => { const v = load(); return WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none'; });
+  const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
   const [showSettings, setShowSettings] = useState(false);
-  const persp = useWidgetPerspective('sound');
-  const save = (d: SoundDesign, c: string, cu: boolean, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, pattern: pat, patternColour: pc })); } catch { /* ignore */ } };
+  const persp = useWidgetPerspective('sound', roomId);
+  const save = (d: SoundDesign, c: string, cu: boolean, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth } })); } catch { /* ignore */ } };
+  const applyStyle = (v: WidgetStyle) => {
+    const d = SOUND_CYCLE.includes(v.design as SoundDesign) ? v.design as SoundDesign : 'headphones';
+    const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : SOUND_DEFAULTS[d];
+    const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
+    const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
+    setDesign(d); setColour(c); setCustom(v.custom === true); setPattern(pat); setPatternColour(pc);
+    const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
+    try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: v.custom === true, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
+  };
   const pickDesign = (next: SoundDesign) => {
     const c = custom ? colour : SOUND_DEFAULTS[next];
     setDesign(next); setColour(c); save(next, c, custom);
@@ -2871,6 +3166,7 @@ const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onR
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${t(`sound.design.${design}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
+      preset={{ iconId: 'sound', roomId, applyStyle, getStyle: () => ({ design, colour, custom, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
@@ -3389,7 +3685,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Clock Widget — isolated component with its own timer */}
       {clock.visible && (
-        <ClockWidget
+        <ClockWidget key={roomId} roomId={roomId}
           position={disp(clock).position}
           scale={disp(clock).scale}
           rotation={clock.rotation}
@@ -3403,7 +3699,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Calendar Component */}
       {calendar.visible && (
-        <CalendarWidget
+        <CalendarWidget key={roomId} roomId={roomId}
           state={disp(calendar)} isDragging={dragState === 'calendar'}
           onOpen={() => { if (!hasDragged) setShowCalendar(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'calendar', calendar.position)}
@@ -3413,7 +3709,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Prayer Mat Component */}
       {prayerMat.visible && (
-        <PrayerMatWidget tooltip={t('controls.prayer.times')}
+        <PrayerMatWidget key={roomId} roomId={roomId} tooltip={t('controls.prayer.times')}
           state={disp(prayerMat)} isDragging={dragState === 'prayerMat'}
           onOpen={() => { if (!hasDragged) setShowPrayerTimes(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'prayerMat', prayerMat.position)}
@@ -3423,7 +3719,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Books: Qur'an / Bukhari / Muslim */}
       {quran.visible && (
-        <BookWidget bookId="quran" name="القرآن" tooltip={t('info.quran')} defaultColour="#92400e"
+        <BookWidget key={roomId} roomId={roomId} bookId="quran" name="القرآن" tooltip={t('info.quran')} defaultColour="#92400e"
           state={disp(quran)} isDragging={dragState === 'quran'} playing={quranAudio.isPlaying}
           onOpen={() => { if (!hasDragged) setShowQuran(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'quran', quran.position)}
@@ -3431,7 +3727,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onResizeMouseDown={resizeMouseDown('quran', quran.scale, quran.rotation)} onResizeTouchStart={resizeTouchStart('quran', quran.scale, quran.rotation)} />
       )}
       {bukhariBook.visible && (
-        <BookWidget bookId="bukhari" name="البخاري" tooltip={t('component.bukhari.tooltip')} defaultColour="#166534"
+        <BookWidget key={roomId} roomId={roomId} bookId="bukhari" name="البخاري" tooltip={t('component.bukhari.tooltip')} defaultColour="#166534"
           state={disp(bukhariBook)} isDragging={dragState === 'bukhariBook'}
           onOpen={() => { if (!hasDragged) setShowBukhariHadith(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'bukhariBook', bukhariBook.position)}
@@ -3439,7 +3735,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onResizeMouseDown={resizeMouseDown('bukhariBook', bukhariBook.scale, bukhariBook.rotation)} onResizeTouchStart={resizeTouchStart('bukhariBook', bukhariBook.scale, bukhariBook.rotation)} />
       )}
       {muslimBook.visible && (
-        <BookWidget bookId="muslim" name="مسلم" tooltip={t('component.muslim.tooltip')} defaultColour="#1e40af"
+        <BookWidget key={roomId} roomId={roomId} bookId="muslim" name="مسلم" tooltip={t('component.muslim.tooltip')} defaultColour="#1e40af"
           state={disp(muslimBook)} isDragging={dragState === 'muslimBook'}
           onOpen={() => { if (!hasDragged) setShowMuslimHadith(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'muslimBook', muslimBook.position)}
@@ -3449,7 +3745,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Other Seven Books (visible only when selected in settings) */}
       {EXTRA_BOOKS.map(b => extraBooks[b.widgetId]?.visible && (
-        <BookWidget key={b.widgetId} bookId={b.id} name={b.name} tooltip={b.name} defaultColour={b.colour}
+        <BookWidget key={`${roomId}-${b.widgetId}`} roomId={roomId} bookId={b.id} name={b.name} tooltip={b.name} defaultColour={b.colour}
           state={disp(extraBooks[b.widgetId])} isDragging={dragState === b.widgetId}
           onOpen={() => { if (!hasDragged) setOpenHadithBook(b.id); }}
           onMouseDown={(e) => handleMouseDown(e, b.widgetId, extraBooks[b.widgetId].position)}
@@ -3459,7 +3755,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Sound Controls Component */}
       {soundControls.visible && (
-        <SoundWidget
+        <SoundWidget key={roomId} roomId={roomId}
           state={disp(soundControls)} isDragging={dragState === 'soundControls'}
           onOpen={() => { if (!hasDragged) setShowSoundControls(true); }}
           onMouseDown={(e) => handleMouseDown(e, 'soundControls', soundControls.position)}
@@ -3469,7 +3765,7 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
       {/* Dhikr Counter Component */}
       {dhikr.visible && (
-        <DhikrWidget
+        <DhikrWidget key={roomId} roomId={roomId}
           state={disp(dhikr)} isDragging={dragState === 'dhikr'}
           isOpen={showDhikr} onOpen={() => { if (!hasDragged) setShowDhikr(true); }} onClose={() => setShowDhikr(false)}
           onMouseDown={(e) => handleMouseDown(e, 'dhikr', dhikr.position)}
