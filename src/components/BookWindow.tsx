@@ -281,12 +281,11 @@ export function BookWindowToggleButton() {
 }
 
 /**
- * PC-only drawer for the bottom size/translation controls: a slim
- * full-width arrow strip above them (the red line in the reader's
- * photo). Arrow points DOWN while open — click and the cabinet
- * slides down and hides, leaving more room for the book text;
- * arrow points UP while closed — click and it opens again.
- * Phone/touch never sees the strip and the controls stay open.
+ * Drawer for the bottom size/translation controls on every device:
+ * a slim full-width arrow strip above them (the red line in the
+ * reader's photo). Arrow points DOWN while open — tap/click and the
+ * cabinet slides down and hides, leaving more room for the book
+ * text; arrow points UP while closed — tap/click and it opens again.
  * The choice is shared by every book and remembered.
  */
 const BOOK_DRAWER_KEY = 'book-options-drawer-open-v1';
@@ -297,7 +296,6 @@ function loadBookDrawerOpen(): boolean {
 }
 
 export function BookOptionsDrawer({ children }: { children: React.ReactNode }) {
-  const ctx = useContext(BookWindowSizeContext);
   const { t } = useTranslation();
   const [open, setOpen] = useState<boolean>(loadBookDrawerOpen);
   useEffect(() => {
@@ -318,14 +316,12 @@ export function BookOptionsDrawer({ children }: { children: React.ReactNode }) {
   const label = t(open ? 'book.options.hide' : 'book.options.show');
   return (
     <div className="book-options-drawer" data-open={open || undefined}>
-      {ctx?.pcScreen && (
-        <button type="button" onClick={toggle}
-          aria-expanded={open} aria-label={label} title={label}
-          className="book-options-drawer-toggle">
-          {open ? <ChevronDown /> : <ChevronUp />}
-        </button>
-      )}
-      <div className="book-options-drawer-body" aria-hidden={ctx?.pcScreen && !open || undefined}>
+      <button type="button" onClick={toggle}
+        aria-expanded={open} aria-label={label} title={label}
+        className="book-options-drawer-toggle">
+        {open ? <ChevronDown /> : <ChevronUp />}
+      </button>
+      <div className="book-options-drawer-body" aria-hidden={!open || undefined}>
         <div className="book-options-drawer-inner">{children}</div>
       </div>
     </div>

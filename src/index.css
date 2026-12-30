@@ -2415,11 +2415,10 @@ body.book-open .book-language-dialog::-webkit-scrollbar {
   }
 }
 
-/* PC drawer for the bottom size/translation controls: slim
-   full-width arrow strip above them. Arrow down = open (click
-   slides the cabinet down and hides it, more text visible);
-   arrow up = closed (click opens it again). Phone/touch gets
-   no strip and the controls are always open. */
+/* Drawer for the bottom size/translation controls on every
+   device: slim full-width arrow strip above them. Arrow down =
+   open (tap/click slides the cabinet down and hides it, more
+   text visible); arrow up = closed (tap/click opens it again). */
 .book-window .book-options-drawer {
   display: flex; flex-direction: column; min-width: 0;
 }
@@ -2428,28 +2427,41 @@ body.book-open .book-language-dialog::-webkit-scrollbar {
   transition: grid-template-rows 0.28s ease, opacity 0.22s ease;
 }
 .book-window .book-options-drawer-inner { min-height: 0; overflow: hidden; }
-@media (pointer: fine) and (hover: hover) {
-  .book-window [data-book-chrome] .book-options-drawer-toggle {
-    display: flex; align-items: center; justify-content: center;
-    width: 100%;
-    min-height: 0;
-    height: calc(1.5rem * var(--ui-scale));
-    padding: 0;
-    border: none; border-radius: 0.375rem;
-    background: transparent;
-    color: hsl(var(--muted-foreground));
-    cursor: pointer;
+.book-window [data-book-chrome] button.book-options-drawer-toggle {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%;
+  min-height: max(2.25rem, calc(2.75rem * var(--ui-scale)));
+  height: calc(1.5rem * var(--ui-scale));
+  padding: 0;
+  border: none; border-radius: 0.375rem;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.book-window [data-book-chrome] button.book-options-drawer-toggle:hover,
+.book-window [data-book-chrome] button.book-options-drawer-toggle:active {
+  background: hsl(var(--muted) / 0.6);
+  color: hsl(var(--foreground));
+}
+.book-window [data-book-chrome] button.book-options-drawer-toggle svg {
+  width: calc(1.5rem * var(--ui-scale));
+  height: calc(1.5rem * var(--ui-scale));
+}
+.book-window .book-options-drawer:not([data-open]) .book-options-drawer-body {
+  grid-template-rows: 0fr; opacity: 0; visibility: hidden;
+  transition: grid-template-rows 0.28s ease, opacity 0.22s ease, visibility 0s linear 0.28s;
+}
+/* Phones/tablets: a finger-sized strip and arrow, still scaling
+   with UI size, so the drawer is easy to tap open and closed. */
+@media (pointer: coarse), (max-width: 1024px) {
+  .book-window [data-book-chrome] button.book-options-drawer-toggle {
+    min-height: max(2.75rem, calc(2.75rem * var(--ui-scale)));
+    height: max(2.75rem, calc(2.75rem * var(--ui-scale)));
   }
-  .book-window [data-book-chrome] .book-options-drawer-toggle:hover {
-    background: hsl(var(--muted) / 0.6);
-    color: hsl(var(--foreground));
-  }
-  .book-window [data-book-chrome] .book-options-drawer-toggle svg {
-    width: calc(1.5rem * var(--ui-scale));
-    height: calc(1.5rem * var(--ui-scale));
-  }
-  .book-window .book-options-drawer:not([data-open]) .book-options-drawer-body {
-    grid-template-rows: 0fr; opacity: 0; visibility: hidden;
-    transition: grid-template-rows 0.28s ease, opacity 0.22s ease, visibility 0s linear 0.28s;
+  .book-window [data-book-chrome] button.book-options-drawer-toggle svg {
+    width: max(2rem, calc(2rem * var(--ui-scale)));
+    height: max(2rem, calc(2rem * var(--ui-scale)));
   }
 }
