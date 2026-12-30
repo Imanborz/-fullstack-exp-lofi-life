@@ -78,6 +78,32 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
           </span>
         </div>
 
+        {/* Master ambience volume (Iman, 2026-12-30): one slider that
+            scales EVERY ambience sound at once — room sounds and
+            checked animals alike — down to mute/0, instead of
+            dragging each slider one by one. Qur'an recitation keeps
+            its own slider below and is not scaled by this. */}
+        <div className="sound-row sound-master-row space-y-1 mb-3">
+          <div className="flex items-center justify-between">
+            <span className="sound-row-label flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-neutral-100">
+              <Volume2 className="w-4 h-4" />{t('sound.ambience.volume')}
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="sound-row-value text-xs text-gray-500 dark:text-neutral-400 w-8 text-right">
+                {isMasterMuted ? 0 : masterVolume}%
+              </span>
+              <Button variant="ghost" size="sm" className="sound-mute-btn p-1 h-6 w-6"
+                aria-label={isMasterMuted ? 'Unmute all ambience' : 'Mute all ambience'}
+                onClick={() => setMasterMuted(!isMasterMuted)}>
+                {isMasterMuted || masterVolume === 0 ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+              </Button>
+            </span>
+          </div>
+          <Slider value={[isMasterMuted ? 0 : masterVolume]}
+            onValueChange={([v]) => { setMasterVolume(v); if (isMasterMuted) setMasterMuted(false); }}
+            max={100} step={1} className="sound-slider w-full" />
+        </div>
+
         {showAlive && (
           <div className="mb-3 rounded-md border border-gray-200 dark:border-neutral-700 p-2">
             <p className="text-sm font-medium text-gray-900 dark:text-neutral-100 mb-2">
@@ -106,20 +132,6 @@ export const SoundControls = ({ roomId, isVisible, onClose }: SoundControlsProps
               row(`${t(`alive.${id}`) !== `alive.${id}` ? t(`alive.${id}`) : ALIVE_LABELS[id]}${IMPLEMENTED_ALIVE.has(id) ? '' : ' (coming soon)'}`,
                 aliveVolumes[id] ?? 50,
                 (v) => setAliveVolume(id, v)))}
-        </div>
-
-        <Separator className="my-4" />
-        <div className="sound-row sound-master-row space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="sound-row-label text-sm font-medium text-gray-900 dark:text-neutral-100">{t('sound.master.volume')}</span>
-            <Button variant="ghost" size="sm" className="sound-mute-btn p-1 h-6 w-6"
-              aria-label={isMasterMuted ? 'Unmute all' : 'Mute all'}
-              onClick={() => setMasterMuted(!isMasterMuted)}>
-              {isMasterMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </Button>
-          </div>
-          <Slider value={[masterVolume]} onValueChange={([v]) => setMasterVolume(v)}
-            max={100} step={1} className="sound-slider w-full" disabled={isMasterMuted} />
         </div>
       </Card>
     </div>

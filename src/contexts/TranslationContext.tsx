@@ -374,6 +374,7 @@ const translations = {
     'sound.master': 'Master',
     'sound.ambient.sounds': 'Ambient Sounds',
     'sound.master.volume': 'Master Volume',
+    'sound.ambience.volume': 'Ambience volume (all sounds)',
     'sound.mute.all': 'Mute All',
     'sound.stop.all': 'Stop All Sounds',
 
@@ -709,6 +710,7 @@ const translations = {
     'sound.master': 'Общий',
     'sound.ambient.sounds': 'Фоновые звуки',
     'sound.master.volume': 'Общая громкость',
+    'sound.ambience.volume': 'Громкость фона (все звуки)',
     'sound.mute.all': 'Отключить все',
     'sound.stop.all': 'Остановить все звуки',
 
@@ -745,7 +747,7 @@ const translations = {
     'controls.drag.hint': 'Перетаскивайте компоненты для изменения их положения. Настройки сохраняются для каждой комнаты.',
   },
   nl: {
-    'book.text.size': 'Tekstgrootte', 'book.ui.size': 'UI-grootte',
+    'book.text.size': 'Tekstgrootte', 'book.ui.size': 'UI-grootte', 'sound.ambience.volume': 'Sfeervolume (alle geluiden)',
     'room.chechnya.name': 'Tsjetsjenië', 'room.dagestan.name': 'Dagestan', 'room.egypt.name': 'Egypte', 'room.georgia.name': 'Georgië', 'room.ingushetia.name': 'Ingoesjetië',
     'widget.resize': 'Sleep de hoek om te vergroten of verkleinen',
     'widget.rotate': 'Sleep om te draaien, dubbelklik om te resetten',
@@ -891,7 +893,7 @@ const translations = {
     'navigation.back': 'Terug',
   },
   fr: {
-    'book.text.size': 'Taille du texte', 'book.ui.size': 'Taille de l\'interface',
+    'book.text.size': 'Taille du texte', 'book.ui.size': 'Taille de l\'interface', 'sound.ambience.volume': 'Volume d\'ambiance (tous les sons)',
     'room.chechnya.name': 'Tchétchénie', 'room.dagestan.name': 'Daghestan', 'room.egypt.name': 'Égypte', 'room.georgia.name': 'Géorgie', 'room.ingushetia.name': 'Ingouchie',
     'widget.resize': 'Glisser le coin pour redimensionner',
     'widget.rotate': 'Glisser pour pivoter, double-clic pour réinitialiser',
@@ -1001,7 +1003,7 @@ const translations = {
     'navigation.back': 'Retour',
   },
   de: {
-    'book.text.size': 'Textgröße', 'book.ui.size': 'UI-Größe',
+    'book.text.size': 'Textgröße', 'book.ui.size': 'UI-Größe', 'sound.ambience.volume': 'Ambiente-Lautstärke (alle Klänge)',
     'room.chechnya.name': 'Tschetschenien', 'room.dagestan.name': 'Dagestan', 'room.egypt.name': 'Ägypten', 'room.georgia.name': 'Georgien', 'room.ingushetia.name': 'Inguschetien',
     'widget.resize': 'Ecke ziehen, um die Größe zu ändern',
     'widget.rotate': 'Ziehen zum Drehen, Doppelklick zum Zurücksetzen',

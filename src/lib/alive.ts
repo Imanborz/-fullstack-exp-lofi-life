@@ -3,8 +3,9 @@
 // a real sound Iman auditioned and chose (2026-12-30); Humans/Birds/
 // Crickets/Cats are bound to the existing room sounds, the rest play
 // from their own alive-*.mp3 files in any room. Choices are GLOBAL:
-// turning an animal off in one room turns it off in every room, and the
-// choice is persisted across refresh. Default ON: only Humans and Cats.
+// unchecking an animal in one room unchecks it in every room, and the
+// choice is persisted across refresh. Sliding its volume to 0% does
+// NOT uncheck it (Iman, 2026-12-30). Default ON: only Humans and Cats.
 export const ALIVE_OPTIONS = [
   'bees', 'big-cat', 'birds', 'budgies', 'cats', 'chickens', 'cockatiels',
   'cows', 'crickets', 'crows', 'dogs', 'dolphins', 'fish', 'goats', 'hen',

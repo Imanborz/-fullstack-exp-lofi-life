@@ -152,16 +152,16 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const setRoomSoundVolume = useCallback((roomId: string, soundId: string, volume: number) => {
     setRoomVolumes((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [soundId]: volume } }));
-    // Animal slider sync is global: dragging it up re-checks the
-    // animal's box everywhere; muting it to 0 turns the animal off
-    // in every room (persisted), not just this one.
+    // Animal slider sync is global, but one-way (Iman, 2026-12-30):
+    // dragging it up re-checks the animal's box everywhere, while
+    // sliding to 0% only silences it — a checked animal stays checked
+    // and keeps its slider in the list at 0% until unchecked by hand.
     const aliveId = aliveIdForSound(soundId);
     let aliveState = alive;
-    if (aliveId && alive[aliveId] !== (volume > 0)) {
-      aliveState = { ...alive, [aliveId]: volume > 0 };
+    if (aliveId && volume > 0 && !alive[aliveId]) {
+      aliveState = { ...alive, [aliveId]: true };
       setAliveState(aliveState);
       saveAlive(aliveState);
-      if (volume === 0) ambientEngine.stop(soundId);
     }
     if (enabled) {
       if (volume > 0 && aliveAllows(aliveState, soundId, roomById(roomId)?.category)) ambientEngine.start(soundId, volume / 100, roomContext(roomId));
@@ -204,10 +204,12 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const next = { ...aliveVolumes, [id]: volume };
     setAliveVolumesState(next);
     saveAliveVolumes(next);
-    // Same global sync as the room sliders: 0 = animal off everywhere,
-    // above 0 = on everywhere (persisted). Never un-mutes the room.
-    if (alive[id] !== (volume > 0)) {
-      const nextAlive = { ...alive, [id]: volume > 0 };
+    // Same one-way global sync as the room sliders: above 0 checks the
+    // animal everywhere, but 0% never unchecks it — a checked animal
+    // stays in the sound-controls list at 0% (Iman, 2026-12-30).
+    // Never un-mutes the room.
+    if (volume > 0 && !alive[id]) {
+      const nextAlive = { ...alive, [id]: true };
       setAliveState(nextAlive);
       saveAlive(nextAlive);
     }
