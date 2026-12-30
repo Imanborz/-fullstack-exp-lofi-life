@@ -66,19 +66,35 @@ const HANAFI_COUNTRIES = new Set(['TR', 'PK', 'IN', 'BD', 'AF', 'UZ', 'KZ', 'KG'
 const methodName = (id: number) => METHODS.find(m => m.id === id)?.name ?? `Method ${id}`;
 
 const PREFS_KEY = 'prayer-prefs-v1';
-interface Prefs { place: Place | null }
+interface Prefs { place: Place | null; offsetMinutes: number }
 const loadPrefs = (): Prefs => {
   try {
     const v = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
     return {
       place: v.place && typeof v.place.lat === 'number' && typeof v.place.lon === 'number' ? v.place : null,
+      offsetMinutes: typeof v.offsetMinutes === 'number' && Number.isFinite(v.offsetMinutes)
+        ? Math.round(v.offsetMinutes / 10) * 10 : 0,
     };
-  } catch { return { place: null }; }
+  } catch { return { place: null, offsetMinutes: 0 }; }
 };
 
 export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
   const { t, language } = useTranslation();
   const [place, setPlace] = useState<Place | null>(() => loadPrefs().place);
+  // Personal adjustment in 10-minute steps, applied to every prayer in
+  // every room and persisted across refreshes (localStorage).
+  const [offsetMinutes, setOffsetMinutes] = useState<number>(() => loadPrefs().offsetMinutes);
+  const adjustOffset = (delta: number) => {
+    setOffsetMinutes(prev => {
+      const next = prev + delta;
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify({ ...loadPrefs(), offsetMinutes: next }));
+      } catch { /* ignore */ }
+      return next;
+    });
+  };
+  // Re-read on open so the saved offset shows even if another room changed it.
+  useEffect(() => { if (isOpen) setOffsetMinutes(loadPrefs().offsetMinutes); }, [isOpen]);
   const [cityInput, setCityInput] = useState('');
   const [currentTime, setCurrentTime] = useState(new Date());
   const [prayerTimings, setPrayerTimings] = useState<AladhanTimings | null>(null);
@@ -200,10 +216,16 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
     return Number(parts[0]) * 60 + Number(parts[1]);
   };
 
+  const formatMinutes = (mins: number) => {
+    const wrapped = ((mins % 1440) + 1440) % 1440;
+    return `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
+  };
+
   const prayers = prayerTimings
-    ? (['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const).map(name => ({
-        name, time: prayerTimings[name].slice(0, 5), timeMinutes: parseTime(prayerTimings[name]),
-      }))
+    ? (['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const).map(name => {
+        const timeMinutes = parseTime(prayerTimings[name]) + offsetMinutes;
+        return { name, time: formatMinutes(timeMinutes), timeMinutes };
+      })
     : ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map(name => ({ name, time: '--:--', timeMinutes: 0 }));
 
   const nowMinutes = currentTime.getHours() * 60 + currentTime.getMinutes();
@@ -219,7 +241,7 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
     const currentIdx = prayersWithStatus.findIndex(p => p.current);
     return currentIdx + 1 < prayersWithStatus.length
       ? prayersWithStatus[currentIdx + 1]
-      : { name: 'Fajr', time: prayerTimings?.Fajr.slice(0, 5) || '--:--' };
+      : { name: 'Fajr', time: prayerTimings ? formatMinutes(parseTime(prayerTimings.Fajr) + offsetMinutes) : '--:--' };
   };
 
   return (
@@ -270,7 +292,22 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
           )}
 
           <div className="space-y-1">
-            <h3 className="text-sm font-semibold leading-tight">{t('prayers.today')}</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold leading-tight">{t('prayers.today')}</h3>
+              <div className="flex shrink-0 items-center gap-1">
+                <button type="button" onClick={() => adjustOffset(-10)} aria-label="-10min"
+                  className="flex h-6 w-6 items-center justify-center rounded-md border text-sm font-bold leading-none hover:bg-primary/10 cursor-pointer">
+                  −
+                </button>
+                <span className="min-w-[3.25rem] text-center font-mono text-xs font-semibold tabular-nums">
+                  {offsetMinutes === 0 ? '0' : `${offsetMinutes > 0 ? '+' : ''}${offsetMinutes}min`}
+                </span>
+                <button type="button" onClick={() => adjustOffset(10)} aria-label="+10min"
+                  className="flex h-6 w-6 items-center justify-center rounded-md border text-sm font-bold leading-none hover:bg-primary/10 cursor-pointer">
+                  +
+                </button>
+              </div>
+            </div>
             {prayersWithStatus.map((prayer, index) => (
               <Card key={index} className={`px-3 py-1.5 ${prayer.current ? 'border-primary bg-primary/5' : ''}`}>
                 <div className="flex min-w-0 items-center justify-between gap-3">
