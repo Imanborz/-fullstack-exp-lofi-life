@@ -13,6 +13,8 @@ const checks = [
   ['tassel verlet strands', rope.includes('strandCount') && rope.includes('makeTassel')],
   ['books individual, no shared form sync', !ic.includes('saveSharedBookForm') && !ic.includes('loadSharedBookForm')],
   ['book art aligned once to Qur\u2019an', ic.includes('alignBookArtOnce(bookId, roomId)')],
+  ['beads posing box wide (360) with walls', ic.includes('const DHIKR_CANVAS_W = 360') && ic.includes('max: [DHIKR_CX - 4, 76, 45]')],
+  ['beads example dialog wide', ic.includes("wideExample={design === 'beads'}")],
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }

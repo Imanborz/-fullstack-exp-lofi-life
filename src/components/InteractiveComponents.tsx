@@ -66,11 +66,14 @@ interface WidgetPresetControls {
   applyStyle: (style: WidgetStyle) => void;
 }
 
-const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections, preset }: {
+const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections, preset, wideExample = false }: {
   open: boolean; onOpenChange: (v: boolean) => void;
   example: React.ReactNode; caption: string;
   sections: { kind: WidgetSectionKind; children: React.ReactNode }[];
   preset?: WidgetPresetControls;
+  // Beads need a much wider posing box so the string can lie flat at
+  // full length without a wall forcing it to bend.
+  wideExample?: boolean;
 }) => {
   const { t } = useTranslation();
   const [presets, setPresets] = useState<WidgetPreset[]>([]);
@@ -163,22 +166,22 @@ const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections, 
   }, [open, onOpenChange]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-widget-settings="" className="w-[calc(100vw-1rem)] max-w-2xl max-h-[92dvh] overflow-x-hidden overflow-y-auto bg-neutral-900 p-4 gap-3 text-white border-white/20"
+      <DialogContent data-widget-settings="" className={`w-[calc(100vw-1rem)] ${wideExample ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-x-hidden overflow-y-auto bg-neutral-900 p-4 gap-3 text-white border-white/20`}
         onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
         <DialogHeader>
           <DialogTitle className="text-center text-base font-bold leading-tight">{t('widget.settings')}</DialogTitle>
         </DialogHeader>
-        <div className="flex items-start gap-3 sm:gap-4">
+        <div className={`flex items-start gap-3 sm:gap-4 ${wideExample ? 'flex-col lg:flex-row' : ''}`}>
           {/* Sticky: the example follows the scroll, so it stays visible
               while scrolling down to the bottom options (B/C). Opaque
               background + z-index so the header/options scrolling past
               never show through it. */}
-          <div className="sticky top-0 z-10 shrink-0 flex max-h-[calc(92dvh-2rem)] flex-col items-center gap-2 overflow-y-auto rounded-xl border border-white/10 bg-[#1d1d1d] p-3">
+          <div className={`${wideExample ? 'lg:sticky lg:top-0' : 'sticky top-0'} z-10 shrink-0 flex max-h-[calc(92dvh-2rem)] flex-col items-center gap-2 overflow-y-auto rounded-xl border border-white/10 bg-[#1d1d1d] p-3`}>
             <div className="text-white/70 text-[11px] font-semibold uppercase tracking-wide">{t('widget.example')}</div>
             <div className="flex min-h-40 items-center justify-center sm:min-h-48">{example}</div>
-            <div className="max-w-[12rem] whitespace-pre-line text-center text-xs font-medium leading-tight text-white">{caption}</div>
+            <div className={`${wideExample ? 'max-w-xl' : 'max-w-[12rem]'} whitespace-pre-line text-center text-xs font-medium leading-tight text-white`}>{caption}</div>
             {preset && (
-              <div className="w-full space-y-2">
+              <div className={`w-full space-y-2 ${wideExample ? 'max-w-xs' : ''}`}>
                 <button type="button" className={presetBtn} onClick={copyStyleToAllRooms}>{t('widget.copyAll')}</button>
                 <button type="button" className={presetBtn} onClick={addToPreset}>{t('widget.addPreset')}</button>
                 {presets.length > 0 && (
@@ -2062,8 +2065,16 @@ const DHIKR_EXAMPLES = [
 ];
 
 // Pose nodes: the balls first, then imam bead, cap, two chain end
-// beads and two leaf charms (the tail). Canvas is 190 x 160. Six
-// balls were removed (33 -> 27) so the string fits the posing space.
+// beads and two leaf charms (the tail). Canvas is 360 x 160: much
+// wider than the old 190 box, so the beads can lie flat at full
+// length (27 balls x 10.4 spacing = ~270 plus the tail) without a
+// wall forcing them to bend. There is still a wall/floor all round
+// for the strand physics — just a bigger box. Six balls were
+// removed (33 -> 27) so the string fits the posing space.
+const DHIKR_CANVAS_W = 360;
+const DHIKR_CANVAS_H = 160;
+const DHIKR_CX = DHIKR_CANVAS_W / 2;
+const DHIKR_CY = DHIKR_CANVAS_H / 2;
 interface PoseNode { x: number; y: number }
 const DHIKR_BEADS = 27;
 const DHIKR_IMAM = DHIKR_BEADS;
@@ -2082,8 +2093,14 @@ const DHIKR_SPACING = 10.4;
 // of the extras is always visible and grabbable, never clipped off
 // at the edge of the example.
 const clampNode = (n: PoseNode): PoseNode => ({
-  x: Math.min(176, Math.max(14, n.x)), y: Math.min(144, Math.max(10, n.y)),
+  x: Math.min(DHIKR_CANVAS_W - 14, Math.max(14, n.x)), y: Math.min(144, Math.max(10, n.y)),
 });
+// Saved poses from the old 190-wide canvas are shifted to the centre
+// of the wider canvas once (marked by poseCanvas in the saved style),
+// so a pose keeps its shape with empty room either side.
+const dhikrShiftOldPose = (nodes: PoseNode[], poseCanvas: unknown): PoseNode[] =>
+  poseCanvas === DHIKR_CANVAS_W ? nodes
+    : nodes.map(n => ({ x: n.x + (DHIKR_CANVAS_W - 190) / 2, y: n.y }));
 // Smooth curve through points (Catmull-Rom -> cubic Bezier), used to
 // render each simulated hair strand through its particles.
 const smoothPath = (pts: PoseNode[]): string => {
@@ -2157,7 +2174,7 @@ const dhikrDefaultPose = (kind: DhikrPoseKind): { nodes: PoseNode[]; loop: boole
     // S-curve lying across a surface, tail hanging off the right end
     for (let i = 0; i <= 200; i++) {
       const f = i / 200;
-      curve.push({ x: 20 + f * 124, y: 58 + 36 * Math.sin(f * Math.PI * 2.6 - 0.4) + f * 10 });
+      curve.push({ x: 105 + f * 124, y: 58 + 36 * Math.sin(f * Math.PI * 2.6 - 0.4) + f * 10 });
     }
     const beads = dhikrResample(curve, DHIKR_BEADS, false);
     const end = beads[DHIKR_BEADS - 1];
@@ -2169,7 +2186,7 @@ const dhikrDefaultPose = (kind: DhikrPoseKind): { nodes: PoseNode[]; loop: boole
   // Draped loop (like Iman's photos: part lying higher, the rest
   // falling with gravity, tail hanging from the low junction) or a
   // hanging loop seen from the front.
-  const cx = 95, cy = kind === 'draped' ? 54 : 48;
+  const cx = DHIKR_CX, cy = kind === 'draped' ? 54 : 48;
   const rx = kind === 'draped' ? 62 : 44, ry = kind === 'draped' ? 36 : 40;
   const rot = kind === 'draped' ? -17 * Math.PI / 180 : 0;
   const start = kind === 'draped' ? 2.0 : Math.PI / 2;
@@ -2298,14 +2315,16 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     if (valid && (v.pose as PoseNode[]).length === DHIKR_NODES) {
       // A saved pose reloads exactly as left: no tightening or tail
       // lengthening may move a ball/extra the user placed by hand.
-      return (v.pose as PoseNode[]).map(n => clampNode({ ...n }));
+      // (Old-canvas poses are only re-centred in the wider box.)
+      return dhikrShiftOldPose(v.pose as PoseNode[], v.poseCanvas).map(n => clampNode({ ...n }));
     }
     if (valid && (v.pose as PoseNode[]).length === 39) {
       // Migrate a saved 33-ball pose: re-space the remaining balls
       // evenly along the same string (not just drop six, which left
       // empty string where they were), keep the tail, and tighten.
-      const beads = dhikrResample((v.pose as PoseNode[]).slice(0, 33), DHIKR_BEADS, v.poseLoop !== false);
-      return dhikrLengthenTail(dhikrTighten([...beads, ...(v.pose as PoseNode[]).slice(33)], v.poseLoop !== false), 'feather');
+      const old = dhikrShiftOldPose(v.pose as PoseNode[], v.poseCanvas);
+      const beads = dhikrResample(old.slice(0, 33), DHIKR_BEADS, v.poseLoop !== false);
+      return dhikrLengthenTail(dhikrTighten([...beads, ...old.slice(33)], v.poseLoop !== false), 'feather');
     }
     return dhikrDefaultPose('draped').nodes;
   });
@@ -2323,7 +2342,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       localStorage.setItem(key, JSON.stringify({
         design, beadsColour, digitalColour, custom, pattern, patternColour, material, extras,
         beadsExtra, digitalExtra, featherColour, holder, digitalStyle, interfaceColour,
-        tasselColour, pose, poseLoop, __persp: persp.saved, ...patch,
+        tasselColour, pose, poseLoop, poseCanvas: DHIKR_CANVAS_W, __persp: persp.saved, ...patch,
       }));
     } catch { /* ignore */ }
   };
@@ -2385,7 +2404,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   const getStyle = (): WidgetStyle => ({
     design, beadsColour, digitalColour, custom, pattern, patternColour, material, extras,
     beadsExtra, digitalExtra, featherColour, holder, digitalStyle, interfaceColour,
-    tasselColour, pose, poseLoop, __persp: persp.saved,
+    tasselColour, pose, poseLoop, poseCanvas: DHIKR_CANVAS_W, __persp: persp.saved,
   });
   const applyStyle = (v: WidgetStyle) => {
     const d = DHIKR_CYCLE.includes(v.design as DhikrDesign) ? v.design as DhikrDesign : 'beads';
@@ -2393,7 +2412,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     const validPose = Array.isArray(v.pose) && (v.pose as PoseNode[]).length === DHIKR_NODES
       && (v.pose as PoseNode[]).every(n => n && Number.isFinite(n.x) && Number.isFinite(n.y));
     const nextPose = validPose
-      ? (v.pose as PoseNode[]).map(n => clampNode({ ...n }))
+      ? dhikrShiftOldPose(v.pose as PoseNode[], v.poseCanvas).map(n => clampNode({ ...n }))
       : dhikrDefaultPose('draped').nodes;
     setDesign(d);
     setBeadsColour(hexOk(v.beadsColour) ?? DHIKR_DEFAULTS.beads);
@@ -2422,7 +2441,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         featherColour: hexOk(v.featherColour) ?? hexOk(v.beadsExtra) ?? '#15803d',
         holder: v.holder === 'gold' ? 'gold' : 'silver', digitalStyle: v.digitalStyle,
         interfaceColour: hexOk(v.interfaceColour) ?? '#22d3ee', tasselColour: hexOk(v.tasselColour) ?? '#dc2626',
-        pose: nextPose, poseLoop: v.poseLoop !== false, __persp: pp,
+        pose: nextPose, poseLoop: v.poseLoop !== false, poseCanvas: DHIKR_CANVAS_W, __persp: pp,
       }));
     } catch { /* ignore */ }
   };
@@ -2511,10 +2530,10 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     // Pose point -> ground coordinates: u across the view,
     // v towards the camera.
     const ground = (pt: PoseNode) => persp.pov === 'left'
-      ? { u: pt.y - 80, v: -(pt.x - 95) }
+      ? { u: pt.y - DHIKR_CY, v: -(pt.x - DHIKR_CX) }
       : persp.pov === 'right'
-        ? { u: -(pt.y - 80), v: pt.x - 95 }
-        : { u: pt.x - 95, v: pt.y - 80 };
+        ? { u: -(pt.y - DHIKR_CY), v: pt.x - DHIKR_CX }
+        : { u: pt.x - DHIKR_CX, v: pt.y - DHIKR_CY };
     const project = (pt: PoseNode): PoseNode & { s: number } => {
       if (persp.pov === 'above') return { x: pt.x, y: pt.y, s: 1 };
       const { u, v } = ground(pt);
@@ -2523,24 +2542,24 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       const relY = 4.9 - D * sinE, relZ = v - D * cosE;
       const dep = -relY * sinE - relZ * cosE;
       const yc = relY * cosE - relZ * sinE;
-      return { x: 95 + F * u / dep, y: 80 - F * yc / dep, s: F / dep };
+      return { x: DHIKR_CX + F * u / dep, y: DHIKR_CY - F * yc / dep, s: F / dep };
     };
     // Screen point -> pose point (ray through the camera meeting
     // the bead-centre plane), so dragging in the example / room
     // still grabs the ball under the finger at any angle.
     const unproject = (sx: number, sy: number): PoseNode => {
       if (persp.pov === 'above') return { x: sx, y: sy };
-      const a = (sx - 95) / F, b = -(sy - 80) / F;
+      const a = (sx - DHIKR_CX) / F, b = -(sy - DHIKR_CY) / F;
       // rel = dep * (a, b cosE - sinE, -b sinE - cosE); solve dep
       // from relY = 4.9 - D sinE.
       const dep = (4.9 - D * sinE) / (b * cosE - sinE);
       const u = a * dep;
       const v = D * cosE + dep * (-b * sinE - cosE);
       return persp.pov === 'left'
-        ? { x: 95 - v, y: 80 + u }
+        ? { x: DHIKR_CX - v, y: DHIKR_CY + u }
         : persp.pov === 'right'
-          ? { x: 95 + v, y: 80 - u }
-          : { x: 95 + u, y: 80 + v };
+          ? { x: DHIKR_CX + v, y: DHIKR_CY - u }
+          : { x: DHIKR_CX + u, y: DHIKR_CY + v };
     };
     return { project, unproject };
   };
@@ -2548,8 +2567,9 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     const svg = (e.currentTarget as Element).closest('svg');
     const rect = svg?.getBoundingClientRect();
     if (!rect || rect.width === 0) return pose[0];
-    const sx = (e.clientX - rect.left) / rect.width * 190;
-    const sy = (e.clientY - rect.top) / rect.height * 160;
+    const vb = (svg?.getAttribute('data-vb') || `0 0 ${DHIKR_CANVAS_W} ${DHIKR_CANVAS_H}`).split(' ').map(Number);
+    const sx = vb[0] + (e.clientX - rect.left) / rect.width * vb[2];
+    const sy = vb[1] + (e.clientY - rect.top) / rect.height * vb[3];
     return clampNode(beadCam().unproject(sx, sy));
   };
   const nodeDragStart = (index: number) => (e: React.PointerEvent) => {
@@ -2648,8 +2668,8 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     }
     return sim;
   };
-  const poseToSim = (pt: PoseNode): Vec3 => [pt.x - 95, -(pt.y - 80), 0];
-  const simToPose = (pt: Vec3): PoseNode => ({ x: pt[0] + 95, y: 80 - pt[1] });
+  const poseToSim = (pt: PoseNode): Vec3 => [pt.x - DHIKR_CX, -(pt.y - DHIKR_CY), 0];
+  const simToPose = (pt: Vec3): PoseNode => ({ x: pt[0] + DHIKR_CX, y: DHIKR_CY - pt[1] });
   // Root + colliders for the bead extras, from the current pose.
   // The gold piece direction is imam -> cap; the tassel root is the
   // bottom of the pendant/knot along that direction, so flipping
@@ -2670,7 +2690,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       { center: poseToSim(imamPt), radius: 7.5 },
       { center: poseToSim(at(5)), radius: ex === 'tassel' ? 9 : 7 },
     ];
-    const bounds: RopeBounds = { min: [-91, -76, -45], max: [91, 76, 45] };
+    const bounds: RopeBounds = { min: [-(DHIKR_CX - 4), -76, -45], max: [DHIKR_CX - 4, 76, 45] };
     return { roots, colliders, bounds, dir: { x: dx, y: dy }, knot: at(16), pendant: at(5) };
   };
   const digitalFrame = (pov: WidgetPov, depth: number) => {
@@ -2947,9 +2967,27 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         </g>
       );
     };
+    // Editor shows the whole wide posing box (walls at its edges).
+    // The room icon crops to the pose itself, so a compact loop
+    // stays big in the room and only a flat full-length pose shows
+    // smaller, whole, instead of being cut off.
+    const cropPts = [...pp, ...strandPts.flat().map(p => projectSim(p))];
+    let vbX = 0, vbY = 0, vbW = DHIKR_CANVAS_W, vbH = DHIKR_CANVAS_H;
+    if (!editor && cropPts.length) {
+      const pad = 18;
+      let x0 = Math.min(...cropPts.map(p => p.x)) - pad, x1 = Math.max(...cropPts.map(p => p.x)) + pad;
+      let y0 = Math.min(...cropPts.map(p => p.y)) - pad, y1 = Math.max(...cropPts.map(p => p.y)) + pad;
+      // Keep at least the old room framing so compact poses don't zoom huge
+      if (x1 - x0 < 170) { const c = (x0 + x1) / 2; x0 = c - 85; x1 = c + 85; }
+      if (y1 - y0 < 130) { const c = (y0 + y1) / 2; y0 = c - 65; y1 = c + 65; }
+      vbW = Math.min(DHIKR_CANVAS_W, x1 - x0); vbH = Math.min(DHIKR_CANVAS_H, y1 - y0);
+      vbX = Math.min(DHIKR_CANVAS_W - vbW, Math.max(0, x0));
+      vbY = Math.min(DHIKR_CANVAS_H - vbH, Math.max(0, y0));
+    }
     return (
-      <svg viewBox="0 0 190 160" role="img" aria-label={t('dhikr.tooltip')}
-        className={editor ? 'block h-auto w-full' : 'w-28 h-[94px] sm:w-36 sm:h-[121px]'}
+      <svg viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`} data-vb={`${vbX} ${vbY} ${vbW} ${vbH}`}
+        role="img" aria-label={t('dhikr.tooltip')}
+        className={editor ? 'block h-auto w-full' : 'h-[94px] w-auto max-w-[212px] sm:h-[121px] sm:max-w-[272px]'}
         style={draggable ? { touchAction: 'none' } : undefined}
         onPointerMove={draggable ? (e) => { if (extraDragRef.current) extraDragMove(e); else nodeDragMove(e); } : undefined}
         onPointerUp={draggable ? (e) => { extraDragEnd(e); nodeDragEnd(e); } : undefined}
@@ -2959,7 +2997,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
             its far edge recedes and narrows as depth lowers the
             viewpoint — this is the perspective, not a shadow. */}
         {persp.pov !== 'above' && (
-          <polygon points={[[6, 6], [184, 6], [184, 154], [6, 154]]
+          <polygon points={[[6, 6], [DHIKR_CANVAS_W - 6, 6], [DHIKR_CANVAS_W - 6, 154], [6, 154]]
             .map(([x, y]) => { const q = cam.project({ x, y }); return `${q.x},${q.y}`; }).join(' ')}
             fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
         )}
@@ -3356,7 +3394,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   const example = design === 'digital'
     ? digitalIcon('example')
     : (
-      <div className="w-[min(300px,46vw)] overflow-hidden rounded-xl border border-white/15"
+      <div className="w-[min(560px,calc(100vw-4rem))] overflow-hidden rounded-xl border border-white/15"
         style={{
           backgroundImage: 'linear-gradient(rgba(255,255,255,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.07) 1px, transparent 1px), linear-gradient(180deg, #2a2a2a 0 62%, #3a3128 62% 63.5%, #241d16 63.5% 100%)',
           backgroundSize: '22px 22px, 22px 22px, 100% 100%',
@@ -3416,6 +3454,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
      </div>
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
+      wideExample={design === 'beads'}
       example={example}
       caption={`${t(`dhikr.design.${design}`)}${design === 'beads' ? ` · ${t(`dhikr.material.${material}`)}` : ` · ${t(`dhikr.digital.${digitalStyle}`)}`}\n${t(`dhikr.pattern.${pattern}`)}${design === 'beads' ? `\n${t('dhikr.pose.hint')}` : ''}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
       preset={{ iconId: 'dhikr', roomId, applyStyle, getStyle }}
