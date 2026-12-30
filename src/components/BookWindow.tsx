@@ -122,16 +122,43 @@ let openBookWindows = 0;
 export function BookWindow({
   storageKey,
   className = '',
+  style,
+  responsiveFull = false,
   children,
 }: {
   storageKey: string;
   className?: string;
+  style?: React.CSSProperties;
+  /** Qur'an: near-full-screen on phones (portrait + landscape),
+   *  ~90vw/92dvh on tablets until the reader resizes it by hand. */
+  responsiveFull?: boolean;
   children: React.ReactNode;
 }) {
   const [geom, setGeom] = useState<WindowGeom>(() => loadGeom(storageKey));
   const [night, setNight] = useState<boolean>(loadBookNight);
-  const [viewportH, setViewportH] = useState(() => window.innerHeight);
-  const ratio = geom.height / Math.max(1, viewportH);
+  const [viewport, setViewport] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  const viewportH = viewport.h;
+  // Phone portrait (<=600px wide) or phone landscape (<=500px tall):
+  // the modal fills the screen; a saved desktop-sized geometry must
+  // not squeeze it. Rotating/resizing recomputes instantly.
+  const forcedFull = responsiveFull &&
+    (viewport.w <= 600 || (viewport.h <= 500 && viewport.w > viewport.h));
+  const [userAdjusted, setUserAdjusted] = useState<boolean>(() => {
+    try { return localStorage.getItem(storageKey) != null; } catch { return false; }
+  });
+  const tabletDefault = responsiveFull && !forcedFull && !userAdjusted &&
+    viewport.w > 600 && viewport.w <= 1024;
+  const effectiveGeom: WindowGeom = forcedFull
+    ? { left: 4, top: 4, width: Math.max(0, viewport.w - 8), height: Math.max(0, viewport.h - 8) }
+    : tabletDefault
+      ? {
+          width: Math.round(viewport.w * 0.9),
+          height: Math.round(viewport.h * 0.92),
+          left: Math.round(viewport.w * 0.05),
+          top: Math.round(viewport.h * 0.04),
+        }
+      : geom;
+  const ratio = effectiveGeom.height / Math.max(1, viewportH);
   const compact = ratio <= 3 / 7 ? 3 : ratio <= 4 / 7 ? 2 : ratio <= 5 / 7 ? 1 : 0;
   const geomRef = useRef(geom);
   geomRef.current = geom;
@@ -179,23 +206,43 @@ export function BookWindow({
   }, [night]);
 
   // Keep the window inside the viewport when the screen size changes
+  // (rotation included); scroll position inside is untouched.
   useEffect(() => {
-    const onResize = () => { setViewportH(window.innerHeight); setGeom(g => clampGeom(g)); };
+    const onResize = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+      setGeom(g => clampGeom(g));
+    };
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
   }, []);
+
+  // Tablet responsive default: keep the stored geometry in sync with
+  // it until the reader drags/resizes, so a drag starts from exactly
+  // what is on screen (no jump).
+  const effectiveRef = useRef(effectiveGeom);
+  effectiveRef.current = effectiveGeom;
+  useEffect(() => {
+    if (tabletDefault) setGeom(effectiveRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabletDefault, viewport.w, viewport.h]);
 
   const persist = useCallback((g: WindowGeom) => {
     try { localStorage.setItem(storageKey, JSON.stringify(g)); } catch { /* ignore */ }
   }, [storageKey]);
 
   const beginDrag = useCallback((mode: DragMode) => (e: React.PointerEvent) => {
+    if (forcedFull) return;
+    setUserAdjusted(true);
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     dragRef.current = { mode, startX: e.clientX, startY: e.clientY, start: geomRef.current, active: true, pointerId: e.pointerId };
-  }, []);
+  }, [forcedFull]);
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     const drag = dragRef.current;
@@ -205,6 +252,7 @@ export function BookWindow({
     if (!drag.active) {
       if (Math.hypot(dx, dy) < 4) return;
       drag.active = true;
+      setUserAdjusted(true);
       suppressClickRef.current = true;
       window.getSelection()?.removeAllRanges();
       (e.currentTarget as HTMLElement).setPointerCapture?.(drag.pointerId);
@@ -262,6 +310,7 @@ export function BookWindow({
   // areas marked data-window-drag (their labels drag too). Controls
   // and actual text (so selection still works) never start a move.
   const onBlankPointerDown = useCallback((e: React.PointerEvent) => {
+    if (forcedFull) return;
     if (e.button !== undefined && e.button !== 0) return;
     const target = e.target as HTMLElement;
     if (target.closest('button, input, select, textarea, a, [role="combobox"], [role="switch"], [role="slider"], [data-no-window-drag]')) return;
@@ -287,7 +336,7 @@ export function BookWindow({
       mode: 'move', startX: e.clientX, startY: e.clientY,
       start: geomRef.current, active: false, pointerId: e.pointerId,
     };
-  }, []);
+  }, [forcedFull]);
 
   const handleBase = 'absolute z-20 touch-none select-none';
 
@@ -295,9 +344,12 @@ export function BookWindow({
     <div
       className={`book-window fixed z-[80] ${night ? 'dark book-night' : 'book-day'} ${className}`}
       data-compact={compact}
+      data-forced-full={forcedFull || undefined}
       style={{
-        left: geom.left, top: geom.top, width: geom.width, height: geom.height,
+        left: effectiveGeom.left, top: effectiveGeom.top,
+        width: effectiveGeom.width, height: effectiveGeom.height,
         colorScheme: night ? 'dark' : 'light',
+        ...style,
       }}
       onPointerDown={onBlankPointerDown}
       onClickCapture={onClickCapture}
@@ -309,6 +361,7 @@ export function BookWindow({
         {children}
       </BookNightModeContext.Provider>
 
+      {!forcedFull && (<>
       {/* Edges: dragged side moves, opposite side stays */}
       <div
         aria-hidden
@@ -356,6 +409,7 @@ export function BookWindow({
           <path d="M20 4 L4 20 M20 10 L10 20 M20 16 L16 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" />
         </svg>
       </div>
+      </>)}
     </div>
   );
 }
