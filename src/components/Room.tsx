@@ -86,35 +86,82 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
     return () => document.removeEventListener('keydown', onResetKey);
   }, [roomId]);
   useEffect(() => {
+    // Escape-to-fullscreen state. Entering on the Escape *keydown*
+    // does not stay big: the browser treats that same press as its
+    // own exit-fullscreen gesture and shrinks straight back. So the
+    // keydown only arms the request and fullscreen is entered on
+    // key *release*, after the browser's exit gesture is over.
+    let escapePendingEnter = false;
+    // One-shot safety net: if a browser still throws us out within
+    // moments of an Escape entry, re-enter once. Any deliberate exit
+    // (second Escape, clicking the button) disarms it first.
+    let escapeRetryArmed = false;
+    let enteredAt = 0;
     const sync = () => {
       setIsFullscreen(!!document.fullscreenElement);
       // Entering/leaving fullscreen restores the default for that mode
       // (hidden in fullscreen, visible outside it).
       setTouchToolbarVisible(null);
+      if (document.fullscreenElement) {
+        enteredAt = Date.now();
+      } else if (escapeRetryArmed && Date.now() - enteredAt < 700) {
+        escapeRetryArmed = false;
+        void toggleFullscreenRef.current();
+      } else {
+        escapeRetryArmed = false;
+      }
     };
     document.addEventListener('fullscreenchange', sync);
     document.addEventListener('webkitfullscreenchange', sync);
-    const onKey = (e: KeyboardEvent) => {
+    const keyBlocked = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return true;
       // A book/dialog/menu owns Escape (and Shift is for typing there).
-      if (document.querySelector('.book-window, [role="dialog"]')) return;
+      return !!document.querySelector('.book-window, [role="dialog"]');
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (keyBlocked(e)) { escapePendingEnter = false; return; }
       if (e.key === 'Escape') {
+        if (e.repeat) return;
         // Escape toggles full view, same as the fullscreen button.
-        // (Leaving fullscreen, the browser itself handles Escape.)
-        if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-        else void toggleFullscreenRef.current();
+        // (Leaving fullscreen, the browser itself handles Escape;
+        // the keyup that follows must not re-enter, so only a
+        // keydown seen while NOT fullscreen arms the entry.)
+        escapeRetryArmed = false;
+        if (document.fullscreenElement) {
+          escapePendingEnter = false;
+          document.exitFullscreen?.().catch(() => {});
+        } else {
+          escapePendingEnter = true;
+        }
       } else if (e.key === 'Shift' && e.location === 1 && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
         // Left Shift = back to the main page, on the selector page
         // left behind before entering this room.
         handleBackRef.current();
       }
     };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !escapePendingEnter) return;
+      escapePendingEnter = false;
+      if (keyBlocked(e) || document.fullscreenElement) return;
+      escapeRetryArmed = true;
+      enteredAt = Date.now();
+      window.setTimeout(() => { escapeRetryArmed = false; }, 2000);
+      void toggleFullscreenRef.current();
+    };
+    const onPointerDown = () => { escapeRetryArmed = false; };
+    const onBlur = () => { escapePendingEnter = false; };
     document.addEventListener('keydown', onKey);
+    document.addEventListener('keyup', onKeyUp);
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('blur', onBlur);
     return () => {
       document.removeEventListener('fullscreenchange', sync);
       document.removeEventListener('webkitfullscreenchange', sync);
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keyup', onKeyUp);
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('blur', onBlur);
     };
   }, []);
   const toggleFullscreenRef = useRef<() => Promise<void>>(async () => {});
