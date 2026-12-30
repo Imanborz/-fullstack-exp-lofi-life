@@ -2613,6 +2613,16 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     extraDragRef.current = null;
     setSimTick(t => t + 1);
   };
+  // Leaving the editor ends any pose/extra drag outright, so a
+  // half-finished grab can never carry over into the room.
+  useEffect(() => {
+    if (showSettings) return;
+    poseDragRef.current = null;
+    if (extraDragRef.current) {
+      extraDragRef.current.sim.releaseGrab();
+      extraDragRef.current = null;
+    }
+  }, [showSettings]);
   const nodeKeyDown = (index: number) => (e: React.KeyboardEvent) => {
     const step = e.shiftKey ? 8 : 3;
     const cur = pose[index];
@@ -2864,14 +2874,12 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     }
     return d;
   };
-  // editor: every ball + the imam bead + cap draggable (settings
-  // example). roomExtras: in the room itself the imam/cap are
-  // draggable too, so the gold piece (and the strands hanging from
-  // it) can be moved where it hangs; the balls keep moving/opening
-  // the icon. The extras themselves are physics now: they hang from
-  // the cap/pendant root, they are not posed by a tip node.
-  const poseSvg = (variant: string, editor: boolean, roomExtras = false) => {
-    const draggable = editor || roomExtras;
+  // Editor only: every ball + the imam bead + cap + extras are
+  // draggable in the settings example. In the room nothing inside
+  // the beads moves — no gold piece, no strings — pressing there
+  // only moves/opens the whole icon like every other widget.
+  const poseSvg = (variant: string, editor: boolean) => {
+    const draggable = editor;
     // Everything is drawn where the camera sees it: pose points
     // projected through beadCam (above = identity). pp[i].s is the
     // perspective scale there — near parts bigger, far parts
@@ -3067,7 +3075,6 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
             from the cap/pendant by physics, so dragging the gold
             piece is how they are moved — there is no tip to pose. */}
         {draggable && pp.map((pt, i) => {
-          if (roomExtras && i < DHIKR_IMAM) return null;
           if (i > DHIKR_CAP) return null;
           if (extras === 'none' && i >= DHIKR_CAP) return null;
           return (
@@ -3388,7 +3395,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     </div>
     );
   };
-  const icon = design === 'digital' ? digitalIcon('room') : poseSvg('room', false, true);
+  const icon = design === 'digital' ? digitalIcon('room') : poseSvg('room', false);
   // Settings example: the beads themselves, draggable ball by ball on a
   // surface with a shelf line, so a drape over an edge can be posed.
   const example = design === 'digital'
