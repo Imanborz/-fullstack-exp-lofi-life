@@ -26,14 +26,13 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
   const bgRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  // Touch reveal for the (fullscreen-only) hidden toolbar
-  const [toolbarShown, setToolbarShown] = useState(false);
-  const toolbarTimer = useRef<number | undefined>(undefined);
-  const revealToolbar = () => {
-    setToolbarShown(true);
-    window.clearTimeout(toolbarTimer.current);
-    toolbarTimer.current = window.setTimeout(() => setToolbarShown(false), 4000);
-  };
+  // Touch toggle for the top toolbar (the hover equivalent on phones/
+  // tablets): tapping empty room space shows/hides it. null = no touch
+  // override yet, so the defaults apply (visible normally, hidden in
+  // fullscreen until hover/focus/tap). Mouse use clears the override,
+  // so desktop behaviour is unchanged.
+  const [touchToolbarVisible, setTouchToolbarVisible] = useState<boolean | null>(null);
+  const toolbarVisible = touchToolbarVisible ?? !isFullscreen;
   // Press R (not while typing) = reset THIS room only to defaults:
   // icon positions/visibility/size/rotation, this room's volumes and
   // pan. Other rooms and global settings (master, Animals, language)
@@ -56,7 +55,12 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
     return () => document.removeEventListener('keydown', onResetKey);
   }, [roomId]);
   useEffect(() => {
-    const sync = () => setIsFullscreen(!!document.fullscreenElement);
+    const sync = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+      // Entering/leaving fullscreen restores the default for that mode
+      // (hidden in fullscreen, visible outside it).
+      setTouchToolbarVisible(null);
+    };
     document.addEventListener('fullscreenchange', sync);
     document.addEventListener('webkitfullscreenchange', sync);
     const onKey = (e: KeyboardEvent) => {
@@ -67,7 +71,6 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
       document.removeEventListener('fullscreenchange', sync);
       document.removeEventListener('webkitfullscreenchange', sync);
       document.removeEventListener('keydown', onKey);
-      window.clearTimeout(toolbarTimer.current);
     };
   }, []);
   const toggleFullscreen = async () => {
@@ -114,19 +117,41 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
     setPan(clampPan(next.x, next.y));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId]);
+  // A short, still touch on empty room space is a tap: it toggles the
+  // top toolbar. Dragging to pan, a second finger, or a long press
+  // cancels the tap, so panning never flips the toolbar.
+  const tapCandidate = useRef<{ id: number; startX: number; startY: number; time: number; cancelled: boolean } | null>(null);
   const onPanDown = (e: React.PointerEvent) => {
-    if (e.pointerType === 'touch') revealToolbar();
+    if (e.pointerType === 'touch') {
+      if (tapCandidate.current && tapCandidate.current.id !== e.pointerId) tapCandidate.current.cancelled = true;
+      else tapCandidate.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, time: performance.now(), cancelled: false };
+    } else {
+      // Mouse/pen: desktop rules again (visible, hover in fullscreen).
+      setTouchToolbarVisible(null);
+    }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     panDrag.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, panX: pan.x, panY: pan.y };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setPanning(true);
   };
   const onPanMove = (e: React.PointerEvent) => {
+    const tap = tapCandidate.current;
+    if (tap && tap.id === e.pointerId
+      && Math.hypot(e.clientX - tap.startX, e.clientY - tap.startY) > 10) tap.cancelled = true;
     const d = panDrag.current;
     if (!d || d.id !== e.pointerId) return;
     setPan(clampPan(d.panX + e.clientX - d.startX, d.panY + e.clientY - d.startY));
   };
   const onPanUp = (e: React.PointerEvent) => {
+    const tap = tapCandidate.current;
+    if (tap && tap.id === e.pointerId) {
+      tapCandidate.current = null;
+      if (e.type === 'pointerup' && !tap.cancelled
+        && performance.now() - tap.time < 600
+        && Math.hypot(e.clientX - tap.startX, e.clientY - tap.startY) <= 10) {
+        setTouchToolbarVisible(!toolbarVisible);
+      }
+    }
     if (!panDrag.current || panDrag.current.id !== e.pointerId) return;
     panDrag.current = null;
     setPanning(false);
@@ -193,11 +218,18 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
           width in two spread-out rows with big buttons (index.css),
           on desktop it is the compact single row as before. */}
       <div className="room-toolbar absolute top-[max(0.5rem,env(safe-area-inset-top))] lg:top-6 left-2 lg:left-6 right-2 lg:right-6 flex flex-wrap justify-between items-start gap-2 lg:gap-4 z-[60]"
-        data-fullscreen={isFullscreen} data-show={toolbarShown}
+        data-fullscreen={isFullscreen}
+        data-touch-visible={touchToolbarVisible === null ? undefined : touchToolbarVisible}
         onTouchStartCapture={(e) => {
-          // In fullscreen the toolbar is hidden: first tap only reveals it
-          if (isFullscreen && !toolbarShown) { e.preventDefault(); e.stopPropagation(); revealToolbar(); }
-          else if (isFullscreen) revealToolbar();
+          // In fullscreen the toolbar starts hidden: a tap where it sits
+          // only reveals it, without pressing the button underneath.
+          // (When touch-hidden outside fullscreen the buttons take no
+          // taps at all, so that tap lands on the room and toggles it
+          // back on instead.)
+          if (isFullscreen && !toolbarVisible) {
+            e.preventDefault(); e.stopPropagation();
+            setTouchToolbarVisible(true);
+          }
         }}>
         <div className="flex w-full lg:w-auto justify-between lg:justify-start gap-2 lg:gap-3">
           <Button onClick={handleBack} variant="secondary" size="sm"

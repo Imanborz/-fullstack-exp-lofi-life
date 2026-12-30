@@ -438,13 +438,18 @@
 .group:has(.widget-popover) .widget-ctl { opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .widget-ctl { transition: none; } }
 
-/* Room toolbar: visible normally; in fullscreen invisible until hover/focus/touch-reveal */
-.room-toolbar { opacity: 1; transition: opacity .25s ease; pointer-events: none; }
+/* Room toolbar: visible normally; in fullscreen invisible until hover/focus.
+   On touch, tapping empty room space toggles it (data-touch-visible),
+   which wins over the fullscreen hover/focus rules; a touch-hidden bar
+   also takes no taps, so the next empty-space tap brings it back. */
+.room-toolbar { opacity: 1; transition: opacity .25s ease, visibility .25s ease; pointer-events: none; }
 .room-toolbar > * { pointer-events: auto; }
 .room-toolbar[data-fullscreen="true"] { opacity: 0; }
 .room-toolbar[data-fullscreen="true"]:hover,
-.room-toolbar[data-fullscreen="true"]:focus-within,
-.room-toolbar[data-fullscreen="true"][data-show="true"] { opacity: 1; }
+.room-toolbar[data-fullscreen="true"]:focus-within { opacity: 1; }
+.room-toolbar[data-fullscreen][data-touch-visible="true"] { opacity: 1; visibility: visible; }
+.room-toolbar[data-fullscreen][data-touch-visible="false"] { opacity: 0; visibility: hidden; }
+.room-toolbar[data-fullscreen][data-touch-visible="false"] > * { pointer-events: none; }
 .room-root:fullscreen { width: 100%; height: 100%; background: #000; }
 @media (prefers-reduced-motion: reduce) { .room-toolbar { transition: none; } }
 /* Top toolbar buttons/icons grow as the screen shrinks (phones and
