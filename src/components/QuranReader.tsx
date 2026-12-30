@@ -485,11 +485,14 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
     return () => { alive = false; clearTimeout(timer); };
   }, [search, language, view]);
 
+  // Exactly like the verse/hadith stars: plain bordered box button,
+  // big visible outline star, filled amber when active. (The old
+  // ghost Button rendered a tiny muted star that looked invisible.)
   const starButton = (active: boolean, onClick: () => void, label: string) => (
-    <Button variant="ghost" size="sm" onClick={onClick} aria-label={label} aria-pressed={active}
-      className={`book-star-btn ${active ? 'text-amber-400' : 'text-muted-foreground'}`}>
-      <Star className="w-5 h-5" fill={active ? 'currentColor' : 'none'} />
-    </Button>
+    <button type="button" onClick={onClick} aria-label={label} aria-pressed={active} title={label}
+      className={`quran-verse-star book-star-btn shrink-0 ${active ? 'text-amber-400' : 'text-foreground'}`}>
+      <Star fill={active ? 'currentColor' : 'none'} />
+    </button>
   );
 
 

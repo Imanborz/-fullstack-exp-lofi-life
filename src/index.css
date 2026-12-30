@@ -1160,3 +1160,7 @@ body.book-open { overflow: hidden; overscroll-behavior: none; }
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+
+/* Header star must stay clearly visible, same as verse stars. */
+.book-star-btn { opacity: 1; }
+.book-star-btn svg { opacity: 1; stroke: currentColor; }
