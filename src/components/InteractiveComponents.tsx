@@ -9,6 +9,7 @@ import { PrayerTimes } from './PrayerTimes';
 import QuranReader from './QuranReader';
 import { SoundControls } from './SoundControls';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
 import { fetchTodayPrayers, prayerOffsetMinutes, type PrayerSlot } from '@/lib/prayerSchedule';
 
 // Reveal widget corner controls on touch (no hover): show ~4s, reset on each touch
@@ -241,16 +242,19 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
           </DialogTitle>
         </DialogHeader>
         <div className="min-w-0 space-y-2">
-          <button type="button" onClick={() => updatePrefs({ alarm: !prefs.alarm })}
+          {/* Same Switch as the books-menu toggles; whole row tappable */}
+          <div onClick={() => updatePrefs({ alarm: !prefs.alarm })}
             className="flex w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-3 text-left text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">
-            <span>{t(prefs.alarm ? 'clock.alarm.off' : 'clock.alarm.on')}</span>
-            <span aria-hidden="true" className="text-xl">{prefs.alarm ? '🔔' : '🔕'}</span>
-          </button>
-          <button type="button" onClick={() => updatePrefs({ movement: !prefs.movement })}
+            <span>🔔 {t('clock.alarm')}</span>
+            <Switch checked={prefs.alarm} onClick={e => e.stopPropagation()}
+              onCheckedChange={v => updatePrefs({ alarm: v })} aria-label={t('clock.alarm')} />
+          </div>
+          <div onClick={() => updatePrefs({ movement: !prefs.movement })}
             className="flex w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-3 text-left text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">
-            <span>{t(prefs.movement ? 'clock.movement.off' : 'clock.movement.on')}</span>
-            <span aria-hidden="true" className="text-xl">{prefs.movement ? '〰️' : '—'}</span>
-          </button>
+            <span>〰️ {t('clock.movement')}</span>
+            <Switch checked={prefs.movement} onClick={e => e.stopPropagation()}
+              onCheckedChange={v => updatePrefs({ movement: v })} aria-label={t('clock.movement')} />
+          </div>
           <h3 className="px-1 pt-1 text-sm font-semibold leading-tight text-gray-900">{t('clock.adhan.choose')}</h3>
           {ADHAN_OPTIONS.map(o => (
             <div key={o.id} className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 ${prefs.adhan === o.id ? 'border-primary bg-primary/5' : 'border-gray-200 bg-white'}`}>
