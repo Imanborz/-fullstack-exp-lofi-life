@@ -46,6 +46,9 @@ interface QuranAudioContextType {
   verses: VerseDTO[];
   totalVerses: number;
   reciterId: number;
+  /** Repeat the loaded surah until turned off (default off) */
+  loopSurah: boolean;
+  setLoopSurah: (loop: boolean) => void;
   playSurah: (surah: number, versesData: VerseDTO[], startFrom?: number) => void;
   pause: () => void;
   resume: () => void;
@@ -90,6 +93,13 @@ export const QuranAudioProvider = ({
   const [reciterId, setReciterId] = useState<number>(() =>
     loadSavedReciterId()
   );
+  const [loopSurah, setLoopSurahState] = useState<boolean>(false);
+  const loopSurahRef = useRef(false);
+  const setLoopSurah = useCallback((loop: boolean) => {
+    loopSurahRef.current = loop;
+    setLoopSurahState(loop);
+    if (audioRef.current) audioRef.current.loop = loop;
+  }, []);
   const [volume, setVolumeState] = useState<number>(() => {
     const saved = Number(localStorage.getItem('quran-volume'));
     return Number.isFinite(saved) && saved >= 0 && saved <= 100 && localStorage.getItem('quran-volume') !== null ? saved : 100;
@@ -114,6 +124,7 @@ export const QuranAudioProvider = ({
     if (!audioRef.current) {
       const audio = new Audio();
       audio.preload = "auto";
+      audio.loop = loopSurahRef.current;
       audio.volume = perceptualGain(volumeRef.current / 100);
       audioRef.current = audio;
     }
@@ -206,6 +217,7 @@ export const QuranAudioProvider = ({
         const startMs = recitation.timings[verseIndex]?.fromMs ?? 0;
 
         audio.src = recitation.audioUrl;
+        audio.loop = loopSurahRef.current;
         endedRef.current = false;
         setCurrentVerse(verseIndex);
         setCurrentWord(null);
@@ -383,6 +395,8 @@ export const QuranAudioProvider = ({
       verses,
       totalVerses: totalVerses || verses.length,
       reciterId,
+      loopSurah,
+      setLoopSurah,
       playSurah,
       pause,
       resume,
@@ -405,6 +419,8 @@ export const QuranAudioProvider = ({
       verses,
       totalVerses,
       reciterId,
+      loopSurah,
+      setLoopSurah,
       playSurah,
       pause,
       resume,

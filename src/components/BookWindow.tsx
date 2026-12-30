@@ -77,6 +77,15 @@ type DragMode =
  * Off is a light reader even when the room itself is in dark mode,
  * so the toggle always controls the book alone.
  */
+/** Phone-sized screen (portrait or landscape): book text starts
+ *  at 150%; elsewhere 100%. Shared by every book. */
+export function defaultBookFontScale(): number {
+  if (typeof window === 'undefined') return 1;
+  const phone = window.innerWidth <= 600 ||
+    (window.innerHeight <= 500 && window.innerWidth > window.innerHeight);
+  return phone ? 1.5 : 1;
+}
+
 const BOOK_NIGHT_KEY = 'book-night-mode-v1';
 const BOOK_NIGHT_EVENT = 'book-night-mode-change';
 
@@ -93,7 +102,7 @@ function loadBookNight(): boolean {
 }
 
 /** Moon/sun toggle for reader headers (topics + reading views). */
-export function BookNightModeToggle() {
+export function BookNightModeToggle({ className = '' }: { className?: string }) {
   const ctx = useBookNightMode();
   const { t } = useTranslation();
   if (!ctx) return null;
@@ -106,10 +115,10 @@ export function BookNightModeToggle() {
       aria-pressed={ctx.night}
       aria-label={label}
       title={label}
-      className="text-muted-foreground hover:text-foreground shrink-0"
+      className={`text-muted-foreground hover:text-foreground shrink-0 ${className}`}
     >
       {ctx.night ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-      <span className="hidden lg:inline">{t('book.night.mode')}</span>
+      {!className && <span className="hidden lg:inline">{t('book.night.mode')}</span>}
     </Button>
   );
 }
@@ -138,18 +147,34 @@ export function BookWindow({
   const [night, setNight] = useState<boolean>(loadBookNight);
   const [viewport, setViewport] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   const viewportH = viewport.h;
+  // Phone / tablet / other touch screens: the book takes the whole
+  // screen with no border and no resize/drag handles (the screen is
+  // the limit anyway). Desktop mouse windows keep drag/resize.
+  const [touchScreen, setTouchScreen] = useState<boolean>(() =>
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(pointer: coarse)').matches ||
+      (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024)));
+  useEffect(() => {
+    const mq = window.matchMedia?.('(pointer: coarse)');
+    const sync = () => setTouchScreen(Boolean(mq?.matches) ||
+      (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024));
+    sync();
+    mq?.addEventListener?.('change', sync);
+    window.addEventListener('resize', sync);
+    return () => { mq?.removeEventListener?.('change', sync); window.removeEventListener('resize', sync); };
+  }, []);
   // Phone portrait (<=600px wide) or phone landscape (<=500px tall):
   // the modal fills the screen; a saved desktop-sized geometry must
   // not squeeze it. Rotating/resizing recomputes instantly.
-  const forcedFull = responsiveFull &&
-    (viewport.w <= 600 || (viewport.h <= 500 && viewport.w > viewport.h));
+  const forcedFull = touchScreen || (responsiveFull &&
+    (viewport.w <= 600 || (viewport.h <= 500 && viewport.w > viewport.h)));
   const [userAdjusted, setUserAdjusted] = useState<boolean>(() => {
     try { return localStorage.getItem(storageKey) != null; } catch { return false; }
   });
   const tabletDefault = responsiveFull && !forcedFull && !userAdjusted &&
     viewport.w > 600 && viewport.w <= 1024;
   const effectiveGeom: WindowGeom = forcedFull
-    ? { left: 4, top: 4, width: Math.max(0, viewport.w - 8), height: Math.max(0, viewport.h - 8) }
+    ? { left: 0, top: 0, width: viewport.w, height: viewport.h }
     : tabletDefault
       ? {
           width: Math.round(viewport.w * 0.9),
@@ -191,11 +216,12 @@ export function BookWindow({
 
   useEffect(() => {
     openBookWindows += 1;
+    document.body.classList.add('book-open');
     return () => {
       openBookWindows -= 1;
       if (openBookWindows <= 0) {
         openBookWindows = 0;
-        document.body.classList.remove('book-night-open', 'book-day-open');
+        document.body.classList.remove('book-night-open', 'book-day-open', 'book-open');
       }
     };
   }, []);
@@ -341,10 +367,17 @@ export function BookWindow({
   const handleBase = 'absolute z-20 touch-none select-none';
 
   return (
+    <>
+    {/* While a book is open the room/background behind it cannot be
+        panned or tapped: this layer swallows every pointer outside
+        the book window itself. */}
+    <div aria-hidden className="fixed inset-0 z-[79] touch-none overscroll-none"
+      onPointerDown={(e) => e.preventDefault()} />
     <div
       className={`book-window fixed z-[80] ${night ? 'dark book-night' : 'book-day'} ${className}`}
       data-compact={compact}
       data-forced-full={forcedFull || undefined}
+      data-touch-full={touchScreen || undefined}
       style={{
         left: effectiveGeom.left, top: effectiveGeom.top,
         width: effectiveGeom.width, height: effectiveGeom.height,
@@ -411,5 +444,6 @@ export function BookWindow({
       </div>
       </>)}
     </div>
+    </>
   );
 }

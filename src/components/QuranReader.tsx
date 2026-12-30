@@ -15,9 +15,9 @@ import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } fro
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
 import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
-import { BookNightModeToggle, BookWindow } from "./BookWindow";
+import { BookNightModeToggle, BookWindow, defaultBookFontScale } from "./BookWindow";
 import { getLanguage, isRtlLanguage } from "@/lib/languages";
-import { ArrowLeft, Loader2, Pause, Play, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
+import { ArrowLeft, Loader2, Pause, Play, Repeat, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 
 
@@ -169,6 +169,13 @@ function loadQuranFavourites(): QuranFavourite[] {
   } catch { return []; }
 }
 
+function loadFavouriteSurahs(): number[] {
+  try {
+    const v = JSON.parse(localStorage.getItem('quran-favourite-surahs-v1') || '[]');
+    return Array.isArray(v) ? v.filter((n) => Number.isFinite(n) && n >= 1 && n <= 114) : [];
+  } catch { return []; }
+}
+
 interface QuranWordResult { surah: number; verse: number; snippet: string; rtl: boolean }
 const rowNormCache = new WeakMap<object, string[]>();
 
@@ -203,22 +210,25 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const [search, setSearch] = useState('');
   const [showFavourites, setShowFavourites] = useState(false);
   const [favourites, setFavourites] = useState<QuranFavourite[]>(loadQuranFavourites);
+  const [favouriteSurahs, setFavouriteSurahs] = useState<number[]>(loadFavouriteSurahs);
   const [wordResults, setWordResults] = useState<{ query: string; total: number; rows: QuranWordResult[] } | null>(null);
   const [wordSearching, setWordSearching] = useState(false);
   const [readingVerse, setReadingVerse] = useState<number>(() => loadQuranPosition()?.verse ?? 0);
-  // Manual text size: 80%-160% in 10% steps, multiplies Arabic,
-  // transliteration, translation/gloss and the surah list together
-  // (CSS --quran-font-scale), remembered across reopen/refresh.
+  // Manual text size, shared by every book: 80%-300% in 10% steps,
+  // multiplies Arabic, transliteration, translation/gloss and the
+  // surah list together (CSS --quran-font-scale), remembered across
+  // reopen/refresh. Default 150% on phones, 100% elsewhere.
   const [fontScale, setFontScale] = useState<number>(() => {
     try {
-      const v = Number(localStorage.getItem('quran-font-scale-v1'));
-      return Number.isFinite(v) && v >= 0.8 && v <= 1.6 ? Math.round(v * 10) / 10 : 1;
-    } catch { return 1; }
+      const raw = localStorage.getItem('book-font-scale-v1');
+      const v = raw === null ? NaN : Number(raw);
+      return Number.isFinite(v) && v >= 0.8 && v <= 3 ? Math.round(v * 10) / 10 : defaultBookFontScale();
+    } catch { return defaultBookFontScale(); }
   });
   const changeFontScale = (next: number) => {
-    const v = Math.min(1.6, Math.max(0.8, Math.round(next * 10) / 10));
+    const v = Math.min(3, Math.max(0.8, Math.round(next * 10) / 10));
     setFontScale(v);
-    try { localStorage.setItem('quran-font-scale-v1', String(v)); } catch { /* ignore */ }
+    try { localStorage.setItem('book-font-scale-v1', String(v)); } catch { /* ignore */ }
   };
   const pendingScrollRef = useRef<{ surah: number; verse: number } | null>(
     (() => { const v = loadQuranPosition(); return v && (v.verse ?? 0) > 0 ? { surah: v.surah, verse: v.verse } : null; })()
@@ -372,8 +382,9 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const isCurrentSurahPlaying = isCurrentSurahLoaded && quranAudio.isPlaying;
   const currentDisplayVerse = isCurrentSurahLoaded ? quranAudio.currentVerse : readingVerse;
   const currentSurahInfo = surahs[Number(selectedSurah) - 1];
-  const isFavourite = favourites.some(
-    (f) => f.surah === Number(selectedSurah) && f.verse === currentDisplayVerse
+  const isFavouriteSurah = favouriteSurahs.includes(Number(selectedSurah));
+  const isVerseFavourite = (verse: number) => favourites.some(
+    (f) => f.surah === Number(selectedSurah) && f.verse === verse
   );
 
   const openAt = (surah: number, verse = 0) => {
@@ -389,13 +400,21 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
     setView('reader');
   };
 
-  const toggleFavourite = () => {
-    const entry = { surah: Number(selectedSurah), verse: currentDisplayVerse };
-    const next = isFavourite
+  const toggleVerseFavourite = (verse: number) => {
+    const entry = { surah: Number(selectedSurah), verse };
+    const next = isVerseFavourite(verse)
       ? favourites.filter((f) => !(f.surah === entry.surah && f.verse === entry.verse))
       : [...favourites, entry];
     setFavourites(next);
     try { localStorage.setItem('quran-favourites-v1', JSON.stringify(next)); } catch { /* ignore */ }
+  };
+  const toggleFavouriteSurah = () => {
+    const surah = Number(selectedSurah);
+    const next = isFavouriteSurah
+      ? favouriteSurahs.filter((n) => n !== surah)
+      : [...favouriteSurahs, surah];
+    setFavouriteSurahs(next);
+    try { localStorage.setItem('quran-favourite-surahs-v1', JSON.stringify(next)); } catch { /* ignore */ }
   };
 
   const query = search.trim().toLowerCase();
@@ -491,12 +510,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                 </h2>
                 <p className="text-sm text-muted-foreground">114 {t('quran.topics.count')}</p>
               </div>
-              <div className="flex items-center shrink-0">
-                <BookNightModeToggle />
-                <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                  <X className="w-4 h-4" />
-                </Button>
-              </div>
+
             </div>
             <div className="flex items-center gap-2">
               {starButton(showFavourites, () => setShowFavourites((v) => !v), t('quran.favourites'))}
@@ -561,7 +575,19 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                 <p className="p-4 text-sm text-muted-foreground">{t('book.search.none')} “{wordResults.query}”</p>
               )
             ) : showFavourites ? (
-              favourites.length ? favourites.map((f) => (
+              (favouriteSurahs.length || favourites.length) ? (<>
+              {favouriteSurahs.map((n) => (
+                <button key={`surah-${n}`} onClick={() => openAt(n)}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 bg-muted/30">
+                  <Star className="w-5 h-5 text-amber-400 shrink-0" fill="currentColor" />
+                  <span className="flex-1 text-sm font-medium">
+                    {n}. {surahs[n - 1]?.englishName}
+                    <span className="block text-xs font-normal text-muted-foreground">{surahs[n - 1]?.verses} {t('quran.verses.count')}</span>
+                  </span>
+                  <span className="book-list-arabic text-muted-foreground" dir="rtl">{surahs[n - 1]?.name}</span>
+                </button>
+              ))}
+              {favourites.map((f) => (
                 <button key={`${f.surah}-${f.verse}`} onClick={() => openAt(f.surah, f.verse)}
                   className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
                   <Star className="w-4 h-4 text-amber-400 shrink-0" fill="currentColor" />
@@ -570,7 +596,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
                   </span>
                   <span className="book-list-arabic text-muted-foreground" dir="rtl">{surahs[f.surah - 1]?.name}</span>
                 </button>
-              )) : (
+              ))}
+              </>) : (
                 <p className="p-4 text-sm text-muted-foreground">{t('quran.favourites.empty')}</p>
               )
             ) : (
@@ -609,11 +636,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
               {t('player.verse')} {currentDisplayVerse + 1} / {verses.length || currentSurahInfo?.verses}
             </p>
           </div>
-          {starButton(isFavourite, toggleFavourite, t('quran.favourite.toggle'))}
-          <BookNightModeToggle />
-          <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground shrink-0">
-            <X className="w-4 h-4" />
-          </Button>
+          {starButton(isFavouriteSurah, toggleFavouriteSurah, t('quran.favourite.surah.toggle'))}
         </div>
         <div className="quran-controls-row flex items-center justify-between gap-2 flex-wrap">
         <Select value={selectedSurah} onValueChange={(v) => { setSelectedSurah(v); setReadingVerse(0); pendingScrollRef.current = null; }}>
@@ -647,42 +670,6 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
           </SelectContent>
         </Select>
 
-        <div className="flex items-center gap-2 sm:gap-2 gap-1">
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={prevVerse}
-            disabled={currentDisplayVerse === 0 || !verses.length || !isCurrentSurahLoaded}
-            className="h-10 w-10 sm:h-9 sm:w-9"
-          >
-            <SkipBack className="h-5 w-5 sm:h-4 sm:w-4" />
-          </Button>
-          <Button
-            variant="default"
-            size="icon"
-            onClick={togglePlay}
-            disabled={!verses.length || loading || quranAudio.isLoading}
-            className="h-12 w-12 sm:h-9 sm:w-9"
-          >
-            {quranAudio.isLoading && isCurrentSurahLoaded ? (
-              <Loader2 className="h-6 w-6 animate-spin sm:h-4 sm:w-4" />
-            ) : isCurrentSurahPlaying ? (
-              <Pause className="h-6 w-6 sm:h-4 sm:w-4" />
-            ) : (
-              <Play className="h-6 w-6 sm:h-4 sm:w-4" />
-            )}
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={nextVerse}
-            disabled={!verses.length || currentDisplayVerse === verses.length - 1 || !isCurrentSurahLoaded}
-            className="h-10 w-10 sm:h-9 sm:w-9"
-          >
-            <SkipForward className="h-5 w-5 sm:h-4 sm:w-4" />
-          </Button>
-
-        </div>
         </div>
       </div>
 
@@ -709,6 +696,17 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
               className={`quran-verse p-3 rounded transition cursor-pointer ${active ? "bg-accent/20 ring-1 ring-accent" : "hover:bg-muted/40"
                 }`}
             >
+              <div className="quran-verse-head flex items-center justify-between gap-2 mb-1">
+                <span className="quran-verse-number">{idx + 1}</span>
+                <button type="button"
+                  aria-label={t('quran.favourite.toggle')}
+                  aria-pressed={isVerseFavourite(idx)}
+                  title={t('quran.favourite.toggle')}
+                  onClick={(e) => { e.stopPropagation(); toggleVerseFavourite(idx); }}
+                  className={`quran-verse-star ${isVerseFavourite(idx) ? 'text-amber-400' : 'text-muted-foreground'}`}>
+                  <Star fill={isVerseFavourite(idx) ? 'currentColor' : 'none'} />
+                </button>
+              </div>
               <p dir="rtl" className="book-arabic-text text-right">
                 {words
                   ? words.map((w) => (
@@ -819,39 +817,85 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
         </>
       )}
 
-      {/* Fixed bottom bar: stays visible while the text above scrolls.
-          Show/hide toggles (reader) + manual A-/A+ text size. */}
-      <div data-window-drag data-book-chrome="bottom" className="quran-bottom-bar flex flex-wrap items-center gap-x-5 gap-y-2 shrink-0 cursor-grab active:cursor-grabbing select-none">
-        {view === 'reader' && (<>
-        <div className="flex flex-col gap-1">
+      {/* Fixed bottom bar, like a Qur'an app: options row, then
+          brightness (left) | big prev/play/next (centre) |
+          loop + close (right). Closing never stops the recitation:
+          playback is global and continues in the mini-player. */}
+      <div data-book-chrome="bottom" className="quran-bottom-bar shrink-0 select-none">
+        <div className="quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2">
+          {view === 'topics' && <BookNightModeToggle className="quran-round-btn" />}
+          {view === 'reader' && (<>
           <div className="flex items-center gap-2">
             <Switch checked={showTransliteration} onCheckedChange={setShowTransliteration} />
             <span className="text-sm">{t('quran.show.transliteration.label')}</span>
           </div>
-          {showTransliteration && (
-            <p className="text-xs text-muted-foreground/70 ml-9">
-              {t('quran.transliteration.info')}
-            </p>
+          <div className="flex items-center gap-2">
+            <Switch checked={showTranslation} onCheckedChange={setShowTranslation} />
+            <span className="text-sm">{t('quran.show.translation.label')}</span>
+          </div>
+          </>)}
+          <div className="flex items-center gap-1 ml-auto" data-no-window-drag>
+            <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
+              disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
+              className="quran-font-btn h-11 min-w-11 px-2 font-semibold">A-</Button>
+            <Button variant="ghost" onClick={() => changeFontScale(defaultBookFontScale())}
+              aria-label={t('quran.text.size.reset')} title={t('quran.text.size.reset')}
+              className="quran-font-btn h-11 min-w-11 px-1 tabular-nums">
+              {Math.round(fontScale * 100)}%
+            </Button>
+            <Button variant="outline" onClick={() => changeFontScale(fontScale + 0.1)}
+              disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
+              className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
+          </div>
+          {view === 'topics' && (
+            <Button variant="outline" size="icon" onClick={onClose}
+              aria-label={t('quran.close')} title={t('quran.close')}
+              className="quran-round-btn"><X /></Button>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <Switch checked={showTranslation} onCheckedChange={setShowTranslation} />
-          <span className="text-sm">{t('quran.show.translation.label')}</span>
+        {view === 'reader' && (
+        <div className="quran-playback-bar">
+          <BookNightModeToggle className="quran-round-btn" />
+          <div className="quran-playback-centre">
+            <Button variant="outline" size="icon" onClick={prevVerse}
+              disabled={currentDisplayVerse === 0 || !verses.length || !isCurrentSurahLoaded}
+              aria-label={t('player.previous.verse')} title={t('player.previous.verse')}
+              className="quran-round-btn quran-step-btn">
+              <SkipBack />
+            </Button>
+            <Button variant="default" size="icon" onClick={togglePlay}
+              disabled={!verses.length || loading || quranAudio.isLoading}
+              aria-label={t(isCurrentSurahPlaying ? 'player.pause' : 'player.play')}
+              title={t(isCurrentSurahPlaying ? 'player.pause' : 'player.play')}
+              className="quran-round-btn quran-play-btn">
+              {quranAudio.isLoading && isCurrentSurahLoaded
+                ? <Loader2 className="animate-spin" />
+                : isCurrentSurahPlaying ? <Pause /> : <Play />}
+            </Button>
+            <Button variant="outline" size="icon" onClick={nextVerse}
+              disabled={!verses.length || currentDisplayVerse === verses.length - 1 || !isCurrentSurahLoaded}
+              aria-label={t('player.next.verse')} title={t('player.next.verse')}
+              className="quran-round-btn quran-step-btn">
+              <SkipForward />
+            </Button>
+          </div>
+          <div className="quran-playback-right">
+            <Button variant={quranAudio.loopSurah ? 'default' : 'outline'} size="icon"
+              onClick={() => quranAudio.setLoopSurah(!quranAudio.loopSurah)}
+              aria-pressed={quranAudio.loopSurah}
+              aria-label={t(quranAudio.loopSurah ? 'quran.loop.surah.off' : 'quran.loop.surah.on')}
+              title={t(quranAudio.loopSurah ? 'quran.loop.surah.off' : 'quran.loop.surah.on')}
+              className="quran-round-btn">
+              <Repeat />
+            </Button>
+            <Button variant="outline" size="icon" onClick={onClose}
+              aria-label={t('quran.close')} title={t('quran.close')}
+              className="quran-round-btn">
+              <X />
+            </Button>
+          </div>
         </div>
-        </>)}
-        <div className="flex items-center gap-1 ml-auto" data-no-window-drag>
-          <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
-            disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
-            className="quran-font-btn h-11 min-w-11 px-2 font-semibold">A-</Button>
-          <Button variant="ghost" onClick={() => changeFontScale(1)}
-            aria-label={t('quran.text.size.reset')} title={t('quran.text.size.reset')}
-            className="quran-font-btn h-11 min-w-11 px-1 tabular-nums">
-            {Math.round(fontScale * 100)}%
-          </Button>
-          <Button variant="outline" onClick={() => changeFontScale(fontScale + 0.1)}
-            disabled={fontScale >= 1.6} aria-label={t('quran.text.size.increase')}
-            className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
-        </div>
+        )}
       </div>
     </Card>
     </BookWindow>

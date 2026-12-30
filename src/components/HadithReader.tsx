@@ -10,7 +10,7 @@ import {
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, Star, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BookNightModeToggle, BookWindow } from './BookWindow';
+import { BookNightModeToggle, BookWindow, defaultBookFontScale } from './BookWindow';
 import { LanguageSelector } from './LanguageSelector';
 import { getLanguage, isRtlLanguage } from '@/lib/languages';
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from '@/lib/bookSearch';
@@ -295,6 +295,14 @@ export const GradeBadges = ({ bookId, grades }: { bookId: HadithBookId; grades: 
   );
 };
 
+interface FavouriteChapter { book: HadithBookId; chapter: number }
+function loadFavouriteChapters(): FavouriteChapter[] {
+  try {
+    const v = JSON.parse(localStorage.getItem('hadith-favourite-chapters-v1') || '[]');
+    return Array.isArray(v) ? v.filter((f) => f && f.book && Number.isFinite(f.chapter)) : [];
+  } catch { return []; }
+}
+
 export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, collection }) => {
   const { t, language } = useTranslation();
   const book = hadithBook(collection);
@@ -303,16 +311,27 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   const [hadith, setHadith] = useState<Hadith | null>(null);
   const [loading, setLoading] = useState(false);
   const [englishFallback, setEnglishFallback] = useState(false);
-  const [fontSize, setFontSize] = useState(() => {
-    const v = Number(localStorage.getItem('hadith-font-size'));
-    return v >= 12 && v <= 24 ? v : 16;
+  // Same text-size setting as every book: 80%-300%, default 150%
+  // on phones / 100% elsewhere, shared and remembered.
+  const [fontScale, setFontScale] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem('book-font-scale-v1');
+      const v = raw === null ? NaN : Number(raw);
+      return Number.isFinite(v) && v >= 0.8 && v <= 3 ? Math.round(v * 10) / 10 : defaultBookFontScale();
+    } catch { return defaultBookFontScale(); }
   });
+  const changeFontScale = (next: number) => {
+    const v = Math.min(3, Math.max(0.8, Math.round(next * 10) / 10));
+    setFontScale(v);
+    try { localStorage.setItem('book-font-scale-v1', String(v)); } catch { /* ignore */ }
+  };
   const [search, setSearch] = useState('');
   const [showFavourites, setShowFavourites] = useState(false);
   const [sahihOnly, setSahihOnly] = useState(false);
   const [includeHasan, setIncludeHasan] = useState(false);
   const [filteredChapter, setFilteredChapter] = useState<{ chapter: number; rows: { num: number; grades: { name: string; grade: string }[] }[] } | null>(null);
   const [favourites, setFavourites] = useState(loadHadithFavourites);
+  const [favouriteChapters, setFavouriteChapters] = useState<FavouriteChapter[]>(loadFavouriteChapters);
   const [wordResults, setWordResults] = useState<{ query: string; total: number; rows: { num: number; snippet: string; rtl: boolean; grades: { name: string; grade: string }[] }[] } | null>(null);
   const [wordSearching, setWordSearching] = useState(false);
   const [searchProgress, setSearchProgress] = useState('');
@@ -321,6 +340,8 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   const chapter = chapterFor(book, num);
   const isFavourite = favourites.some(f => f.book === collection && f.num === num);
   const bookFavourites = favourites.filter(f => f.book === collection);
+  const bookFavouriteChapters = favouriteChapters.filter(f => f.book === collection);
+  const isFavouriteChapter = bookFavouriteChapters.some(f => f.chapter === chapter.n);
 
   const openAt = useCallback((n: number) => {
     const clamped = Math.max(1, Math.min(book.total, Math.round(n)));
@@ -340,6 +361,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
     setSearch('');
     setWordResults(null);
     setFavourites(loadHadithFavourites());
+    setFavouriteChapters(loadFavouriteChapters());
     const saved = loadHadithPosition(collection);
     if (saved) { setNum(Math.min(saved, book.total)); setView('reader'); }
     else { setNum(1); setView('topics'); }
@@ -373,6 +395,14 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
       : [...favourites, { book: collection, num }];
     setFavourites(next);
     saveHadithFavourites(next);
+  };
+
+  const toggleFavouriteChapter = () => {
+    const next = isFavouriteChapter
+      ? favouriteChapters.filter(f => !(f.book === collection && f.chapter === chapter.n))
+      : [...favouriteChapters, { book: collection, chapter: chapter.n }];
+    setFavouriteChapters(next);
+    try { localStorage.setItem('hadith-favourite-chapters-v1', JSON.stringify(next)); } catch { /* ignore */ }
   };
 
   const gradeMatches = (grades: { name: string; grade: string }[]) => {
@@ -475,8 +505,9 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   );
 
   return (
-    <BookWindow storageKey={`book-window-${collection}-v1`}>
-      <Card className="w-full h-full flex flex-col overflow-hidden shadow-2xl">
+    <BookWindow storageKey={`book-window-${collection}-v1`} className="hadith-book-window"
+      style={{ ['--book-font-scale' as string]: fontScale } as React.CSSProperties}>
+      <Card className="hadith-inner w-full h-full flex flex-col overflow-hidden shadow-2xl">
         {view === 'topics' ? (
           <>
             {/* Topics header: star (favourites) left of search-by-number */}
@@ -493,12 +524,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                   </p>
                   <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-400/20 book-auth-badge">{t(`hadith.auth.${book.authenticity}`)}</span>
                 </div>
-                <div className="flex items-center shrink-0">
-                  <BookNightModeToggle />
-                  <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-                    <X className="w-4 h-4" />
-                  </Button>
-                </div>
+
               </div>
               <p className="text-xs leading-relaxed bg-amber-400/10 border border-amber-300/40 rounded-md p-2.5">{t('hadith.disclaimer')}</p>
               <div className="flex items-center gap-2">
@@ -577,14 +603,27 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                   )) : <p className="p-4 text-sm text-muted-foreground">{t('hadith.filter.none')}</p>}
                 </>
               ) : showFavourites ? (
-                bookFavourites.length ? bookFavourites.map(f => (
+                (bookFavouriteChapters.length || bookFavourites.length) ? (<>
+                {bookFavouriteChapters.map(f => {
+                  const c = book.chapters.find(ch => ch.n === f.chapter);
+                  return (
+                  <button key={`ch-${f.chapter}`} onClick={() => c && openAt(c.first)}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60 bg-muted/30">
+                    <Star className="w-5 h-5 text-amber-400 shrink-0" fill="currentColor" />
+                    <span className="book-list-name flex-1 font-medium">{c?.en || c?.ar || f.chapter}</span>
+                    {c?.en && c?.ar && <span className="book-list-arabic text-muted-foreground" dir="rtl">{c.ar}</span>}
+                  </button>
+                  );
+                })}
+                {bookFavourites.map(f => (
                   <button key={f.num} onClick={() => openAt(f.num)}
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left hover:bg-muted/60">
                     <Star className="w-4 h-4 text-amber-400 shrink-0" fill="currentColor" />
                     <span className="book-list-name flex-1">{book.name} {f.num}</span>
                     <span className="text-xs text-muted-foreground">{chapterFor(book, f.num).en || chapterFor(book, f.num).ar}</span>
                   </button>
-                )) : (
+                ))}
+                </>) : (
                   <p className="p-4 text-sm text-muted-foreground">{t('hadith.favourites.empty')}</p>
                 )
               ) : book.chapters.map((c, i) => (
@@ -601,11 +640,30 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 </button>
               ))}
             </div>
+            <div data-book-chrome="bottom" className="quran-bottom-bar shrink-0 select-none">
+              <div className="quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2">
+                <BookNightModeToggle className="quran-round-btn" />
+                <div className="flex items-center gap-1 ml-auto" data-no-window-drag>
+              <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
+                disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
+                className="quran-font-btn h-11 min-w-11 px-2 font-semibold">A-</Button>
+              <Button variant="ghost" onClick={() => changeFontScale(defaultBookFontScale())}
+                aria-label={t('quran.text.size.reset')} title={t('quran.text.size.reset')}
+                className="quran-font-btn h-11 min-w-11 px-1 tabular-nums">{Math.round(fontScale * 100)}%</Button>
+              <Button variant="outline" onClick={() => changeFontScale(fontScale + 0.1)}
+                disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
+                className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
+            </div>
+                <Button variant="outline" size="icon" onClick={onClose}
+                  aria-label={t('quran.close')} title={t('quran.close')}
+                  className="quran-round-btn"><X /></Button>
+              </div>
+            </div>
           </>
         ) : (
           <>
             {/* Reader header: go back | title + chapter + Hadith X of Y | star */}
-            <div data-window-drag data-book-chrome="top" className="flex flex-col gap-2 p-4 border-b border-border shrink-0 cursor-grab active:cursor-grabbing select-none">
+            <div data-window-drag data-book-chrome="top" className="hadith-top flex flex-col gap-2 p-4 border-b border-border shrink-0 cursor-grab active:cursor-grabbing select-none">
              <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" onClick={() => setView('topics')}
                 className="text-muted-foreground hover:text-foreground shrink-0">
@@ -622,11 +680,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                   {t('hadith.number')} {num} {t('hadith.of')} {book.total}
                 </p>
               </div>
-              {starButton(isFavourite, toggleFavourite, t('hadith.favourite.toggle'))}
-              <BookNightModeToggle />
-              <Button onClick={onClose} variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground shrink-0">
-                <X className="w-4 h-4" />
-              </Button>
+              {starButton(isFavouriteChapter, toggleFavouriteChapter, t('hadith.favourite.chapter.toggle'))}
              </div>
              {book.authenticity === 'sahihOnly' && (
                <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -644,6 +698,15 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
               </div>
             ) : hadith && (hadith.arabic || hadith.translation) ? (
               <div data-book-scroll className="p-6 overflow-y-auto flex-1 min-h-0">
+                <div className="quran-verse-head flex items-center justify-between gap-2 mb-2">
+                  <span className="quran-verse-number">{num}</span>
+                  <button type="button" aria-label={t('hadith.favourite.toggle')}
+                    aria-pressed={isFavourite} title={t('hadith.favourite.toggle')}
+                    onClick={toggleFavourite}
+                    className={`quran-verse-star ${isFavourite ? 'text-amber-400' : 'text-muted-foreground'}`}>
+                    <Star fill={isFavourite ? 'currentColor' : 'none'} />
+                  </button>
+                </div>
                 <div className="mb-4"><GradeBadges bookId={collection} grades={hadith.grades} /></div>
                 {hadith.note && (
                   <p className="mb-4 text-xs text-muted-foreground italic">
@@ -652,7 +715,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 )}
                 {hadith.arabic && (
                   <div className="text-right mb-6 leading-relaxed font-arabic" dir="rtl"
-                    style={{ fontSize: `calc(${fontSize + 4}px * var(--book-scale, 1))`, lineHeight: 2.1 }}>
+                    style={{ fontSize: `calc(24px * ${fontScale})`, lineHeight: 2.1 }}>
                     {hadith.arabic}
                   </div>
                 )}
@@ -662,7 +725,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 {hadith.translation && (
                   <>
                     <Separator className="my-4" />
-                    <div className={`mb-6 leading-relaxed text-foreground ${isRtlLanguage(language) ? 'text-right' : 'text-left'}`} dir={isRtlLanguage(language) ? 'rtl' : 'ltr'} style={{ fontSize: `calc(${fontSize}px * var(--book-scale, 1))`, lineHeight: 1.7 }}>
+                    <div className={`mb-6 leading-relaxed text-foreground ${isRtlLanguage(language) ? 'text-right' : 'text-left'}`} dir={isRtlLanguage(language) ? 'rtl' : 'ltr'} style={{ fontSize: `calc(17px * ${fontScale})`, lineHeight: 1.7 }}>
                       {hadith.translation}
                       {englishFallback && (
                         <p className="mt-2 text-xs text-muted-foreground italic">{t('hadith.no.official.translation')}</p>
@@ -684,33 +747,46 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
               <div className="p-6 text-center text-muted-foreground flex-1">{t('hadith.none')}</div>
             )}
 
-            <div data-window-drag data-book-chrome="bottom" className="border-t border-border p-4 space-y-4 shrink-0 cursor-grab active:cursor-grabbing select-none">
-              <div className="flex items-center justify-between flex-wrap gap-2">
+            <div data-book-chrome="bottom" className="quran-bottom-bar shrink-0 select-none">
+              <div className="quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">A</span>
-                  <Button variant="outline" size="sm" className="w-8 h-8 p-0" disabled={fontSize <= 12}
-                    onClick={() => { const v = Math.max(12, fontSize - 2); setFontSize(v); localStorage.setItem('hadith-font-size', String(v)); }}>-</Button>
-                  <Button variant="outline" size="sm" className="w-8 h-8 p-0" disabled={fontSize >= 24}
-                    onClick={() => { const v = Math.min(24, fontSize + 2); setFontSize(v); localStorage.setItem('hadith-font-size', String(v)); }}>+</Button>
-                  <span className="text-xs text-muted-foreground">A</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" className="text-xs h-8" onClick={handleCopy}>
-                    <Copy className="w-3 h-3 sm:mr-1" /><span className="hidden sm:inline">{t('hadith.copy')}</span>
+                  <Button variant="outline" size="sm" className="h-11" onClick={handleCopy}>
+                    <Copy className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">{t('hadith.copy')}</span>
                   </Button>
-                  <Button variant="outline" size="sm" className="text-xs h-8" onClick={handleShare}>
-                    <Share2 className="w-3 h-3 sm:mr-1" /><span className="hidden sm:inline">{t('hadith.share')}</span>
+                  <Button variant="outline" size="sm" className="h-11" onClick={handleShare}>
+                    <Share2 className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">{t('hadith.share')}</span>
                   </Button>
                 </div>
+                <div className="flex items-center gap-1 ml-auto" data-no-window-drag>
+              <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
+                disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
+                className="quran-font-btn h-11 min-w-11 px-2 font-semibold">A-</Button>
+              <Button variant="ghost" onClick={() => changeFontScale(defaultBookFontScale())}
+                aria-label={t('quran.text.size.reset')} title={t('quran.text.size.reset')}
+                className="quran-font-btn h-11 min-w-11 px-1 tabular-nums">{Math.round(fontScale * 100)}%</Button>
+              <Button variant="outline" onClick={() => changeFontScale(fontScale + 0.1)}
+                disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
+                className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
+            </div>
               </div>
-              <div className="flex items-center justify-between">
-                <Button variant="outline" size="sm" disabled={num <= 1 || loading} onClick={() => openAt(num - 1)}>
-                  <ChevronLeft className="w-4 h-4 mr-1" />{t('hadith.previous')}
-                </Button>
-                <span className="text-sm text-muted-foreground tabular-nums">{num} / {book.total}</span>
-                <Button variant="outline" size="sm" disabled={num >= book.total || loading} onClick={() => openAt(num + 1)}>
-                  {t('hadith.next')}<ChevronRight className="w-4 h-4 ml-1" />
-                </Button>
+              <div className="quran-playback-bar">
+                <BookNightModeToggle className="quran-round-btn" />
+                <div className="quran-playback-centre">
+                  <Button variant="outline" size="icon" disabled={num <= 1 || loading}
+                    onClick={() => openAt(num - 1)}
+                    aria-label={t('hadith.previous')} title={t('hadith.previous')}
+                    className="quran-round-btn quran-step-btn"><ChevronLeft /></Button>
+                  <span className="text-base font-semibold text-muted-foreground tabular-nums px-1">{num} / {book.total}</span>
+                  <Button variant="outline" size="icon" disabled={num >= book.total || loading}
+                    onClick={() => openAt(num + 1)}
+                    aria-label={t('hadith.next')} title={t('hadith.next')}
+                    className="quran-round-btn quran-step-btn"><ChevronRight /></Button>
+                </div>
+                <div className="quran-playback-right">
+                  <Button variant="outline" size="icon" onClick={onClose}
+                    aria-label={t('quran.close')} title={t('quran.close')}
+                    className="quran-round-btn"><X /></Button>
+                </div>
               </div>
             </div>
           </>
