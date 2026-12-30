@@ -49,7 +49,11 @@ const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections }
           <DialogTitle className="text-center text-base font-bold leading-tight">{t('widget.settings')}</DialogTitle>
         </DialogHeader>
         <div className="flex items-start gap-3 sm:gap-4">
-          <div className="shrink-0 flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-3">
+          {/* Sticky: the example follows the scroll, so it stays visible
+              while scrolling down to the bottom options (B/C). Opaque
+              background + z-index so the header/options scrolling past
+              never show through it. */}
+          <div className="sticky top-0 z-10 shrink-0 flex max-h-[calc(92dvh-2rem)] flex-col items-center gap-2 overflow-y-auto rounded-xl border border-white/10 bg-[#1d1d1d] p-3">
             <div className="text-white/70 text-[11px] font-semibold uppercase tracking-wide">{t('widget.example')}</div>
             <div className="flex min-h-40 items-center justify-center sm:min-h-48">{example}</div>
             <div className="max-w-[12rem] whitespace-pre-line text-center text-xs font-medium leading-tight text-white">{caption}</div>
