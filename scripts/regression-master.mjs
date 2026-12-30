@@ -1,0 +1,17 @@
+// Master-prompt regression checks: axis-lock POV + tassel physics
+// must never be removed by future changes. Run: node scripts/regression-master.mjs
+import { readFileSync } from 'node:fs';
+const ic = readFileSync(new URL('../src/components/InteractiveComponents.tsx', import.meta.url), 'utf8');
+const rope = readFileSync(new URL('../src/components/ropePhysics.ts', import.meta.url), 'utf8');
+const checks = [
+  ['axis-lock threshold >6px', ic.includes('Math.max(Math.abs(dx), Math.abs(dy)) <= 6')],
+  ['axis-lock horizontal rotationY only', ic.includes("start.axis === 'x') setAndSave(start.rotX, start.rotY - dx * 0.5)")],
+  ['axis-lock vertical rotationX only', ic.includes('setAndSave(start.rotX - dy * 0.5, start.rotY)')],
+  ['rotation clamp +-70', ic.includes('Math.min(70, Math.max(-70, a))')],
+  ['no drop-shadow on icons', !ic.includes('drop-shadow')],
+  ['plain ring blank unless pattern', ic.includes("pattern !== 'plain' && (<>")],
+  ['tassel verlet strands', rope.includes('strandCount') && rope.includes('makeTassel')],
+];
+let fail = 0;
+for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }
+process.exit(fail ? 1 : 0);

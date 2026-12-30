@@ -324,6 +324,19 @@ const PatternOverlay = ({ pattern, colour, clipPath, borderRadius, style }: {
 type WidgetPov = 'above' | 'behind' | 'left' | 'right';
 const WIDGET_POVS: WidgetPov[] = ['above', 'behind', 'left', 'right'];
 const WIDGET_POV_AROUND: WidgetPov[] = ['left', 'behind', 'right'];
+// MASTER (2.5D): continuous rotationX/rotationY, axis-locked POV drag.
+// pov/depth are derived for the beads camera + digital frame + old saves.
+const clampAngle = (a: number) => Math.min(70, Math.max(-70, a));
+const povFromAngles = (rx: number, ry: number): WidgetPov =>
+  Math.max(Math.abs(rx), Math.abs(ry)) < 4 ? 'above'
+  : Math.abs(ry) > Math.abs(rx) ? (ry > 0 ? 'left' : 'right') : 'behind';
+const depthFromAngles = (rx: number, ry: number) =>
+  Math.round(Math.min(100, Math.max(Math.abs(rx), Math.abs(ry)) / 70 * 100));
+const anglesForPov = (pov: WidgetPov, depth: number): [number, number] => {
+  const a = 6 + depth * 0.58;
+  return pov === 'above' ? [0, 0] : pov === 'behind' ? [a, 0]
+    : pov === 'left' ? [a * 0.45, a] : [a * 0.45, -a];
+};
 const useWidgetPerspective = (id: string, roomId?: string) => {
   const key = roomId ? widgetPerspKey(id, roomId) : `widget-perspective-${id}-v1`;
   const load = () => {
@@ -333,25 +346,34 @@ const useWidgetPerspective = (id: string, roomId?: string) => {
       return JSON.parse(raw || '{}');
     } catch { return {}; }
   };
-  const [pov, setPov] = useState<WidgetPov>(() => { const v = load(); return WIDGET_POVS.includes(v.pov) ? v.pov : 'above'; });
-  const [depth, setDepth] = useState<number>(() => { const v = load(); return typeof v.depth === 'number' && Number.isFinite(v.depth) ? Math.min(100, Math.max(0, Math.round(v.depth))) : 55; });
-  const save = (p: WidgetPov, d: number) => { try { localStorage.setItem(key, JSON.stringify({ pov: p, depth: d })); } catch { /* ignore */ } };
-  const pickPov = (p: WidgetPov) => { setPov(p); save(p, depth); };
+  const initAngles = (): [number, number] => {
+    const v = load();
+    if (Number.isFinite(v.rotX) && Number.isFinite(v.rotY)) return [clampAngle(v.rotX), clampAngle(v.rotY)];
+    const pov = WIDGET_POVS.includes(v.pov) ? v.pov : 'above';
+    const depth = typeof v.depth === 'number' && Number.isFinite(v.depth) ? Math.min(100, Math.max(0, v.depth)) : 55;
+    return anglesForPov(pov, depth);
+  };
+  const [[rotX, rotY], setAngles] = useState<[number, number]>(initAngles);
+  const pov = povFromAngles(rotX, rotY);
+  const depth = depthFromAngles(rotX, rotY);
+  const saveAngles = (rx: number, ry: number) => {
+    try { localStorage.setItem(key, JSON.stringify({ pov: povFromAngles(rx, ry), depth: depthFromAngles(rx, ry), rotX: rx, rotY: ry })); } catch { /* ignore */ }
+  };
+  const setAndSave = (rx: number, ry: number) => { const a: [number, number] = [clampAngle(rx), clampAngle(ry)]; setAngles(a); saveAngles(a[0], a[1]); };
+  const pickPov = (p: WidgetPov) => { const [rx, ry] = anglesForPov(p, p === 'above' ? 0 : Math.max(depth, 55)); setAndSave(rx, ry); };
   const pickDepth = (d: number, p: WidgetPov = pov) => {
     const nd = Math.min(100, Math.max(0, Math.round(d)));
-    if (p !== pov) setPov(p);
-    setDepth(nd); save(p, nd);
+    const [rx, ry] = anglesForPov(p === 'above' ? 'behind' : p, nd);
+    setAndSave(rx, ry);
   };
-  // Bottom-left handle, first movement locks the axis (like the mat):
-  // sideways first = viewpoint only, up/down first = depth only; the
-  // other axis is ignored until release, even if the pointer circles.
-  const dragRef = useRef<{ x: number; y: number; depth: number; around: number; pov: WidgetPov; axis: 'x' | 'y' | null } | null>(null);
+  // Axis-lock: >6px first movement locks horizontal (rotationY only)
+  // or vertical (rotationX only) until release. 1px = 0.5deg.
+  const dragRef = useRef<{ x: number; y: number; rotX: number; rotY: number; axis: 'x' | 'y' | null } | null>(null);
   const handleProps = {
     onPointerDown: (e: React.PointerEvent) => {
       e.stopPropagation(); e.preventDefault();
       (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-      dragRef.current = { x: e.clientX, y: e.clientY, depth, pov, axis: null,
-        around: Math.max(0, WIDGET_POV_AROUND.indexOf(pov === 'above' ? 'behind' : pov)) };
+      dragRef.current = { x: e.clientX, y: e.clientY, rotX, rotY, axis: null };
       revealControls(e.currentTarget as HTMLElement);
     },
     onPointerMove: (e: React.PointerEvent) => {
@@ -360,38 +382,33 @@ const useWidgetPerspective = (id: string, roomId?: string) => {
       e.stopPropagation(); e.preventDefault();
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
       if (!start.axis) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) <= 6) return;
         start.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
       }
-      if (start.axis === 'x') {
-        const p = WIDGET_POV_AROUND[Math.min(2, Math.max(0, Math.round(start.around + dx / 18)))];
-        setPov(p); save(p, start.depth);
-      } else {
-        const p = start.pov === 'above' ? 'behind' : start.pov;
-        const d = Math.min(100, Math.max(0, Math.round(start.depth - dy * 0.5)));
-        setPov(p); setDepth(d); save(p, d);
-      }
+      if (start.axis === 'x') setAndSave(start.rotX, start.rotY - dx * 0.5);
+      else setAndSave(start.rotX - dy * 0.5, start.rotY);
     },
     onPointerUp: (e: React.PointerEvent) => { e.stopPropagation(); dragRef.current = null; },
     onPointerCancel: (e: React.PointerEvent) => { e.stopPropagation(); dragRef.current = null; },
     onKeyDown: (e: React.KeyboardEvent) => {
+      const step = 5;
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault(); e.stopPropagation();
-        pickDepth(depth + (e.key === 'ArrowUp' ? 5 : -5), pov === 'above' ? 'behind' : pov);
+        setAndSave(rotX + (e.key === 'ArrowUp' ? step : -step), rotY);
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault(); e.stopPropagation();
-        const around = Math.max(0, WIDGET_POV_AROUND.indexOf(pov === 'above' ? 'behind' : pov));
-        pickPov(WIDGET_POV_AROUND[Math.min(2, Math.max(0, around + (e.key === 'ArrowRight' ? 1 : -1)))]);
+        setAndSave(rotX, rotY + (e.key === 'ArrowLeft' ? step : -step));
       }
     },
   };
-  const angle = 6 + depth * 0.58;
-  const persp = Math.round(520 - depth * 2.8);
-  const transform = pov === 'above' ? undefined
-    : pov === 'behind' ? `perspective(${persp}px) rotateX(${angle}deg)`
-    : `perspective(${persp}px) rotateX(${angle * 0.45}deg) rotateY(${pov === 'left' ? angle : -angle}deg)`;
-  const apply = (p: WidgetPov, d: number) => { setPov(p); setDepth(d); save(p, d); };
-  return { pov, depth, pickPov, pickDepth, apply, transform, handleProps };
+  const transform = rotX === 0 && rotY === 0 ? undefined
+    : `perspective(420px) rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+  const apply = (p: WidgetPov, d: number, rx?: number, ry?: number) => {
+    if (Number.isFinite(rx) && Number.isFinite(ry)) setAndSave(rx as number, ry as number);
+    else { const [ax, ay] = anglesForPov(p, d); setAndSave(ax, ay); }
+  };
+  const saved = { pov, depth, rotX, rotY };
+  return { pov, depth, rotX, rotY, saved, pickPov, pickDepth, apply, transform, handleProps };
 };
 type WidgetPerspective = ReturnType<typeof useWidgetPerspective>;
 const PerspectiveHandle = ({ persp, btn }: { persp: WidgetPerspective; btn: string }) => {
@@ -429,9 +446,26 @@ const PerspectiveControls = ({ persp, idPrefix }: { persp: WidgetPerspective; id
     </div>
   );
 };
-const PerspectiveWrap = ({ persp, children }: { persp: WidgetPerspective; children: React.ReactNode }) => (
-  <div style={{ transform: persp.transform, transformOrigin: 'center center', transition: 'transform 0.25s ease' }}>{children}</div>
-);
+// 2.5D: original art warped by perspective + extruded silhouette
+// thickness (darker back layers offset opposite the near edge).
+// At 0,0 there are no layers and no transform: identical to original.
+const PerspectiveWrap = ({ persp, children }: { persp: WidgetPerspective; children: React.ReactNode }) => {
+  const { rotX, rotY } = persp;
+  if (rotX === 0 && rotY === 0) return <>{children}</>;
+  const dx = -Math.sin(rotY * Math.PI / 180) * 9;
+  const dy = -Math.sin(rotX * Math.PI / 180) * 9;
+  return (
+    <div className="relative inline-block" style={{ transform: persp.transform, transformOrigin: 'center center' }}>
+      {[1, 0.75, 0.5, 0.25].map(f => (
+        <div key={f} aria-hidden className="pointer-events-none absolute inset-0"
+          style={{ transform: `translate(${dx * f}px, ${dy * f}px)`, filter: 'brightness(0.5) saturate(0.8)' }}>
+          {children}
+        </div>
+      ))}
+      <div className="relative">{children}</div>
+    </div>
+  );
+};
 
 // Isolated Clock widget — its 1s timer only re-renders this component, not the entire tree
 type ClockColour = 'black' | 'transparent' | 'white' | 'gold';
@@ -491,7 +525,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   const persp = useWidgetPerspective('clock', roomId);
   const saveStyle = (patch: WidgetStyle) => {
     try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({
-      format, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth }, ...patch })); } catch { /* ignore */ }
+      format, colour, pattern, patternColour, __persp: persp.saved, ...patch })); } catch { /* ignore */ }
   };
   const pickPattern = (pat: WidgetPattern) => { setPattern(pat); saveStyle({ pattern: pat }); };
   const pickPatternColour = (c: string) => { setPatternColour(c); saveStyle({ patternColour: c }); };
@@ -501,8 +535,8 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
     const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
     setFormat(f); setColour(c); setPattern(pat); setPatternColour(pc);
-    const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
-    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
+    const pp = v.__persp as { pov?: WidgetPov; depth?: number; rotX?: number; rotY?: number } | undefined;
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, pp.rotX, pp.rotY);
     try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({ format: f, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const [prefs, setPrefs] = useState<ClockAlarmPrefs>(loadClockAlarmPrefs);
@@ -686,7 +720,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   };
   const iconArt = (
     format === 'round-analog' ? (
-    <svg viewBox="0 0 100 100" className="w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] drop-shadow-lg" role="img"
+    <svg viewBox="0 0 100 100" className="w-[110px] h-[110px] sm:w-[140px] sm:h-[140px]" role="img"
       aria-label={time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}>
       <circle cx="50" cy="50" r="48" fill={colour === 'gold' ? 'url(#clockGold)' : style.bg} stroke={style.border} strokeWidth="1.5" />
       <defs><linearGradient id="clockGold" x1="0" y1="0" x2="1" y2="1">
@@ -703,21 +737,21 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
       <circle cx="50" cy="50" r="3" fill={style.fg} />
     </svg>
   ) : format === 'round-digital' ? (
-    <div className="backdrop-blur-sm rounded-full shadow-lg border w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] flex items-center justify-center"
+    <div className="backdrop-blur-sm rounded-full border w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] flex items-center justify-center"
       style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
       <div className="text-xl sm:text-3xl font-mono font-bold leading-none">
         {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
       </div>
     </div>
   ) : format === 'square-digital' ? (
-    <div className="backdrop-blur-sm rounded-xl shadow-lg border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
+    <div className="backdrop-blur-sm rounded-xl border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
       style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
       <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
         {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
       </div>
     </div>
   ) : (
-    <div className="backdrop-blur-sm rounded-xl shadow-lg border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
+    <div className="backdrop-blur-sm rounded-xl border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
       style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
       <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
         {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
@@ -770,7 +804,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${t(`clock.format.${format}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
-      preset={{ iconId: 'clock', roomId, applyStyle, getStyle: () => ({ format, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
+      preset={{ iconId: 'clock', roomId, applyStyle, getStyle: () => ({ format, colour, pattern, patternColour, __persp: persp.saved }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour === 'transparent' ? '#334155' : colour === 'gold' ? '#d4af37' : colour === 'white' ? '#f5f5f4' : '#111111'}
@@ -879,7 +913,7 @@ const ResizeHandle = ({ onMouseDown, onTouchStart }: {
       className="widget-ctl absolute -bottom-2 -right-2 z-40 w-6 h-6 cursor-grab active:cursor-grabbing flex items-end justify-end"
       style={{ touchAction: 'none' }} onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={e => e.stopPropagation()}>
-      <svg viewBox="0 0 16 16" className="w-4 h-4 drop-shadow" aria-hidden="true">
+      <svg viewBox="0 0 16 16" className="w-4 h-4" aria-hidden="true">
         <path d="M14 6 L6 14 M14 10 L10 14" stroke="rgba(255,255,255,0.9)" strokeWidth="1.8" strokeLinecap="round" fill="none" />
         <path d="M14 6 L6 14 M14 10 L10 14" stroke="rgba(0,0,0,0.45)" strokeWidth="0.7" strokeLinecap="round" fill="none" transform="translate(0.6,0.6)" />
       </svg>
@@ -938,15 +972,15 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
   });
   const [showSettings, setShowSettings] = useState(false);
   const persp = useWidgetPerspective(`book-${bookId}`, roomId);
-  const save = (f: BookForm, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth } })); } catch { /* ignore */ } };
+  const save = (f: BookForm, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: persp.saved })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
     const f: BookForm = v.form === 'flat' || v.form === 'standing' ? v.form : 'original';
     const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : defaultColour;
     const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
     setForm(f); setColour(c); setPattern(pat); setPatternColour(pc);
-    const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
-    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
+    const pp = v.__persp as { pov?: WidgetPov; depth?: number; rotX?: number; rotY?: number } | undefined;
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, pp.rotX, pp.rotY);
     try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const cycleForm = () => {
@@ -970,7 +1004,7 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
   const iconArt = (
     <>
   {form === 'original' && (
-    <svg viewBox="0 0 80 96" className="w-14 h-[68px] sm:w-20 sm:h-24 drop-shadow-xl hover:drop-shadow-2xl transition" role="img" aria-label={name}>
+    <svg viewBox="0 0 80 96" className="w-14 h-[68px] sm:w-20 sm:h-24 transition" role="img" aria-label={name}>
       <defs>
         <linearGradient id={`bk-${bookId}-cover`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={mix(colour, 255, 0.32)} /><stop offset="35%" stopColor={colour} />
@@ -1008,7 +1042,7 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
     </svg>
   )}
   {form === 'flat' && (
-    <svg viewBox="0 0 128 48" className="w-24 h-9 sm:w-32 sm:h-12 drop-shadow-xl" role="img" aria-label={name}>
+    <svg viewBox="0 0 128 48" className="w-24 h-9 sm:w-32 sm:h-12" role="img" aria-label={name}>
       <defs>
         <linearGradient id={`bk-${bookId}-flat`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={mix(colour, 255, 0.3)} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={mix(colour, 0, 0.35)} />
@@ -1034,7 +1068,7 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
     </svg>
   )}
   {form === 'standing' && (
-    <svg viewBox="0 0 40 96" className="w-8 h-[68px] sm:w-11 sm:h-24 drop-shadow-xl" role="img" aria-label={name}>
+    <svg viewBox="0 0 40 96" className="w-8 h-[68px] sm:w-11 sm:h-24" role="img" aria-label={name}>
       <defs>
         <linearGradient id={`bk-${bookId}-spine`} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stopColor={mix(colour, 0, 0.48)} /><stop offset="22%" stopColor={mix(colour, 0, 0.12)} />
@@ -1093,7 +1127,7 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${name}\n${t(`book.form.name.${form}`)} · ${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
-      preset={{ iconId: `book-${bookId}`, roomId, applyStyle, getStyle: () => ({ form, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
+      preset={{ iconId: `book-${bookId}`, roomId, applyStyle, getStyle: () => ({ form, colour, pattern, patternColour, __persp: persp.saved }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
@@ -1138,15 +1172,15 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
   const [showSettings, setShowSettings] = useState(false);
   const persp = useWidgetPerspective('calendar', roomId);
-  const save = (sh: CalendarShape, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth } })); } catch { /* ignore */ } };
+  const save = (sh: CalendarShape, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c, pattern: pat, patternColour: pc, __persp: persp.saved })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
     const sh = CALENDAR_CYCLE.includes(v.shape as CalendarShape) ? v.shape as CalendarShape : 'front';
     const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : '#b91c1c';
     const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
     setShape(sh); setColour(c); setPattern(pat); setPatternColour(pc);
-    const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
-    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
+    const pp = v.__persp as { pov?: WidgetPov; depth?: number; rotX?: number; rotY?: number } | undefined;
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, pp.rotX, pp.rotY);
     try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const cycleShape = () => {
@@ -1176,9 +1210,6 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
   } as React.CSSProperties);
   const icon = (
   <div className="relative w-14 h-[68px] sm:w-20 sm:h-24" style={{ transformStyle: 'preserve-3d' }}>
-    {/* soft shadow cast on the wall */}
-    <div aria-hidden className="absolute inset-[4px] rounded-md bg-black/35 blur-[6px]"
-      style={plane(-14, shape === 'front' ? 'translate(3px,5px)' : `translate(${shape === 'left-wall' ? 7 : -7}px,6px)`)} />
     <svg viewBox="0 0 80 96" className="absolute inset-0 w-full h-full" style={plane(0)} role="img" aria-label={date.toLocaleDateString(language)}>
       <defs>
         <linearGradient id="cal-header" x1="0" y1="0" x2="0" y2="1">
@@ -1263,7 +1294,7 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${t(`calendar.shape.${shape}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
-      preset={{ iconId: 'calendar', roomId, applyStyle, getStyle: () => ({ shape, colour, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
+      preset={{ iconId: 'calendar', roomId, applyStyle, getStyle: () => ({ shape, colour, pattern, patternColour, __persp: persp.saved }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
@@ -1410,7 +1441,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     const dy = e.clientY - start.y;
     if (!start.axis) {
       // Wait for a clear first movement, then lock to its dominant axis.
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) <= 6) return;
       start.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
     }
     if (start.axis === 'x') {
@@ -1735,7 +1766,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
         <rect x="102" y="8" width="20" height="48" fill={patSoft} fillOpacity="0.55" />
         {/* White lace arabesque medallions spanning the whole roll */}
         {[40, 66, 92].map(cx => (
-          <g key={cx} fill={lace} fillOpacity="0.16" stroke={lace} strokeOpacity="0.95" style={{ filter: 'drop-shadow(0 0 1.2px rgba(90,40,60,0.55))' }}>
+          <g key={cx} fill={lace} fillOpacity="0.16" stroke={lace} strokeOpacity="0.95" style={{ filter: '(0 0 1.2px rgba(90,40,60,0.55))' }}>
             <path d={`M${cx} 9 Q${cx + 13} 16 ${cx + 12} 32 Q${cx + 13} 48 ${cx} 55 Q${cx - 13} 48 ${cx - 12} 32 Q${cx - 13} 16 ${cx} 9 Z`} strokeWidth="1.7" />
             <path d={`M${cx} 14 Q${cx + 9} 20 ${cx + 8.5} 32 Q${cx + 9} 44 ${cx} 50 Q${cx - 9} 44 ${cx - 8.5} 32 Q${cx - 9} 20 ${cx} 14 Z`} fill="none" strokeWidth="1" strokeOpacity="0.8" />
             <circle cx={cx} cy="32" r="2.4" fillOpacity="0.35" strokeWidth="0.9" />
@@ -1831,7 +1862,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
   // exactly how the mat in the room looks with the current choices.
   const matExample = design === 'ornate' ? groundMat(rectMat(rectPattern, 'mat-example-rect', 'example'), 'example')
     : design === 'quilted' ? groundMat(archMat(archPattern, 'mat-example-arch'), 'example')
-    : rolledMat('mat-example', 'w-32 h-16 sm:w-48 sm:h-24');
+    : (<div style={{ transform: matPov === 'above' ? undefined : `perspective(420px) rotateX(${matPov === 'behind' ? 6 + matDepth * 0.58 : (6 + matDepth * 0.58) * 0.45}deg) rotateY(${matPov === 'left' ? 6 + matDepth * 0.58 : matPov === 'right' ? -(6 + matDepth * 0.58) : 0}deg)`, transformOrigin: 'center center' }}>{rolledMat('mat-example', 'w-32 h-16 sm:w-48 sm:h-24')}</div>);
   const patternName = design === 'rolled' ? t(`mat.pattern.${rolledPattern}`)
     : design === 'ornate' ? t(`mat.pattern.rect.${rectPattern}`) : t(`mat.pattern.arch.${archPattern}`);
 
@@ -1852,8 +1883,8 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
       </button>
       {design === 'ornate' && groundMat(rectMat(rectPattern, 'mat-rect-main', 'room'), 'room')}
       {design === 'quilted' && groundMat(archMat(archPattern, 'mat-arch-main'), 'room')}
-      {design === 'rolled' && rolledMat('mat-rolled-main', 'w-[88px] h-11 sm:w-32 sm:h-16')}
-      {design !== 'rolled' && (
+      {design === 'rolled' && (<div style={{ transform: matPov === 'above' ? undefined : `perspective(420px) rotateX(${matPov === 'behind' ? 6 + matDepth * 0.58 : (6 + matDepth * 0.58) * 0.45}deg) rotateY(${matPov === 'left' ? 6 + matDepth * 0.58 : matPov === 'right' ? -(6 + matDepth * 0.58) : 0}deg)`, transformOrigin: 'center center' }}>{rolledMat('mat-rolled-main', 'w-[88px] h-11 sm:w-32 sm:h-16')}</div>)}
+      {(
         <button type="button" aria-label={t('mat.perspective.drag')} title={t('mat.perspective.drag')}
           className={`${btn} -bottom-2 -left-2 cursor-grab active:cursor-grabbing`}
           style={{ touchAction: 'none' }}
@@ -1868,7 +1899,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={matExample}
-      caption={`${t(`mat.design.${design}`)}\n${patternName}${design !== 'rolled' && matPov !== 'above' ? `\n${t(`mat.pov.${matPov}`)} · ${matDepth}%` : ''}`}
+      caption={`${t(`mat.design.${design}`)}\n${patternName}${matPov !== 'above' ? `\n${t(`mat.pov.${matPov}`)} · ${matDepth}%` : ''}`}
       preset={{ iconId: 'prayer-mat', roomId, applyStyle, getStyle: () => ({ design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, matPov, matDepth }) }}
       sections={[
         { kind: 'patterns', children: (
@@ -1918,7 +1949,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
             <StyleOptions options={MAT_CYCLE.map(d => ({
               id: d, label: t(`mat.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
             }))} />
-            {design !== 'rolled' && (
+            {(
               <div>
                 <div className="mb-2 text-sm font-medium text-white">{t('mat.perspective')}</div>
                 <StyleOptions options={MAT_POVS.map(pov => ({
@@ -2268,7 +2299,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       localStorage.setItem(key, JSON.stringify({
         design, beadsColour, digitalColour, custom, pattern, patternColour, material, extras,
         beadsExtra, digitalExtra, featherColour, holder, digitalStyle, interfaceColour,
-        tasselColour, pose, poseLoop, __persp: { pov: persp.pov, depth: persp.depth }, ...patch,
+        tasselColour, pose, poseLoop, __persp: persp.saved, ...patch,
       }));
     } catch { /* ignore */ }
   };
@@ -2330,7 +2361,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   const getStyle = (): WidgetStyle => ({
     design, beadsColour, digitalColour, custom, pattern, patternColour, material, extras,
     beadsExtra, digitalExtra, featherColour, holder, digitalStyle, interfaceColour,
-    tasselColour, pose, poseLoop, __persp: { pov: persp.pov, depth: persp.depth },
+    tasselColour, pose, poseLoop, __persp: persp.saved,
   });
   const applyStyle = (v: WidgetStyle) => {
     const d = DHIKR_CYCLE.includes(v.design as DhikrDesign) ? v.design as DhikrDesign : 'beads';
@@ -2356,8 +2387,8 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     setInterfaceColour(hexOk(v.interfaceColour) ?? '#22d3ee');
     setTasselColour(hexOk(v.tasselColour) ?? '#dc2626');
     setPose(nextPose); setPoseLoop(v.poseLoop !== false);
-    const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
-    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
+    const pp = v.__persp as { pov?: WidgetPov; depth?: number; rotX?: number; rotY?: number } | undefined;
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, pp.rotX, pp.rotY);
     try {
       localStorage.setItem(key, JSON.stringify({
         design: d, beadsColour: hexOk(v.beadsColour) ?? DHIKR_DEFAULTS.beads,
@@ -2765,9 +2796,6 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     const hy = pt.y - rr * 0.44;
     return (
     <g key={i}>
-      {/* small constant contact shadow where the ball touches the
-          surface — identical at every depth */}
-      <ellipse cx={pt.x + rr * 0.14} cy={pt.y + rr * 0.9} rx={rr * 0.78} ry={rr * 0.22} fill="#000" opacity="0.26" />
       <circle cx={pt.x} cy={pt.y} r={rr} fill={fill} stroke={stroke} strokeWidth="0.6" />
       {beadPattern(pt.x, pt.y, rr, i, variant)}
       <path d={`M${pt.x - rr * 0.72} ${pt.y + rr * 0.55} A${rr} ${rr} 0 0 0 ${pt.x + rr * 0.72} ${pt.y + rr * 0.55}`} fill="none" stroke="#fff" strokeWidth={rr * 0.14} opacity={matte ? 0.14 : 0.3} strokeLinecap="round" />
@@ -2893,7 +2921,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     };
     return (
       <svg viewBox="0 0 190 160" role="img" aria-label={t('dhikr.tooltip')}
-        className={editor ? 'block h-auto w-full' : 'w-28 h-[94px] sm:w-36 sm:h-[121px] drop-shadow-lg'}
+        className={editor ? 'block h-auto w-full' : 'w-28 h-[94px] sm:w-36 sm:h-[121px]'}
         style={draggable ? { touchAction: 'none' } : undefined}
         onPointerMove={draggable ? (e) => { if (extraDragRef.current) extraDragMove(e); else nodeDragMove(e); } : undefined}
         onPointerUp={draggable ? (e) => { extraDragEnd(e); nodeDragEnd(e); } : undefined}
@@ -3004,8 +3032,8 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     const thick = persp.pov === 'above' ? 2.2 : 2.2 + d01 * 8.5;
     const backDx = side !== 0 ? -side * thick : 0;
     const backDy = persp.pov === 'behind' ? -thick * 0.85 : side !== 0 ? -thick * 0.32 : thick * 0.55;
-    const frontSx = side !== 0 ? 1 - 0.34 * d01 : 1;
-    const frontSy = persp.pov === 'behind' ? 1 - 0.3 * d01 : 1;
+    const frontSx = 1; // no squash: thickness offset carries perspective
+    const frontSy = 1;
     const frontSkew = side * 5 * d01;
     // Extrude a front artwork: darkened copies stepped towards the
     // back face form the object's side/top wall, front stays sharp.
@@ -3033,7 +3061,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     );
     const bodyPath = "M14 6 Q40 -2 66 6 Q78 10 76 44 Q74 78 58 88 Q40 96 22 88 Q6 78 4 44 Q2 10 14 6 Z";
     const innerPath = "M16 12 Q40 6 64 12 Q72 16 70 44 Q68 72 55 81 Q40 88 25 81 Q12 72 10 44 Q8 16 16 12 Z";
-    let vb = '0 0 80 96', cls = 'w-14 h-[68px] sm:w-[72px] sm:h-[86px] drop-shadow-lg', art: React.ReactNode = null;
+    let vb = '0 0 80 96', cls = 'w-14 h-[68px] sm:w-[72px] sm:h-[86px]', art: React.ReactNode = null;
     if (digitalStyle === 'diamond') {
       // Pearl + diamond frame around a tally counter (image 1)
       const gems: React.ReactNode[] = [];
@@ -3057,7 +3085,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       </>);
     } else if (digitalStyle === 'same-colour') {
       // All one colour, buttons a different shade of it, clear strap (image 3)
-      vb = '0 0 80 128'; cls = 'w-12 h-[78px] sm:w-[62px] sm:h-[99px] drop-shadow-lg';
+      vb = '0 0 80 128'; cls = 'w-12 h-[78px] sm:w-[62px] sm:h-[99px]';
       art = (<>
         <rect x="31" y="0" width="18" height="34" rx="8" fill="#ffffff" opacity="0.45" stroke="#cbd5e1" />
         <rect x="31" y="94" width="18" height="34" rx="8" fill="#ffffff" opacity="0.45" stroke="#cbd5e1" />
@@ -3080,7 +3108,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       // the screen foreshorten; from behind/above you see the top
       // edge and the screen tilt away; from above (front) only the
       // thin bottom edge shows. Phone colour != interface colour.
-      vb = '0 0 84 132'; cls = 'w-12 h-[76px] sm:w-[64px] sm:h-[101px] drop-shadow-lg';
+      vb = '0 0 84 132'; cls = 'w-12 h-[76px] sm:w-[64px] sm:h-[101px]';
       const fx = 14, fy = 6, fw = 56, fh = 118; // front face
       const bx = fx + backDx * 1.15, by = fy + backDy * 1.15; // back face corner
       const frame = mix(colour, 255, 0.18), frameDark = mix(colour, 0, 0.45);
@@ -3104,7 +3132,6 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         </g>
       );
       art = (<>
-        <ellipse cx="42" cy="128" rx={26 + thick} ry="3.4" fill="#000" opacity="0.35" />
         {/* back panel peeking past the front on the far side */}
         <rect x={bx} y={by} width={fw} height={fh} rx="11" fill={frameDark} />
         {/* side frame face (left/right) with volume + power buttons */}
@@ -3204,8 +3231,8 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         {/* hole rim light */}
         <ellipse cx={holeCx} cy={holeCy} rx={irx} ry={iry} fill="none"
           stroke={mix(colour, 255, 0.45)} strokeWidth="1.3" opacity="0.75" />
-        {plain ? (<>
-          {/* pavé diamonds set into the FRONT band, like the rose-gold rings */}
+        {plain ? (pattern !== 'plain' && (<>
+          {/* pavé diamonds only when a pattern is chosen; plain = blank band set into the FRONT band, like the rose-gold rings */}
           {gems.map(({ gx, gy, i }) => (
             <g key={i}>
               <path d={`M${gx} ${gy - 3.6} L${gx + 2.8} ${gy} L${gx} ${gy + 3.6} L${gx - 2.8} ${gy} Z`}
@@ -3213,7 +3240,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
               <circle cx={gx - 0.8} cy={gy - 1.1} r="0.8" fill="#fff" />
             </g>
           ))}
-        </>) : (<>
+        </>)) : (<>
           {/* iTasbih display on the FRONT outside of the band (the
               near arc facing the viewer, as in Iman's reference) —
               never on the back arc, never inside the hole. */}
@@ -3231,7 +3258,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       </>);
     } else if (digitalStyle === 'handheld') {
       // Long handheld counter, tassel/feather its own colour (image 6)
-      vb = '0 0 64 150'; cls = 'w-10 h-[94px] sm:w-[52px] sm:h-[122px] drop-shadow-lg';
+      vb = '0 0 64 150'; cls = 'w-10 h-[94px] sm:w-[52px] sm:h-[122px]';
       art = (<>
         <path d="M18 4 Q32 -2 46 4 Q52 8 50 34 Q48 74 42 92 Q32 99 22 92 Q16 74 14 34 Q12 8 18 4 Z" fill={colour} stroke={deep} strokeWidth="2" />
         <path d="M20 9 Q32 5 44 9 Q48 13 46 32 Q45 48 32 50 Q19 48 18 32 Q16 13 20 9 Z" fill="#111" />
@@ -3288,7 +3315,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       </svg>
       <PatternOverlay pattern={pattern === 'plain' ? 'none' : pattern === 'wood' ? 'waves' : pattern === 'marble' ? 'waves' : pattern === 'stripes' ? 'diagonal' : pattern}
         colour={patternColour} clipPath="polygon(12% 5%, 88% 5%, 96% 50%, 82% 93%, 18% 93%, 4% 50%)"
-        style={{ transform: `scale(${frontSx} ${frontSy}) skewY(${frontSkew}deg)`, transformOrigin: 'center center',
+        style={{ transform: `skewY(${frontSkew}deg)`, transformOrigin: 'center center',
           ...(digitalStyle === 'ring' || digitalStyle === 'ring-plain'
             ? { WebkitMaskImage: 'radial-gradient(ellipse 36% 32% at 50% 44%, transparent 97%, black 100%)',
                 maskImage: 'radial-gradient(ellipse 36% 32% at 50% 44%, transparent 97%, black 100%)' } : {}) }} />
@@ -3545,15 +3572,15 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
   const [showSettings, setShowSettings] = useState(false);
   const persp = useWidgetPerspective('sound', roomId);
-  const save = (d: SoundDesign, c: string, cu: boolean, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, pattern: pat, patternColour: pc, __persp: { pov: persp.pov, depth: persp.depth } })); } catch { /* ignore */ } };
+  const save = (d: SoundDesign, c: string, cu: boolean, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, pattern: pat, patternColour: pc, __persp: persp.saved })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
     const d = SOUND_CYCLE.includes(v.design as SoundDesign) ? v.design as SoundDesign : 'headphones';
     const c = /^#[0-9a-f]{6}$/i.test((v.colour as string) || '') ? v.colour as string : SOUND_DEFAULTS[d];
     const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
     setDesign(d); setColour(c); setCustom(v.custom === true); setPattern(pat); setPatternColour(pc);
-    const pp = v.__persp as { pov?: WidgetPov; depth?: number } | undefined;
-    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55);
+    const pp = v.__persp as { pov?: WidgetPov; depth?: number; rotX?: number; rotY?: number } | undefined;
+    if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, pp.rotX, pp.rotY);
     try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: v.custom === true, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const pickDesign = (next: SoundDesign) => {
@@ -3575,7 +3602,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
 
   const hi = mix(colour, 255, 0.72), mid = mix(colour, 255, 0.12), shade = mix(colour, 0, 0.22);
   const iconArt = design === 'headphones' ? (
-    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.45))' }}>
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: '(0 10px 10px rgba(0,0,0,.45))' }}>
       <defs>
         <linearGradient id="hpBand" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={darker} /><stop offset="28%" stopColor={light} /><stop offset="52%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></linearGradient>
         <radialGradient id="hpCup" cx="0.32" cy="0.22" r="0.95"><stop offset="0%" stopColor={hi} /><stop offset="34%" stopColor={light} /><stop offset="68%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></radialGradient>
@@ -3615,7 +3642,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
       </g>
     </svg>
   ) : design === 'earbuds' ? (
-    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.4))' }}>
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: '(0 10px 10px rgba(0,0,0,.4))' }}>
       <defs>
         <radialGradient id="ebBody" cx="0.3" cy="0.18" r="1"><stop offset="0%" stopColor="#ffffff" /><stop offset="38%" stopColor={hi} /><stop offset="72%" stopColor={colour} /><stop offset="100%" stopColor={deep} /></radialGradient>
         <linearGradient id="ebStem" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={deep} /><stop offset="30%" stopColor={hi} /><stop offset="62%" stopColor={colour} /><stop offset="100%" stopColor={shade} /></linearGradient>
@@ -3646,7 +3673,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
       <text x="79" y="92" textAnchor="middle" fontSize="10" fontWeight="600" fill={detail} opacity="0.75">R</text>
     </svg>
   ) : design === 'sport' ? (
-    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.45))' }}>
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: '(0 10px 10px rgba(0,0,0,.45))' }}>
       <defs>
         <radialGradient id="spBody" cx="0.3" cy="0.22" r="0.98"><stop offset="0%" stopColor={hi} /><stop offset="30%" stopColor={light} /><stop offset="66%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></radialGradient>
         <radialGradient id="spFace" cx="0.36" cy="0.28" r="0.9"><stop offset="0%" stopColor={light} /><stop offset="58%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></radialGradient>
@@ -3681,7 +3708,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
       <ellipse cx="72" cy="71" rx="10" ry="5" fill="#fff" opacity="0.42" transform="rotate(-28 72 71)" filter="url(#spBlur)" />
     </svg>
   ) : design === 'speaker' ? (
-    <svg viewBox="0 0 140 96" className="w-24 h-16 sm:w-32 sm:h-[86px]" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.45))' }}>
+    <svg viewBox="0 0 140 96" className="w-24 h-16 sm:w-32 sm:h-[86px]" role="img" aria-label={label} style={{ filter: '(0 10px 10px rgba(0,0,0,.45))' }}>
       <defs>
         <linearGradient id="skBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={light} /><stop offset="26%" stopColor={colour} /><stop offset="72%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
         <linearGradient id="skTop" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={darker} /><stop offset="45%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
@@ -3718,7 +3745,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
       <rect x="100" y="78" width="10" height="4" rx="2" fill={darker} />
     </svg>
   ) : (
-    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: 'drop-shadow(0 10px 10px rgba(0,0,0,.4))' }}>
+    <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: '(0 10px 10px rgba(0,0,0,.4))' }}>
       <defs>
         <radialGradient id="wdBody" cx="0.3" cy="0.2" r="1"><stop offset="0%" stopColor="#ffffff" /><stop offset="40%" stopColor={hi} /><stop offset="74%" stopColor={colour} /><stop offset="100%" stopColor={deep} /></radialGradient>
         <linearGradient id="wdPill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={hi} /><stop offset="55%" stopColor={colour} /><stop offset="100%" stopColor={shade} /></linearGradient>
@@ -3786,7 +3813,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${t(`sound.design.${design}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
-      preset={{ iconId: 'sound', roomId, applyStyle, getStyle: () => ({ design, colour, custom, pattern, patternColour, __persp: { pov: persp.pov, depth: persp.depth } }) }}
+      preset={{ iconId: 'sound', roomId, applyStyle, getStyle: () => ({ design, colour, custom, pattern, patternColour, __persp: persp.saved }) }}
       sections={[
         { kind: 'patterns', children: (
           <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
