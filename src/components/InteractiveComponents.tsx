@@ -8,6 +8,7 @@ import { IslamicCalendar } from './IslamicCalendar';
 import { PrayerTimes } from './PrayerTimes';
 import QuranReader from './QuranReader';
 import { SoundControls } from './SoundControls';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { fetchTodayPrayers, prayerOffsetMinutes, type PrayerSlot } from '@/lib/prayerSchedule';
 
 // Reveal widget corner controls on touch (no hover): show ~4s, reset on each touch
@@ -151,12 +152,13 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
     return <line x1="50" y1="50" x2={50 + len * Math.cos(rad)} y2={50 + len * Math.sin(rad)} stroke={style.fg} strokeWidth={width} strokeLinecap="round" opacity={opacity} />;
   };
   return (
+   <>
     <div
       className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: position.x, top: position.y, transform: `scale(${scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={(e) => { downPosRef.current = { x: e.clientX, y: e.clientY }; onMouseDown(e); }}
       onTouchStart={(e) => { const t0 = e.touches[0]; downPosRef.current = t0 ? { x: t0.clientX, y: t0.clientY } : null; revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
-      onClick={(e) => { const d = downPosRef.current; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) setShowMenu(v => !v); }}
+      onClick={(e) => { const d = downPosRef.current; if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) setShowMenu(true); }}
     >
      <div className={`relative ${moving ? 'clock-prayer-moving' : ''}`} style={{ transform: `rotate(${rotation}deg)`, transformOrigin: 'center center' }}>
       <button type="button" aria-label={t(`clock.format.${nextFormat}`)}
@@ -176,40 +178,6 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
               className={`w-5 h-5 rounded-full border ${colour === c ? 'ring-2 ring-white' : 'border-white/40'}`}
               style={{ background: c === 'transparent' ? 'repeating-conic-gradient(#999 0% 25%, #fff 0% 50%) 50% / 8px 8px' : CLOCK_STYLES[c].bg }} />
           ))}
-        </div>
-      )}
-      {showMenu && (
-        // Same size as the prayer-times window opened from the mat
-        // (max-w-sm, p-4): counter-scaled so the menu stays that big and
-        // readable whatever size the clock widget itself has been set to.
-        <div className="absolute left-1/2 top-full z-50 mt-3 w-[calc(100vw-1.5rem)] max-w-sm rounded-2xl border border-white/20 bg-black/85 p-4 text-white shadow-xl backdrop-blur-sm"
-          style={{ transform: `translateX(-50%) scale(${1 / Math.max(scale, 0.1)})`, transformOrigin: 'top center' }}
-          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
-          <button type="button" onClick={() => updatePrefs({ alarm: !prefs.alarm })}
-            className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-base font-semibold hover:bg-white/10 cursor-pointer">
-            <span>{t(prefs.alarm ? 'clock.alarm.off' : 'clock.alarm.on')}</span>
-            <span aria-hidden="true" className="text-xl">{prefs.alarm ? '🔔' : '🔕'}</span>
-          </button>
-          <button type="button" onClick={() => updatePrefs({ movement: !prefs.movement })}
-            className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-base font-semibold hover:bg-white/10 cursor-pointer">
-            <span>{t(prefs.movement ? 'clock.movement.off' : 'clock.movement.on')}</span>
-            <span aria-hidden="true" className="text-xl">{prefs.movement ? '〰️' : '—'}</span>
-          </button>
-          <div className="mt-2 border-t border-white/15 px-3 pt-2.5 text-sm font-semibold uppercase tracking-wide text-white/60">{t('clock.adhan.choose')}</div>
-          {ADHAN_OPTIONS.map(o => (
-            <div key={o.id} className="flex items-center gap-2">
-              <button type="button" onClick={() => updatePrefs({ adhan: o.id })}
-                className={`flex-1 rounded-lg px-3 py-2.5 text-left text-base hover:bg-white/10 cursor-pointer ${prefs.adhan === o.id ? 'font-bold text-amber-300' : ''}`}>
-                {prefs.adhan === o.id ? '✓ ' : ''}{o.label}
-              </button>
-              <button type="button" aria-label={`▶ ${o.label}`} onClick={() => previewAdhan(o.id)}
-                className="min-w-11 rounded-lg px-3 py-2.5 text-base hover:bg-white/10 cursor-pointer">▶</button>
-            </div>
-          ))}
-          {audioRef.current && !audioRef.current.paused && (
-            <button type="button" onClick={() => { audioRef.current?.pause(); setShowMenu(false); }}
-              className="mt-2 w-full rounded-lg px-3 py-2.5 text-base font-semibold hover:bg-white/10 cursor-pointer">⏹ {t('clock.adhan.stop')}</button>
-          )}
         </div>
       )}
       {format === 'round-analog' ? (
@@ -261,6 +229,47 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
       <ResizeHandle onMouseDown={onResizeMouseDown} onTouchStart={onResizeTouchStart} />
      </div>
     </div>
+    {/* Clock options: same big white centred window as Prayer Times
+        (Radix Dialog portal), not a panel attached to the clock widget,
+        so widget scale/rotation/position never shrink or clip it. */}
+    <Dialog open={showMenu} onOpenChange={setShowMenu}>
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-sm max-h-[95dvh] overflow-x-hidden overflow-y-auto bg-white p-4 gap-2 text-gray-900"
+        onMouseDown={stop} onTouchStart={stop} onClick={stop}>
+        <DialogHeader>
+          <DialogTitle className="text-center text-base font-bold leading-tight">
+            🕐 {t('clock.options')}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="min-w-0 space-y-2">
+          <button type="button" onClick={() => updatePrefs({ alarm: !prefs.alarm })}
+            className="flex w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-3 text-left text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">
+            <span>{t(prefs.alarm ? 'clock.alarm.off' : 'clock.alarm.on')}</span>
+            <span aria-hidden="true" className="text-xl">{prefs.alarm ? '🔔' : '🔕'}</span>
+          </button>
+          <button type="button" onClick={() => updatePrefs({ movement: !prefs.movement })}
+            className="flex w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-3 text-left text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">
+            <span>{t(prefs.movement ? 'clock.movement.off' : 'clock.movement.on')}</span>
+            <span aria-hidden="true" className="text-xl">{prefs.movement ? '〰️' : '—'}</span>
+          </button>
+          <h3 className="px-1 pt-1 text-sm font-semibold leading-tight text-gray-900">{t('clock.adhan.choose')}</h3>
+          {ADHAN_OPTIONS.map(o => (
+            <div key={o.id} className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 ${prefs.adhan === o.id ? 'border-primary bg-primary/5' : 'border-gray-200 bg-white'}`}>
+              <button type="button" onClick={() => updatePrefs({ adhan: o.id })}
+                className={`flex-1 py-1.5 text-left text-base text-gray-900 cursor-pointer ${prefs.adhan === o.id ? 'font-bold' : 'font-medium'}`}>
+                {prefs.adhan === o.id ? '✓ ' : ''}{o.label}
+              </button>
+              <button type="button" aria-label={`▶ ${o.label}`} onClick={() => previewAdhan(o.id)}
+                className="min-w-11 rounded-lg px-3 py-2 text-base text-gray-900 hover:bg-primary/10 cursor-pointer">▶</button>
+            </div>
+          ))}
+          {audioRef.current && !audioRef.current.paused && (
+            <button type="button" onClick={() => audioRef.current?.pause()}
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-base font-semibold text-gray-900 hover:bg-primary/5 cursor-pointer">⏹ {t('clock.adhan.stop')}</button>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+   </>
   );
 });
 ClockWidget.displayName = 'ClockWidget';
