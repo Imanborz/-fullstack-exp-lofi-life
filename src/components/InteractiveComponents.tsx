@@ -788,6 +788,19 @@ const ROLLED_PATTERNS: RolledPattern[] = ['flowers', 'squiggle-a', 'big-dots', '
   'diagonal-b', 'squiggle-b', 'checkerboard', 'square-dots', 'lattice', 'large-grid',
   'contour-c', 'cross-lattice', 'none'];
 
+// Unrolled-mat styles from Iman's reference sheets: the vertical
+// rectangle mat takes the border patterns without the mihrab middle
+// (plain centre), the arch/mihrab-shaped mat takes stylish versions of
+// the figure inside the reference mats. Mat + pattern colours drive all.
+type RectPattern = 'classic' | 'circles' | 'vine' | 'triangles' | 'floral' | 'diamonds'
+  | 'dots' | 'stars' | 'stripes' | 'checker' | 'lattice' | 'plain';
+const RECT_PATTERNS: RectPattern[] = ['classic', 'circles', 'vine', 'triangles', 'floral',
+  'diamonds', 'dots', 'stars', 'stripes', 'checker', 'lattice', 'plain'];
+type ArchPattern = 'classic' | 'triangles' | 'floral' | 'stars' | 'crescent' | 'diamonds'
+  | 'medallion' | 'vine' | 'dots' | 'mosque' | 'geometric' | 'plain';
+const ARCH_PATTERNS: ArchPattern[] = ['classic', 'triangles', 'floral', 'stars', 'crescent',
+  'diamonds', 'medallion', 'vine', 'dots', 'mosque', 'geometric', 'plain'];
+
 const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
   state: ComponentState; isDragging: boolean; tooltip: string;
   onOpen: () => void;
@@ -803,9 +816,11 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.patternColour || '') ? v.patternColour : MAT_PATTERN_DEFAULTS[MAT_CYCLE.includes(v.design) ? v.design as MatDesign : 'ornate']; });
   const [patternCustom, setPatternCustom] = useState<boolean>(() => load().patternCustom === true);
   const [rolledPattern, setRolledPattern] = useState<RolledPattern>(() => { const v = load(); return ROLLED_PATTERNS.includes(v.rolledPattern) ? v.rolledPattern : 'flowers'; });
+  const [rectPattern, setRectPattern] = useState<RectPattern>(() => { const v = load(); return RECT_PATTERNS.includes(v.rectPattern) ? v.rectPattern : 'classic'; });
+  const [archPattern, setArchPattern] = useState<ArchPattern>(() => { const v = load(); return ARCH_PATTERNS.includes(v.archPattern) ? v.archPattern : 'classic'; });
   const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
   const { showColours: showPatterns, setShowColours: setShowPatterns, popoverRef: patternPopoverRef, triggerRef: patternTriggerRef } = useColourPopover();
-  const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean, rp: RolledPattern = rolledPattern) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu, rolledPattern: rp })); } catch { /* ignore */ } };
+  const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean, rp: RolledPattern = rolledPattern, rect: RectPattern = rectPattern, arch: ArchPattern = archPattern) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu, rolledPattern: rp, rectPattern: rect, archPattern: arch })); } catch { /* ignore */ } };
   const cycleDesign = () => {
     const next = MAT_CYCLE[(MAT_CYCLE.indexOf(design) + 1) % MAT_CYCLE.length];
     const c = custom ? colour : MAT_DEFAULTS[next];
@@ -815,6 +830,8 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true, patternColour, patternCustom); };
   const pickPatternColour = (c: string) => { setPatternColour(c); setPatternCustom(true); save(design, colour, custom, c, true); };
   const pickRolledPattern = (rp: RolledPattern) => { setRolledPattern(rp); save(design, colour, custom, patternColour, patternCustom, rp); };
+  const pickRectPattern = (rp: RectPattern) => { setRectPattern(rp); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rp); };
+  const pickArchPattern = (ap: ArchPattern) => { setArchPattern(ap); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, ap); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   // Pattern colour is user-chosen; keep it visible against the mat base by
@@ -891,6 +908,144 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
       ) : id !== 'none' && <rect width="32" height="32" fill={`url(#mat-prev-${id})`} />}
     </svg>
   );
+  // --- Unrolled mat artwork (rectangle + arch), recolourable ---
+  const star5 = (cx: number, cy: number, r: number, fill: string, key?: string) => (
+    <path key={key} fill={fill} d={Array.from({ length: 10 }, (_, i) => {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.45 : r;
+      return `${i ? 'L' : 'M'}${(cx + rad * Math.cos(a)).toFixed(1)} ${(cy + rad * Math.sin(a)).toFixed(1)}`;
+    }).join(' ') + ' Z'} />
+  );
+  const star8 = (cx: number, cy: number, r: number, fill: string, key?: string) => (
+    <path key={key} fill={fill} d={`M${cx} ${cy - r} L${cx + r * 0.32} ${cy - r * 0.32} L${cx + r} ${cy} L${cx + r * 0.32} ${cy + r * 0.32} L${cx} ${cy + r} L${cx - r * 0.32} ${cy + r * 0.32} L${cx - r} ${cy} L${cx - r * 0.32} ${cy - r * 0.32} Z`} />
+  );
+  const flowerAt = (cx: number, cy: number, r: number, key?: string) => (
+    <g key={key}>
+      {[0, 72, 144, 216, 288].map(a => (
+        <circle key={a} cx={cx + r * 0.62 * Math.cos(a * Math.PI / 180)} cy={cy + r * 0.62 * Math.sin(a * Math.PI / 180)}
+          r={r * 0.55} fill={patternColour} stroke={lace} strokeWidth="0.5" />
+      ))}
+      <circle cx={cx} cy={cy} r={r * 0.38} fill={lace} />
+    </g>
+  );
+  const crescentAt = (cx: number, cy: number, r: number, fill: string) => (
+    <path fill={fill} d={`M${cx + r * 0.75} ${cy - r} A${r} ${r} 0 1 0 ${cx + r * 0.75} ${cy + r} A${r * 0.8} ${r * 0.8} 0 1 1 ${cx + r * 0.75} ${cy - r} Z`} />
+  );
+  // Border/interior tile for an unrolled style; transparent so the mat
+  // colour shows through, pattern colour draws the motif.
+  const unrolledTile = (style: string, uid: string) => {
+    const F = pat, S = patSoft, L = lace;
+    const tile = (w: number, h: number, body: React.ReactNode, transform?: string) => (
+      <pattern key={uid} id={uid} width={w} height={h} patternUnits="userSpaceOnUse" patternTransform={transform}>{body}</pattern>
+    );
+    switch (style) {
+      case 'circles': return tile(10, 10, <><circle cx="5" cy="5" r="3.6" fill="none" stroke={L} strokeWidth="1.6" /><circle cx="5" cy="5" r="1.5" fill={F} /></>);
+      case 'vine': return tile(14, 14, <><path d="M0 11 Q3.5 3 7 7 Q10.5 11 14 3 M0 3 Q3.5 11 7 7 Q10.5 3 14 11" fill="none" stroke={F} strokeWidth="1.5" /><circle cx="7" cy="7" r="1.3" fill={S} /></>);
+      case 'triangles': return tile(12, 10.4, <path d="M0 10.4 L6 0 L12 10.4 Z M-6 0 L0 10.4 L6 0 M6 0 L12 10.4 L18 0" fill="none" stroke={F} strokeWidth="1.1" />);
+      case 'floral': return tile(16, 16, <g>{[0, 72, 144, 216, 288].map(a => <circle key={a} cx={8 + 2.6 * Math.cos(a * Math.PI / 180)} cy={8 + 2.6 * Math.sin(a * Math.PI / 180)} r="2.3" fill={patternColour} stroke={L} strokeWidth="0.5" />)}<circle cx="8" cy="8" r="1.6" fill={L} /><circle cx="0" cy="0" r="1.2" fill={S} /><circle cx="16" cy="0" r="1.2" fill={S} /><circle cx="0" cy="16" r="1.2" fill={S} /><circle cx="16" cy="16" r="1.2" fill={S} /></g>);
+      case 'diamonds': return tile(12, 12, <><path d="M6 0.8 L11.2 6 L6 11.2 L0.8 6 Z" fill="none" stroke={F} strokeWidth="1.2" /><circle cx="6" cy="6" r="1.3" fill={S} /></>);
+      case 'dots': return tile(9, 9, <><circle cx="2.2" cy="2.2" r="1.5" fill={F} /><circle cx="6.7" cy="6.7" r="1.5" fill={S} /></>);
+      case 'stars': return tile(16, 16, <>{star8(8, 8, 5, F)}<circle cx="8" cy="8" r="1.4" fill={L} /><circle cx="0" cy="0" r="1.1" fill={S} /><circle cx="16" cy="16" r="1.1" fill={S} /></>);
+      case 'stripes': return tile(12, 12, <rect width="5" height="12" fill={F} />, 'rotate(45)');
+      case 'checker': return tile(16, 16, <><rect width="8" height="8" fill={F} fillOpacity="0.85" /><rect x="8" y="8" width="8" height="8" fill={F} fillOpacity="0.85" /><circle cx="4" cy="4" r="1.2" fill={L} /><circle cx="12" cy="12" r="1.2" fill={L} /></>);
+      case 'lattice': return tile(14, 14, <path d="M7 0 L14 7 L7 14 L0 7 Z M7 3.5 L10.5 7 L7 10.5 L3.5 7 Z" fill="none" stroke={F} strokeWidth="1.3" />);
+      case 'geometric': return tile(18, 18, <><path d="M9 2.6 L15.4 9 L9 15.4 L2.6 9 Z" fill="none" stroke={F} strokeWidth="1.3" /><circle cx="9" cy="9" r="1.8" fill={S} /><path d="M0 9 H3 M15 9 H18 M9 0 V3 M9 15 V18" stroke={F} strokeWidth="1.3" /></>);
+      case 'quilt': return tile(15, 12, <path d="M0 8 Q3.75 1.5 7.5 5.5 Q11.25 1.5 15 8 Q11.25 12 7.5 9.5 Q3.75 12 0 8 Z" fill={S} fillOpacity="0.35" stroke={F} strokeWidth="1" />);
+      default: return null;
+    }
+  };
+
+  // Vertical rectangle mat. New styles: reference border pattern around
+  // a plain centre (no mihrab middle, as Iman asked); classic unchanged.
+  const rectMat = (style: RectPattern, uid: string) => (
+    <svg viewBox="0 0 64 128" className="w-full h-full block" aria-hidden="true">
+      <defs>{unrolledTile(style === 'classic' ? 'diamonds' : style, uid)}</defs>
+      <rect x="3" y="2" width="58" height="118" rx="3" fill={colour} stroke={deep} strokeWidth="2" />
+      {style === 'classic' ? (<>
+        <rect x="7" y="6" width="50" height="110" fill={`url(#${uid})`} opacity="0.95" />
+        <rect x="7" y="6" width="50" height="110" fill="none" stroke={pat} strokeWidth="1.4" />
+        <rect x="13" y="12" width="38" height="98" fill={deep} fillOpacity="0.55" stroke={patSoft} strokeWidth="1" />
+        <path d="M18 104 L18 38 Q18 20 32 13 Q46 20 46 38 L46 104 Z" fill={deep} stroke={pat} strokeWidth="1.6" />
+        <path d="M22.5 104 L22.5 40 Q22.5 25 32 19 Q41.5 25 41.5 40 L41.5 104 Z" fill="none" stroke={patSoft} strokeWidth="1.1" />
+        <path d="M32 32 l3.4 5 -3.4 5 -3.4 -5 Z M32 52 l2.6 4 -2.6 4 -2.6 -4 Z M32 70 l2.6 4 -2.6 4 -2.6 -4 Z M32 88 l2.6 4 -2.6 4 -2.6 -4 Z" fill={patSoft} />
+      </>) : style === 'plain' ? (<>
+        <rect x="8" y="7" width="48" height="108" fill="none" stroke={pat} strokeWidth="1.6" />
+        <rect x="12" y="11" width="40" height="100" fill="none" stroke={patSoft} strokeWidth="1" />
+        {star8(32, 17, 3.4, pat)}
+      </>) : (<>
+        {/* Best fit to Iman's image 3 (9-mat sheet): thick ornate border,
+            fringe ticks at both ends, plain centre (middle removed) */}
+        <rect x="6" y="5" width="52" height="112" fill={deep} fillOpacity="0.5" />
+        <rect x="6" y="5" width="52" height="112" fill={`url(#${uid})`} />
+        <rect x="6" y="5" width="52" height="112" fill="none" stroke={pat} strokeWidth="1.5" />
+        <rect x="9.5" y="8.5" width="45" height="105" fill="none" stroke={lace} strokeOpacity="0.75" strokeWidth="0.9" />
+        {fringe(7, 57, 2, 5, patSoft)}
+        {star8(11, 10, 2.8, lace)}{star8(53, 10, 2.8, lace)}{star8(11, 112, 2.8, lace)}{star8(53, 112, 2.8, lace)}
+        {/* Plain centre — pattern is the border only, no middle figure */}
+        <rect x="17" y="16" width="30" height="90" fill={colour} stroke={pat} strokeWidth="1.5" />
+        <rect x="20" y="19" width="24" height="84" fill={deep} fillOpacity="0.28" stroke={patSoft} strokeWidth="0.9" />
+        {style === 'circles' && <>{star8(11, 61, 3.6, lace)}{star8(53, 61, 3.6, lace)}{star8(32, 10, 3.6, lace)}{star8(32, 112, 3.6, lace)}</>}
+        {style === 'vine' && <>{star5(32, 10, 3.4, pat)}{star5(21, 10, 2.2, patSoft)}{star5(43, 10, 2.2, patSoft)}</>}
+        {style === 'floral' && <>{flowerAt(11, 61, 4.4, 'fl')}{flowerAt(53, 61, 4.4, 'fr')}</>}
+      </>)}
+      {fringe(6, 58, 120, 6, deep)}
+    </svg>
+  );
+
+  // Arch/mihrab-shaped mat: stylish interiors after the figure inside
+  // the reference mats (lattice + crescent, floral arch, stars, mosque
+  // silhouette, medallion…), all in mat + pattern colours.
+  const archMat = (style: ArchPattern, uid: string) => {
+    const arch = 'M6 120 L6 34 Q6 18 20 12 Q27 4 32 2 Q37 4 44 12 Q58 18 58 34 L58 120 Z';
+    const inner = 'M11 116 L11 35 Q11 22 22 17 Q28 10 32 8 Q36 10 42 17 Q53 22 53 35 L53 116';
+    const tileStyle = style === 'classic' ? 'quilt' : style === 'stars' ? 'floral' : style;
+    const archFlowers: [number, number][] = [[13, 104], [13, 84], [13, 64], [14, 45], [19, 28], [26, 16], [32, 12], [38, 16], [45, 28], [50, 45], [51, 64], [51, 84], [51, 104]];
+    return (
+      <svg viewBox="0 0 64 128" className="w-full h-full block" aria-hidden="true">
+        <defs>
+          {unrolledTile(tileStyle, uid)}
+          <clipPath id={`${uid}-clip`}><path d={arch} /></clipPath>
+        </defs>
+        <path d={arch} fill={colour} stroke={deep} strokeWidth="2" />
+        <g clipPath={`url(#${uid}-clip)`}>
+          {style !== 'plain' && style !== 'crescent' && style !== 'medallion' && style !== 'mosque' && (
+            <rect x="4" y="0" width="56" height="122" fill={`url(#${uid})`} opacity={style === 'floral' || style === 'vine' || style === 'dots' ? 0.55 : 1} />
+          )}
+          {(style === 'floral' || style === 'vine' || style === 'dots') && (
+            <path d="M17 114 L17 38 Q17 27 25 22 Q29 16 32 15 Q35 16 39 22 Q47 27 47 38 L47 114 Z" fill={colour} fillOpacity="0.88" stroke={pat} strokeWidth="1.2" />
+          )}
+          {style === 'floral' && archFlowers.map(([cx, cy], i) => flowerAt(cx, cy, 4.2, `af${i}`))}
+          {style === 'vine' && archFlowers.map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="3" fill="none" stroke={pat} strokeWidth="1.4" />
+          ))}
+          {style === 'triangles' && <>{crescentAt(30, 20, 5, pat)}{star5(38, 15, 2.6, pat)}</>}
+          {style === 'stars' && <>{star5(32, 18, 4.6, pat)}{star5(21, 24, 3, patSoft)}{star5(43, 24, 3, patSoft)}</>}
+          {style === 'crescent' && <>{crescentAt(29, 26, 8, pat)}{star5(41, 19, 3.6, pat)}{star5(20, 48, 2.6, patSoft)}{star5(44, 48, 2.6, patSoft)}{star8(32, 76, 5, patSoft)}</>}
+          {style === 'medallion' && (<>
+            {flowerAt(32, 52, 13, 'med')}
+            {star8(32, 52, 4.4, lace)}
+            {flowerAt(18, 96, 5, 'ml')}{flowerAt(46, 96, 5, 'mr')}{flowerAt(32, 24, 5, 'mt')}
+            <path d="M18 96 Q24 76 32 66 Q40 76 46 96" fill="none" stroke={patSoft} strokeWidth="1.4" />
+          </>)}
+          {style === 'mosque' && (<>
+            {star5(20, 30, 2.8, patSoft)}{star5(44, 30, 2.8, patSoft)}{star5(32, 20, 3.4, pat)}
+            <g fill={patSoft} fillOpacity="0.9">
+              <path d="M14 116 L14 96 Q14 86 20 84 Q20 76 24 74 L24 116 Z" />
+              <path d="M50 116 L50 96 Q50 86 44 84 Q44 76 40 74 L40 116 Z" />
+              <path d="M24 116 L24 92 Q24 78 32 72 Q40 78 40 92 L40 116 Z" />
+              <rect x="31.2" y="62" width="1.6" height="10" />
+            </g>
+            {crescentAt(31, 58, 3.4, pat)}
+            <path d="M29 116 L29 104 Q29 98 32 96 Q35 98 35 104 L35 116 Z" fill={deep} />
+          </>)}
+          {style === 'plain' && <path d="M16 114 L16 38 Q16 26 25 21 Q29 15 32 14 Q35 15 39 21 Q48 26 48 38 L48 114" fill="none" stroke={patSoft} strokeWidth="1.1" />}
+        </g>
+        <path d={inner} fill="none" stroke={pat} strokeWidth="1.4" />
+        <circle cx="32" cy="4" r="2.2" fill={deep} />
+        {fringe(8, 56, 120, 6, patSoft)}
+      </svg>
+    );
+  };
+
   return (
     <div data-info-label={tooltip} className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
@@ -905,26 +1060,46 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowPatterns(false); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
-      {design === 'rolled' && (
-        <button type="button" aria-label={t('mat.pattern')} title={t('mat.pattern')} className={`${btn} -bottom-2 -left-2`}
-          ref={patternTriggerRef} onMouseDown={stop} onTouchStart={touchStop}
-          onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(false); setShowPatterns(v => !v); }}>
-          <Shapes className="w-3 h-3" />
-        </button>
-      )}
-      {design === 'rolled' && showPatterns && (
-        <div ref={patternPopoverRef} className="widget-popover absolute left-0 bottom-full mb-3 z-50 w-72 max-w-[calc(100vw-1rem)] bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+      <button type="button" aria-label={t('mat.pattern')} title={t('mat.pattern')} className={`${btn} -bottom-2 -left-2`}
+        ref={patternTriggerRef} onMouseDown={stop} onTouchStart={touchStop}
+        onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(false); setShowPatterns(v => !v); }}>
+        <Shapes className="w-3 h-3" />
+      </button>
+      {showPatterns && (
+        <div ref={patternPopoverRef} className={`widget-popover absolute left-0 bottom-full mb-3 z-50 ${design === 'rolled' ? 'w-72' : 'w-64'} max-w-[calc(100vw-1rem)] bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl`}
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <div className="text-white text-[11px] font-semibold text-center mb-1.5">{t('mat.pattern')}</div>
-          <div className="grid grid-cols-8 gap-1.5">
-            {ROLLED_PATTERNS.map(id => (
-              <button key={id} type="button" aria-label={t(`mat.pattern.${id}`)} title={t(`mat.pattern.${id}`)}
-                aria-pressed={rolledPattern === id} onClick={() => pickRolledPattern(id)}
-                className={`h-8 rounded-md overflow-hidden border ${rolledPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
-                {rolledPatternPreview(id)}
-              </button>
-            ))}
-          </div>
+          {design === 'rolled' ? (
+            <div className="grid grid-cols-8 gap-1.5">
+              {ROLLED_PATTERNS.map(id => (
+                <button key={id} type="button" aria-label={t(`mat.pattern.${id}`)} title={t(`mat.pattern.${id}`)}
+                  aria-pressed={rolledPattern === id} onClick={() => pickRolledPattern(id)}
+                  className={`h-8 rounded-md overflow-hidden border ${rolledPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
+                  {rolledPatternPreview(id)}
+                </button>
+              ))}
+            </div>
+          ) : design === 'ornate' ? (
+            <div className="grid grid-cols-6 gap-1.5">
+              {RECT_PATTERNS.map(id => (
+                <button key={id} type="button" aria-label={t(`mat.pattern.rect.${id}`)} title={t(`mat.pattern.rect.${id}`)}
+                  aria-pressed={rectPattern === id} onClick={() => pickRectPattern(id)}
+                  className={`h-16 rounded-md overflow-hidden border bg-white/5 ${rectPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
+                  <span className="block w-7 h-14 mx-auto mt-1">{rectMat(id, `mat-rect-prev-${id}`)}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-6 gap-1.5">
+              {ARCH_PATTERNS.map(id => (
+                <button key={id} type="button" aria-label={t(`mat.pattern.arch.${id}`)} title={t(`mat.pattern.arch.${id}`)}
+                  aria-pressed={archPattern === id} onClick={() => pickArchPattern(id)}
+                  className={`h-16 rounded-md overflow-hidden border bg-white/5 ${archPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
+                  <span className="block w-7 h-14 mx-auto mt-1">{archMat(id, `mat-arch-prev-${id}`)}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {showColours && (
@@ -952,40 +1127,14 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         </div>
       )}
       {design === 'ornate' && (
-        <svg viewBox="0 0 64 128" className="w-11 h-[88px] sm:w-16 sm:h-32 drop-shadow-lg" role="img" aria-label={tooltip}>
-          <defs>
-            <pattern id="matOrnate" width="8" height="8" patternUnits="userSpaceOnUse">
-              <path d="M4 0.8 L7.2 4 L4 7.2 L0.8 4 Z" fill="none" stroke={pat} strokeWidth="0.9" />
-              <circle cx="4" cy="4" r="0.9" fill={pat} />
-            </pattern>
-          </defs>
-          {/* Long narrow mat: length (feet to head) is twice the width */}
-          <rect x="3" y="2" width="58" height="118" rx="3" fill={colour} stroke={deep} strokeWidth="2" />
-          <rect x="7" y="6" width="50" height="110" fill="url(#matOrnate)" opacity="0.95" />
-          <rect x="7" y="6" width="50" height="110" fill="none" stroke={pat} strokeWidth="1.4" />
-          <rect x="13" y="12" width="38" height="98" fill={deep} fillOpacity="0.55" stroke={patSoft} strokeWidth="1" />
-          {/* Mihrab arch at the head end */}
-          <path d="M18 104 L18 38 Q18 20 32 13 Q46 20 46 38 L46 104 Z" fill={deep} stroke={pat} strokeWidth="1.6" />
-          <path d="M22.5 104 L22.5 40 Q22.5 25 32 19 Q41.5 25 41.5 40 L41.5 104 Z" fill="none" stroke={patSoft} strokeWidth="1.1" />
-          <path d="M32 32 l3.4 5 -3.4 5 -3.4 -5 Z M32 52 l2.6 4 -2.6 4 -2.6 -4 Z M32 70 l2.6 4 -2.6 4 -2.6 -4 Z M32 88 l2.6 4 -2.6 4 -2.6 -4 Z" fill={patSoft} />
-          {fringe(6, 58, 120, 6, deep)}
-        </svg>
+        <div className="w-11 h-[88px] sm:w-16 sm:h-32 drop-shadow-lg" role="img" aria-label={tooltip}>
+          {rectMat(rectPattern, 'mat-rect-main')}
+        </div>
       )}
       {design === 'quilted' && (
-        <svg viewBox="0 0 64 128" className="w-11 h-[88px] sm:w-16 sm:h-32 drop-shadow-lg" role="img" aria-label={tooltip}>
-          <defs>
-            <pattern id="matQuilt" width="15" height="12" patternUnits="userSpaceOnUse">
-              <path d="M0 8 Q3.75 1.5 7.5 5.5 Q11.25 1.5 15 8 Q11.25 12 7.5 9.5 Q3.75 12 0 8 Z" fill={patSoft} fillOpacity="0.35" stroke={pat} strokeWidth="1" />
-            </pattern>
-            <clipPath id="matArch"><path d="M6 120 L6 34 Q6 18 20 12 Q27 4 32 2 Q37 4 44 12 Q58 18 58 34 L58 120 Z" /></clipPath>
-          </defs>
-          {/* Long narrow mat with arch-shaped head end */}
-          <path d="M6 120 L6 34 Q6 18 20 12 Q27 4 32 2 Q37 4 44 12 Q58 18 58 34 L58 120 Z" fill={colour} stroke={deep} strokeWidth="2" />
-          <g clipPath="url(#matArch)"><rect x="4" y="0" width="56" height="122" fill="url(#matQuilt)" /></g>
-          <path d="M11 116 L11 35 Q11 22 22 17 Q28 10 32 8 Q36 10 42 17 Q53 22 53 35 L53 116" fill="none" stroke={pat} strokeWidth="1.4" />
-          <circle cx="32" cy="4" r="2.2" fill={deep} />
-          {fringe(8, 56, 120, 6, patSoft)}
-        </svg>
+        <div className="w-11 h-[88px] sm:w-16 sm:h-32 drop-shadow-lg" role="img" aria-label={tooltip}>
+          {archMat(archPattern, 'mat-arch-main')}
+        </div>
       )}
       {design === 'rolled' && (
         <svg viewBox="0 0 128 64" className="w-[88px] h-11 sm:w-32 sm:h-16 drop-shadow-lg" role="img" aria-label={tooltip}>
