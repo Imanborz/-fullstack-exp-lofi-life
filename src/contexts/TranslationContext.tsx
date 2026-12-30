@@ -131,7 +131,6 @@ const translations = {
     'quran.close': 'Close',
     'quran.transliteration.section': 'Transliteration',
     'quran.translation.section': 'Translation',
-    'quran.gloss.section': 'Word by word',
 
     // Interactive Components
     'component.quran.tooltip': 'Click to Read Quran',
