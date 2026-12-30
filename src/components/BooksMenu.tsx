@@ -24,7 +24,7 @@ const GROUPS: { id: BookCategory | 'quran'; label: string }[] = [
 
 /** Book icon left of the volume button: toggle any book icon on/off in
  *  the room. Only Qur'an/Bukhari/Muslim are visible by default. */
-export const BooksMenu = ({ roomId }: { roomId: string }) => {
+export const BooksMenu = ({ roomId, infoLabel }: { roomId: string; infoLabel?: string }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
@@ -60,7 +60,7 @@ export const BooksMenu = ({ roomId }: { roomId: string }) => {
   );
 
   return (
-    <div className="relative z-40" ref={ref}>
+    <div className="relative z-40" ref={ref} data-info-label={infoLabel}>
       <Button variant="secondary" size="sm" onClick={() => setOpen(v => !v)}
         className="bg-card/80 hover:bg-card text-card-foreground" aria-label={t('hadith.books.menu')}>
         <Book className="w-4 h-4" />

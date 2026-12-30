@@ -38,6 +38,7 @@ const translations = {
 
     // Room interface
     'room.back': 'Back to Rooms',
+    'info.view': 'View info', 'info.all.volume': 'All volume', 'info.favourite': 'Favourite', 'info.dark': 'Dark mode', 'info.back': 'Press Shift — main page', 'info.fullscreen': 'Press Escape — full view', 'info.adhaan': 'Adhaan', 'info.quran': "Qur'an",
     'room.fullscreen': 'Full screen',
     'room.exit.fullscreen': 'Exit full screen',
     'room.quran.click': 'Click the Qur\'an to begin reading',
@@ -536,6 +537,7 @@ const translations = {
 
     // Room interface
     'room.back': 'Вернуться к Комнатам',
+    'info.view': 'Показать подсказки', 'info.all.volume': 'Общая громкость', 'info.favourite': 'Избранное', 'info.dark': 'Тёмный режим', 'info.back': 'Shift — главная страница', 'info.fullscreen': 'Escape — во весь экран', 'info.adhaan': 'Азан', 'info.quran': 'Коран',
     'room.fullscreen': 'Во весь экран',
     'room.exit.fullscreen': 'Выйти из полноэкранного режима',
     'room.quran.click': 'Нажмите на Коран, чтобы начать чтение',
@@ -792,6 +794,7 @@ const translations = {
 
     // Room interface
     'room.back': 'Terug naar Kamers',
+    'info.view': 'Info tonen', 'info.all.volume': 'Alle volume', 'info.favourite': 'Favoriet', 'info.dark': 'Donkere modus', 'info.back': 'Druk Shift — hoofdpagina', 'info.fullscreen': 'Druk Escape — volledig scherm', 'info.adhaan': 'Adhaan', 'info.quran': "Qur'an",
     'room.fullscreen': 'Volledig scherm',
     'room.exit.fullscreen': 'Volledig scherm verlaten',
     'room.quran.click': 'Klik op de Koran om te beginnen met lezen',
@@ -937,6 +940,7 @@ const translations = {
     // Complete French room translations and remaining content
 
     'room.back': 'Retour aux Salles',
+    'info.view': 'Afficher les infos', 'info.all.volume': 'Tout le volume', 'info.favourite': 'Favori', 'info.dark': 'Mode sombre', 'info.back': 'Maj — page principale', 'info.fullscreen': 'Échap — plein écran', 'info.adhaan': 'Adhan', 'info.quran': 'Coran',
     'room.fullscreen': 'Plein écran',
     'room.exit.fullscreen': 'Quitter le plein écran',
     'room.quran.click': 'Cliquez sur le Coran pour commencer à lire',
@@ -1088,6 +1092,7 @@ const translations = {
     // Navigation
     'navigation.back': 'Zurück',
     'room.fullscreen': 'Vollbild',
+    'info.view': 'Infos anzeigen', 'info.all.volume': 'Gesamtlautstärke', 'info.favourite': 'Favorit', 'info.dark': 'Dunkelmodus', 'info.back': 'Shift — Hauptseite', 'info.fullscreen': 'Escape — Vollbild', 'info.adhaan': 'Adhan', 'info.quran': 'Koran',
     'room.exit.fullscreen': 'Vollbild beenden',
   }
 };

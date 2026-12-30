@@ -451,6 +451,39 @@
 .room-toolbar[data-fullscreen][data-touch-visible="false"] { opacity: 0; visibility: hidden; }
 .room-toolbar[data-fullscreen][data-touch-visible="false"] > * { pointer-events: none; }
 .room-root:fullscreen { width: 100%; height: 100%; background: #000; }
+/* View info (red circle in the toolbar, on by default): hovering a
+   toolbar button or a room icon shows its name in a small label.
+   Toolbar labels drop below the button; room-icon labels sit above
+   the icon (icons live along the bottom). */
+/* Room icons are already absolutely positioned; only toolbar
+   buttons/menus need a positioning context for their label. */
+.view-info-on [data-info-label]:not(.room-widget) { position: relative; }
+.view-info-on [data-info-label]::after {
+  content: attr(data-info-label);
+  position: absolute; top: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%) translateY(-2px);
+  z-index: 95; pointer-events: none; white-space: nowrap;
+  background: rgba(0,0,0,.85); color: #fff; font-size: 13px; font-weight: 600;
+  line-height: 1.2; padding: 5px 10px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.25); box-shadow: 0 4px 14px rgba(0,0,0,.4);
+  opacity: 0; visibility: hidden; transition: opacity .15s ease, transform .15s ease, visibility .15s;
+}
+.view-info-on [data-info-label][data-info-align="start"]::after { left: 0; transform: translateY(-2px); }
+.view-info-on [data-info-label][data-info-align="end"]::after { left: auto; right: 0; transform: translateY(-2px); }
+.view-info-on .room-widget[data-info-label]::after {
+  top: auto; bottom: calc(100% + 8px); transform: translateX(-50%) translateY(2px);
+}
+.view-info-on [data-info-label]:hover::after,
+.view-info-on [data-info-label]:focus-visible::after {
+  opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0);
+}
+.view-info-on [data-info-label][data-info-align="start"]:hover::after,
+.view-info-on [data-info-label][data-info-align="start"]:focus-visible::after,
+.view-info-on [data-info-label][data-info-align="end"]:hover::after,
+.view-info-on [data-info-label][data-info-align="end"]:focus-visible::after { transform: translateY(0); }
+.view-info-on .room-widget[data-info-label]:hover::after { transform: translateX(-50%) translateY(0); }
+@media (prefers-reduced-motion: reduce) { .view-info-on [data-info-label]::after { transition: none; } }
+
 @media (prefers-reduced-motion: reduce) { .room-toolbar { transition: none; } }
 /* Top toolbar buttons/icons grow as the screen shrinks (phones and
    tablets get proper thumb-sized targets; desktop keeps the compact bar).

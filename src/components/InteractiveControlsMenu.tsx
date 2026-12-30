@@ -8,9 +8,10 @@ import { useEffect, useRef, useState } from 'react';
 
 interface InteractiveControlsMenuProps {
   roomId: string;
+  infoLabel?: string;
 }
 
-export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps) => {
+export const InteractiveControlsMenu = ({ roomId, infoLabel }: InteractiveControlsMenuProps) => {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -74,7 +75,7 @@ export const InteractiveControlsMenu = ({ roomId }: InteractiveControlsMenuProps
   };
 
   return (
-    <div className="relative z-40">
+    <div className="relative z-40" data-info-label={infoLabel}>
       <Button
         ref={buttonRef}
         variant="secondary"

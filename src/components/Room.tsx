@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/contexts/TranslationContext";
 import { useSound } from "@/contexts/SoundContext";
 import { roomById } from "@/lib/rooms";
-import { ArrowLeft, Maximize, Minimize, Moon, Star, Sun, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Circle, Maximize, Minimize, Moon, Star, Sun, Volume2, VolumeX } from "lucide-react";
 import { InteractiveComponents } from "./InteractiveComponents";
 import { InteractiveControlsMenu } from "./InteractiveControlsMenu";
 import { BooksMenu } from "./BooksMenu";
@@ -43,6 +43,16 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [showMixer, setShowMixer] = useState(false);
   const [showAlive, setShowAlive] = useState(false);
+  // View info: hover names on toolbar buttons and room icons, a short
+  // tutorial for whoever needs it. On by default; the circle button
+  // turns it off/on and the choice is remembered.
+  const [viewInfo, setViewInfo] = useState(() => {
+    try { return localStorage.getItem('view-info-v1') !== 'off'; } catch { return true; }
+  });
+  const toggleViewInfo = () => setViewInfo(v => {
+    try { localStorage.setItem('view-info-v1', v ? 'off' : 'on'); } catch { /* ignore */ }
+    return !v;
+  });
   const { isFavourite, toggle } = useFavourites();
   const bgRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -85,7 +95,20 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
     document.addEventListener('fullscreenchange', sync);
     document.addEventListener('webkitfullscreenchange', sync);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      // A book/dialog/menu owns Escape (and Shift is for typing there).
+      if (document.querySelector('.book-window, [role="dialog"]')) return;
+      if (e.key === 'Escape') {
+        // Escape toggles full view, same as the fullscreen button.
+        // (Leaving fullscreen, the browser itself handles Escape.)
+        if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+        else void toggleFullscreenRef.current();
+      } else if (e.key === 'Shift' && e.location === 1 && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        // Left Shift = back to the main page, on the selector page
+        // left behind before entering this room.
+        handleBackRef.current();
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => {
@@ -94,6 +117,8 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
       document.removeEventListener('keydown', onKey);
     };
   }, []);
+  const toggleFullscreenRef = useRef<() => Promise<void>>(async () => {});
+  const handleBackRef = useRef<() => void>(() => {});
   const toggleFullscreen = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -108,6 +133,8 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     onBack();
   };
+  toggleFullscreenRef.current = toggleFullscreen;
+  handleBackRef.current = handleBack;
   const room = roomById(roomId);
   // Scene pan: only by click+drag on empty room (no hover parallax).
   // Widgets are anchored to the scene, so they receive this offset and
@@ -244,7 +271,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
   }
 
   return (
-    <div ref={rootRef} className="room-root min-h-screen relative overflow-hidden bg-black">
+    <div ref={rootRef} className={`room-root min-h-screen relative overflow-hidden bg-black ${viewInfo ? 'view-info-on' : ''}`}>
       {/* 16:9 cover stage: exactly replicates bg-cover cropping of the
           16:9 room image at any viewport aspect, and the effects overlay
           lives inside it so positioned FX (fireplace video) stay glued
@@ -288,40 +315,46 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
           }
         }}>
         <div className="flex w-full lg:w-auto justify-between lg:justify-start gap-2 lg:gap-3">
-          <Button onClick={handleBack} variant="secondary" size="sm"
+          <Button onClick={handleBack} variant="secondary" size="sm" data-info-label={t('info.back')} data-info-align="start"
             className="bg-card/80 hover:bg-card text-card-foreground">
             <ArrowLeft className="w-4 h-4 mr-2" />{t("room.back")}
           </Button>
-          <Button onClick={toggleFullscreen} variant="secondary" size="sm"
+          <Button onClick={toggleFullscreen} variant="secondary" size="sm" data-info-label={t('info.fullscreen')} data-info-align="start"
             className="bg-card/80 hover:bg-card text-card-foreground"
             aria-label={t(isFullscreen ? 'room.exit.fullscreen' : 'room.fullscreen')}>
             {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
           </Button>
         </div>
         <div className="flex w-full lg:w-auto flex-wrap justify-between lg:justify-end gap-2 lg:gap-3">
-          <BooksMenu roomId={roomId} />
-          <Button variant="secondary" size="sm"
+          <BooksMenu roomId={roomId} infoLabel={t('hadith.books.menu')} />
+          <Button variant="secondary" size="sm" data-info-label={t('info.view')}
+            aria-label={t('info.view')} aria-pressed={viewInfo}
+            className={`bg-card/80 hover:bg-card ${viewInfo ? 'text-red-500' : 'text-card-foreground'}`}
+            onClick={toggleViewInfo}>
+            <Circle className={`w-4 h-4 ${viewInfo ? 'fill-red-500' : ''}`} />
+          </Button>
+          <Button variant="secondary" size="sm" data-info-label={t('info.all.volume')}
             className="bg-card/80 hover:bg-card text-card-foreground"
             onClick={() => { const v = !enabled; setEnabled(v); if (v) setTimeout(() => startRoomSounds(roomId), 0); }}>
             {enabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </Button>
-          <InteractiveControlsMenu roomId={roomId} />
+          <InteractiveControlsMenu roomId={roomId} infoLabel={t('controls.title')} />
           <Button variant="secondary" size="sm"
-            className="bg-card/80 hover:bg-card text-card-foreground" aria-label={t('sound.controls')}
+            className="bg-card/80 hover:bg-card text-card-foreground" aria-label={t('sound.controls')} data-info-label={t('sound.controls')}
             onClick={() => setShowMixer(true)}>
             <HeartArrowIcon direction="right" className="w-4 h-4" />
           </Button>
           <Button variant="secondary" size="sm"
-            className="bg-card/80 hover:bg-card text-card-foreground" aria-label={aliveTitle(t)}
+            className="bg-card/80 hover:bg-card text-card-foreground" aria-label={aliveTitle(t)} data-info-label={aliveTitle(t)} data-info-align="end"
             onClick={() => setShowAlive(true)}>
             <HeartArrowIcon direction="left" className="w-4 h-4" />
           </Button>
           <Button variant="secondary" size="sm"
-            className="bg-card/80 hover:bg-card text-card-foreground" aria-label={t('filter.favourites')}
+            className="bg-card/80 hover:bg-card text-card-foreground" aria-label={t('filter.favourites')} data-info-label={t('info.favourite')} data-info-align="end"
             onClick={() => toggle(roomId)}>
             <Star className={`w-4 h-4 ${isFavourite(roomId) ? 'fill-amber-400 text-amber-400' : ''}`} />
           </Button>
-          <Button onClick={() => setIsDarkMode((v) => !v)} variant="secondary" size="sm"
+          <Button onClick={() => setIsDarkMode((v) => !v)} variant="secondary" size="sm" data-info-label={t('info.dark')} data-info-align="end"
             className="bg-card/80 hover:bg-card text-card-foreground">
             {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </Button>
