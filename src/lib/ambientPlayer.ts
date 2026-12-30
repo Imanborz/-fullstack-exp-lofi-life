@@ -199,7 +199,6 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
     ];
     case 'ball': return [
       { file: 'ball-kick', kind: 'oneshot', minGapMs: 4000, maxGapMs: 9000, firstGapMs: [1500, 5000] },
-      { file: 'ball-net', kind: 'oneshot', minGapMs: 4000, maxGapMs: 9000, firstGapMs: [1500, 5000] },
     ];
     case 'fireplace': return [{ file: pick(['fireplace-1', 'fireplace-2'], seed), kind: 'loop' }];
     case 'city': return [{ file: pick(['city-long-1', 'city-long-2'], seed), kind: 'loop' }];

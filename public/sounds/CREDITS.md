@@ -29,7 +29,6 @@ true peak -3 dB) for use as quiet room ambience. No synthesized sounds are used.
 | `waves-1.mp3` (33s) | Gentle Ocean Waves Loop | https://freesound.org/people/kkenny101/sounds/852826/ | CC0 1.0 | 16.8s ping-pong loop (forward + reversed) |
 | `crowd-match.mp3` (35s) | Norwegian football match / soccer game ambience XY to ORTF, AB and Binaural | https://freesound.org/people/Vogyik/sounds/868982/ | CC0 1.0 | 35s loop, 10s equal-power crossfade (reversed crowd sounds unnatural) |
 | `ball-kick.mp3` (2s) | Soccer ball kick | https://freesound.org/people/Luisa_Sanchez/sounds/813402/ | CC0 1.0 | one-shot, silence-trimmed |
-| `ball-net.mp3` (8s) | 190127_0770 chutes bola na rede.wav | https://freesound.org/people/Bruna32U/sounds/503079/ | CC0 1.0 | one-shot excerpt from 92s |
 | `crickets-1.mp3` (60s) | Night ambience with crickets | https://freesound.org/people/KikeVilaplana/sounds/436528/ | CC0 1.0 | 30s ping-pong loop (forward + reversed) |
 | `forest-1.mp3` (35s) | Forest Ambience with Birds | https://freesound.org/people/upkey/sounds/826326/ | CC0 1.0 | 35s loop, 10s equal-power crossfade (reversed birdsong sounds unnatural) |
 | `cooking.mp3` (300s) | preparing breakfast | https://freesound.org/people/lonerdroner/sounds/710641/ | CC0 1.0 | long segment from 30s, no ping-pong, fade seam |
