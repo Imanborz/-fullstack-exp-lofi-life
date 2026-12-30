@@ -15,7 +15,7 @@ import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } fro
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
 import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
-import { BookNightModeToggle, BookWindow, defaultBookFontScale } from "./BookWindow";
+import { BookNightModeToggle, BookWindow, defaultBookFontScale, loadBookFontScale } from "./BookWindow";
 import { getLanguage, isRtlLanguage } from "@/lib/languages";
 import { ArrowLeft, Loader2, Pause, Play, Repeat, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
@@ -217,14 +217,8 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   // Manual text size, shared by every book: 80%-300% in 10% steps,
   // multiplies Arabic, transliteration, translation/gloss and the
   // surah list together (CSS --quran-font-scale), remembered across
-  // reopen/refresh. Default 150% on phones, 100% elsewhere.
-  const [fontScale, setFontScale] = useState<number>(() => {
-    try {
-      const raw = localStorage.getItem('book-font-scale-v1');
-      const v = raw === null ? NaN : Number(raw);
-      return Number.isFinite(v) && v >= 0.8 && v <= 3 ? Math.round(v * 10) / 10 : defaultBookFontScale();
-    } catch { return defaultBookFontScale(); }
-  });
+  // reopen/refresh. Default 200% on phones, 100% elsewhere.
+  const [fontScale, setFontScale] = useState<number>(loadBookFontScale);
   const changeFontScale = (next: number) => {
     const v = Math.min(3, Math.max(0.8, Math.round(next * 10) / 10));
     setFontScale(v);
@@ -696,7 +690,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
               className={`quran-verse p-3 rounded transition cursor-pointer ${active ? "bg-accent/20 ring-1 ring-accent" : "hover:bg-muted/40"
                 }`}
             >
-              <div className="quran-verse-head flex items-center justify-between gap-2 mb-1">
+              <div className="quran-verse-head">
                 <span className="quran-verse-number">{idx + 1}</span>
                 <button type="button"
                   aria-label={t('quran.favourite.toggle')}
@@ -825,16 +819,16 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
         <div className="quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2">
           {view === 'topics' && <BookNightModeToggle className="quran-round-btn" />}
           {view === 'reader' && (<>
-          <div className="flex items-center gap-2">
+          <div className="quran-toggle-group flex items-center gap-2">
             <Switch checked={showTransliteration} onCheckedChange={setShowTransliteration} />
             <span className="text-sm">{t('quran.show.transliteration.label')}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="quran-toggle-group flex items-center gap-2">
             <Switch checked={showTranslation} onCheckedChange={setShowTranslation} />
             <span className="text-sm">{t('quran.show.translation.label')}</span>
           </div>
           </>)}
-          <div className="flex items-center gap-1 ml-auto" data-no-window-drag>
+          <div className="quran-font-controls flex items-center" data-no-window-drag>
             <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
               disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
               className="quran-font-btn h-11 min-w-11 px-2 font-semibold">A-</Button>

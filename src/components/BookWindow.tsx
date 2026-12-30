@@ -78,12 +78,27 @@ type DragMode =
  * so the toggle always controls the book alone.
  */
 /** Phone-sized screen (portrait or landscape): book text starts
- *  at 150%; elsewhere 100%. Shared by every book. */
+ *  at 200% (the size in the reader's reference photo on a
+ *  Redmi 14C); elsewhere 100%. Shared by every book. */
 export function defaultBookFontScale(): number {
   if (typeof window === 'undefined') return 1;
   const phone = window.innerWidth <= 600 ||
     (window.innerHeight <= 500 && window.innerWidth > window.innerHeight);
-  return phone ? 1.5 : 1;
+  return phone ? 2 : 1;
+}
+
+/** Saved A-/A+ choice shared by every book. A stored 150% on a
+ *  phone was the old phone default, so it upgrades to the new
+ *  200% default; any other saved choice is kept as chosen. */
+export function loadBookFontScale(): number {
+  try {
+    const raw = localStorage.getItem('book-font-scale-v1');
+    const v = raw === null ? NaN : Number(raw);
+    if (!Number.isFinite(v) || v < 0.8 || v > 3) return defaultBookFontScale();
+    const rounded = Math.round(v * 10) / 10;
+    if (rounded === 1.5 && defaultBookFontScale() === 2) return 2;
+    return rounded;
+  } catch { return defaultBookFontScale(); }
 }
 
 const BOOK_NIGHT_KEY = 'book-night-mode-v1';

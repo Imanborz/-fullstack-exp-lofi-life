@@ -959,3 +959,130 @@ body.book-open { overflow: hidden; overscroll-behavior: none; }
 /* Hadith list text follows the shared book font scale too. */
 .hadith-book-window .book-list-name { font-size: calc(var(--book-list-name) * var(--book-font-scale, 1)); }
 .hadith-book-window .book-list-arabic { font-size: calc(var(--book-list-arabic) * var(--book-font-scale, 1)); }
+
+/* ---- Reference-photo sizes (all books) ----
+   Sizes only, from the reader's phone photo at 200%: controls are
+   huge and fill the full width edge to edge with almost no gaps,
+   instead of small buttons floating in empty space. Verse/hadith
+   star sits on the LEFT, directly under the number chip, as big
+   as the dark-mode sun icon in the photo. */
+.quran-verse-head {
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: 0.375rem; margin-bottom: 0.5rem;
+}
+.quran-verse-number {
+  min-width: clamp(3.75rem, 16vw, 4.75rem);
+  height: clamp(3.75rem, 16vw, 4.75rem);
+  font-size: clamp(1.5rem, 6vw, 1.875rem);
+  border-radius: 0.875rem;
+}
+.quran-verse-star {
+  width: clamp(4.5rem, 18vw, 5.5rem);
+  height: clamp(4.5rem, 18vw, 5.5rem);
+  border-radius: 0.875rem;
+}
+.quran-verse-star svg {
+  width: clamp(2.875rem, 11.5vw, 3.5rem);
+  height: clamp(2.875rem, 11.5vw, 3.5rem);
+}
+/* Favourite stars inside chapter/surah lists grow too. */
+.book-window [data-book-scroll] button > svg {
+  width: 2.75rem; height: 2.75rem; flex-shrink: 0;
+}
+.quran-surah-row > span:first-child {
+  width: 3rem; font-size: 1.5rem; font-weight: 600;
+}
+
+@media (max-width: 1024px) {
+  /* Bottom bar: every row fills the whole width, tiny gaps only. */
+  .quran-bottom-bar { gap: 0.375rem; padding: 0.375rem 0 calc(0.375rem + env(safe-area-inset-bottom)); }
+  .quran-options-row {
+    display: flex; flex-wrap: wrap; gap: 0.375rem; width: 100%;
+  }
+  .quran-toggle-group {
+    flex: 1 1 44%; min-width: 0; min-height: 4.5rem;
+    display: flex; align-items: center; gap: 0.625rem;
+  }
+  .quran-toggle-group > button { flex: 1 1 0; height: 4.5rem; font-size: 1.375rem; }
+  .quran-toggle-group > button svg { width: 2.25rem; height: 2.25rem; }
+  .quran-options-row .quran-toggle-group span {
+    font-size: clamp(1.1875rem, 5vw, 1.5rem); line-height: 1.2;
+  }
+  .book-window .quran-options-row [role="switch"] {
+    transform: scale(1.55); margin-left: 0.75rem; margin-right: 0.75rem; flex-shrink: 0;
+  }
+  .quran-font-controls { flex: 2 1 11rem; display: flex; gap: 0.375rem; min-width: 0; }
+  .quran-font-controls > button {
+    flex: 1 1 0; height: 4.5rem; min-height: 4.5rem;
+    font-size: clamp(1.375rem, 5.5vw, 1.75rem); font-weight: 700;
+  }
+  .quran-options-row > .quran-round-btn { flex: 0 0 clamp(4.5rem, 18vw, 5.5rem); }
+
+  /* Playback/navigation row: brightness | prev play next |
+     loop close, each button stretching to fill its share. */
+  .quran-playback-bar { display: flex; align-items: center; gap: 0.375rem; width: 100%; }
+  .quran-playback-bar > .quran-round-btn { flex: 1 1 0; }
+  .quran-playback-centre { flex: 3 1 0; display: flex; align-items: center; gap: 0.375rem; min-width: 0; }
+  .quran-playback-right { flex: 2 1 0; display: flex; align-items: center; gap: 0.375rem; min-width: 0; }
+  .quran-playback-centre > *, .quran-playback-right > * { flex: 1 1 0; min-width: 0; }
+  .quran-playback-centre > span {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.375rem; font-weight: 700; white-space: nowrap;
+  }
+  .book-window .quran-round-btn {
+    width: auto !important; min-width: 0;
+    height: clamp(4.75rem, 19vw, 6rem) !important;
+    min-height: clamp(4.75rem, 19vw, 6rem);
+    border-radius: 1.125rem !important;
+  }
+  .book-window .quran-round-btn svg {
+    width: clamp(2.625rem, 10.5vw, 3.375rem) !important;
+    height: clamp(2.625rem, 10.5vw, 3.375rem) !important;
+  }
+  .book-window .quran-play-btn {
+    height: clamp(5.75rem, 23vw, 7.25rem) !important;
+    min-height: clamp(5.75rem, 23vw, 7.25rem);
+  }
+  .book-window .quran-play-btn svg {
+    width: clamp(3.25rem, 13vw, 4.25rem) !important;
+    height: clamp(3.25rem, 13vw, 4.25rem) !important;
+  }
+
+  /* Top of the book fills the width too: big title, back/star,
+     chapter/language/reciter dropdowns, search. */
+  .book-window[data-touch-full] [data-book-chrome="top"] h2 {
+    font-size: clamp(1.625rem, 6.5vw, 2.25rem); line-height: 1.25;
+  }
+  .book-window[data-touch-full] [data-book-chrome="top"] p {
+    font-size: clamp(1.0625rem, 4.4vw, 1.375rem); line-height: 1.35;
+  }
+  .book-window[data-touch-full] [data-book-chrome="top"] button {
+    min-height: 4.5rem; min-width: 4.5rem; font-size: 1.375rem;
+  }
+  .book-window[data-touch-full] [data-book-chrome="top"] button svg {
+    width: 2.375rem; height: 2.375rem;
+  }
+  .book-window[data-touch-full] [data-book-chrome="top"] input,
+  .book-window[data-touch-full] [data-book-chrome="top"] [role="combobox"] {
+    min-height: 4.5rem; font-size: 1.3125rem;
+  }
+  .quran-book-window .quran-controls-row { gap: 0.375rem; }
+  .quran-book-window .quran-controls-row [role="combobox"],
+  .quran-book-window .quran-controls-row > button,
+  .hadith-book-window .hadith-top [role="combobox"] {
+    min-height: 4.5rem; font-size: clamp(1.125rem, 4.6vw, 1.375rem);
+  }
+}
+
+/* Phone landscape: height is scarce, so the huge bars step down
+   a little instead of eating the whole screen. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .book-window .quran-round-btn {
+    height: 4rem !important; min-height: 4rem;
+  }
+  .book-window .quran-play-btn { height: 4.875rem !important; min-height: 4.875rem; }
+  .quran-toggle-group { min-height: 3.5rem; }
+  .quran-font-controls > button { height: 3.5rem; min-height: 3.5rem; }
+  .quran-verse-star { width: 4rem; height: 4rem; }
+  .quran-verse-number { min-width: 3.25rem; height: 3.25rem; }
+}

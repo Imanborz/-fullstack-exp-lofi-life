@@ -10,7 +10,7 @@ import {
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, Star, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BookNightModeToggle, BookWindow, defaultBookFontScale } from './BookWindow';
+import { BookNightModeToggle, BookWindow, defaultBookFontScale, loadBookFontScale } from './BookWindow';
 import { LanguageSelector } from './LanguageSelector';
 import { getLanguage, isRtlLanguage } from '@/lib/languages';
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from '@/lib/bookSearch';
@@ -311,15 +311,9 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
   const [hadith, setHadith] = useState<Hadith | null>(null);
   const [loading, setLoading] = useState(false);
   const [englishFallback, setEnglishFallback] = useState(false);
-  // Same text-size setting as every book: 80%-300%, default 150%
+  // Same text-size setting as every book: 80%-300%, default 200%
   // on phones / 100% elsewhere, shared and remembered.
-  const [fontScale, setFontScale] = useState<number>(() => {
-    try {
-      const raw = localStorage.getItem('book-font-scale-v1');
-      const v = raw === null ? NaN : Number(raw);
-      return Number.isFinite(v) && v >= 0.8 && v <= 3 ? Math.round(v * 10) / 10 : defaultBookFontScale();
-    } catch { return defaultBookFontScale(); }
-  });
+  const [fontScale, setFontScale] = useState<number>(loadBookFontScale);
   const changeFontScale = (next: number) => {
     const v = Math.min(3, Math.max(0.8, Math.round(next * 10) / 10));
     setFontScale(v);
@@ -643,7 +637,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
             <div data-book-chrome="bottom" className="quran-bottom-bar shrink-0 select-none">
               <div className="quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2">
                 <BookNightModeToggle className="quran-round-btn" />
-                <div className="flex items-center gap-1 ml-auto" data-no-window-drag>
+                <div className="quran-font-controls flex items-center" data-no-window-drag>
               <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
                 disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
                 className="quran-font-btn h-11 min-w-11 px-2 font-semibold">A-</Button>
@@ -698,7 +692,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
               </div>
             ) : hadith && (hadith.arabic || hadith.translation) ? (
               <div data-book-scroll className="p-6 overflow-y-auto flex-1 min-h-0">
-                <div className="quran-verse-head flex items-center justify-between gap-2 mb-2">
+                <div className="quran-verse-head">
                   <span className="quran-verse-number">{num}</span>
                   <button type="button" aria-label={t('hadith.favourite.toggle')}
                     aria-pressed={isFavourite} title={t('hadith.favourite.toggle')}
@@ -749,7 +743,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
 
             <div data-book-chrome="bottom" className="quran-bottom-bar shrink-0 select-none">
               <div className="quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2">
-                <div className="flex items-center gap-2">
+                <div className="quran-toggle-group flex items-center gap-2">
                   <Button variant="outline" size="sm" className="h-11" onClick={handleCopy}>
                     <Copy className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">{t('hadith.copy')}</span>
                   </Button>
@@ -757,7 +751,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                     <Share2 className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">{t('hadith.share')}</span>
                   </Button>
                 </div>
-                <div className="flex items-center gap-1 ml-auto" data-no-window-drag>
+                <div className="quran-font-controls flex items-center" data-no-window-drag>
               <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
                 disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
                 className="quran-font-btn h-11 min-w-11 px-2 font-semibold">A-</Button>
