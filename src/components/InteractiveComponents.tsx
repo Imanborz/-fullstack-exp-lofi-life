@@ -300,7 +300,7 @@ const ClockWidget = React.memo(({ position, scale, rotation, isDragging, onMouse
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute -right-2 top-5 z-40 flex gap-1 bg-black/70 backdrop-blur-sm rounded-full px-1.5 py-1 border border-white/20"
+        <div ref={popoverRef} className="widget-popover absolute left-0 bottom-full mb-2 z-40 flex gap-1 bg-black/70 backdrop-blur-sm rounded-full px-1.5 py-1 border border-white/20"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           {(Object.keys(CLOCK_STYLES) as ClockColour[]).map(c => (
             <button key={c} type="button" aria-label={t(`clock.colour.${c}`)}
@@ -540,7 +540,7 @@ const BookWidget = ({ bookId, name, tooltip, defaultColour, state, isDragging, p
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <div className="flex flex-wrap gap-1.5 justify-center">
             {BOOK_PRESETS.map(c => (
@@ -710,7 +710,7 @@ const CalendarWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, 
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <div className="flex flex-wrap gap-1.5 justify-center">
             {BOOK_PRESETS.map(c => (
@@ -857,7 +857,7 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-48 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-48 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           {([
             { label: t('mat.colour.mat'), value: colour, pick: pickColour },
@@ -1199,7 +1199,7 @@ const DhikrWidget = ({ state, isDragging, isOpen, onOpen, onClose, onMouseDown, 
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <div className="flex flex-wrap gap-1.5 justify-center">
             {BOOK_PRESETS.map(c => (
@@ -1522,7 +1522,7 @@ const SoundWidget = ({ state, isDragging, onOpen, onMouseDown, onTouchStart, onR
         <Palette className="w-3 h-3" />
       </button>
       {showColours && (
-        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 top-full mt-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+        <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-44 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
           <div className="flex flex-wrap gap-1.5 justify-center">
             {BOOK_PRESETS.map(c => (
@@ -1552,6 +1552,79 @@ interface InteractiveComponentsProps {
    *  follow the room when it is drag-panned. */
   pan?: Position;
 }
+
+// Room widget icons live in a row along the BOTTOM of the room, next to
+// each other — the settings toolbar stays at the top, so the two never
+// overlap. Phones get two rows of four so each icon stays big; larger
+// screens get one row of eight. Extra (toggled-on) books stack in rows
+// directly above the main row(s). Sizes are the widgets' typical
+// intrinsic box (mobile / sm-and-up); scale fits each icon into its
+// slot, boosted on small screens, and icons are bottom-aligned per row.
+const BOTTOM_WIDGETS: { id: string; w: [number, number]; h: [number, number] }[] = [
+  { id: 'clock', w: [110, 140], h: [76, 100] },
+  { id: 'calendar', w: [56, 80], h: [68, 96] },
+  { id: 'prayerMat', w: [44, 64], h: [88, 128] },
+  { id: 'quran', w: [56, 80], h: [68, 96] },
+  { id: 'bukhariBook', w: [56, 80], h: [68, 96] },
+  { id: 'muslimBook', w: [56, 80], h: [68, 96] },
+  { id: 'soundControls', w: [80, 96], h: [80, 96] },
+  { id: 'dhikr', w: [80, 96], h: [68, 80] },
+];
+
+const bottomWidgetLayout = (viewW: number, viewH: number, extraCount: number) => {
+  const small = viewW < 640;
+  const sizeIdx = small ? 0 : 1;
+  const cols = small ? 4 : BOTTOM_WIDGETS.length;
+  const marginX = small ? 8 : 16;
+  const slotW = (viewW - marginX * 2) / cols;
+  const scaleCap = small ? 1.25 : 1;
+  const gapY = small ? 10 : 14;
+  const bottomMargin = 14;
+
+  const placed = BOTTOM_WIDGETS.map((wd) => {
+    const w = wd.w[sizeIdx], h = wd.h[sizeIdx];
+    const scale = Math.min(scaleCap, (slotW - 6) / w);
+    return { id: wd.id, w, h, scale };
+  });
+  const rows = Math.ceil(placed.length / cols);
+  const rowHeights = Array.from({ length: rows }, (_, r) =>
+    Math.max(...placed.slice(r * cols, (r + 1) * cols).map(p => p.h * p.scale)));
+  // Bottom edge of each row, counting up from the room's bottom edge.
+  const rowBottoms: number[] = [];
+  let cursor = viewH - bottomMargin;
+  for (let r = rows - 1; r >= 0; r--) {
+    rowBottoms[r] = cursor;
+    cursor -= rowHeights[r] + gapY;
+  }
+  const main: Record<string, { position: Position; scale: number }> = {};
+  placed.forEach((p, i) => {
+    const col = i % cols, row = Math.floor(i / cols);
+    main[p.id] = {
+      position: {
+        x: marginX + col * slotW + (slotW - p.w * p.scale) / 2,
+        y: rowBottoms[row] - p.h * p.scale,
+      },
+      scale: p.scale,
+    };
+  });
+
+  // Extra books: same slots, rows stacked above the main row(s).
+  const bookW = small ? 56 : 80, bookH = small ? 68 : 96;
+  const extraScale = Math.min(scaleCap, (slotW - 6) / bookW);
+  const extraRowH = bookH * extraScale;
+  const extraTop = cursor; // bottom edge available above the main rows
+  const extra = Array.from({ length: extraCount }, (_, i) => {
+    const col = i % cols, row = Math.floor(i / cols);
+    return {
+      position: {
+        x: marginX + col * slotW + (slotW - bookW * extraScale) / 2,
+        y: extraTop - (row + 1) * extraRowH - row * gapY,
+      },
+      scale: extraScale,
+    };
+  });
+  return { main, extra };
+};
 
 const loadComponentState = (key: string, fallback: ComponentState): ComponentState => {
   try {
@@ -1610,85 +1683,50 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
 
   // Component states with room-specific storage keys
 
-  // Grid layout: each widget ~90px wide, ~100px tall, 10px gap
-  // Row 1 (y=200): Sound Controls, Prayer Mat
-  // Row 2 (y=310): Quran, Bukhari, Muslim
-  // Row 3 (y=420): Clock, Calendar
-
-  const [clock, setClock] = useState<ComponentState>(() => {
-    const isMobile = window.innerWidth < 640;
-    return loadComponentState(`clock-${roomId}`, {
-      position: isMobile ? { x: 10, y: 80 } : { x: 30, y: 30 },
-      visible: true, scale: 1, rotation: 0
+  // Bottom-row layout (see bottomWidgetLayout): icons along the bottom,
+  // settings toolbar at the top. One-time migration per room moves
+  // previously saved top-of-room positions into the bottom row
+  // (visibility kept; scale/rotation reset to the row layout so icons
+  // sit next to each other without overlapping). After that, wherever
+  // the visitor drags/pinches an icon is saved as before.
+  const layoutRef = useRef(bottomWidgetLayout(window.innerWidth, window.innerHeight,
+    HADITH_BOOKS.filter(b => b.id !== 'bukhari' && b.id !== 'muslim').length));
+  const migrateRef = useRef(!localStorage.getItem(`widget-layout-bottom-v1-${roomId}`));
+  useEffect(() => {
+    try { localStorage.setItem(`widget-layout-bottom-v1-${roomId}`, '1'); } catch { /* ignore */ }
+  }, [roomId]);
+  const initialWidgetState = (id: string): ComponentState => {
+    const spot = layoutRef.current.main[id];
+    const saved = loadComponentState(`${id}-${roomId}`, {
+      position: spot.position, visible: true, scale: spot.scale, rotation: 0,
     });
-  });
+    return migrateRef.current
+      ? { ...saved, position: spot.position, scale: spot.scale, rotation: 0 }
+      : saved;
+  };
 
-  const [calendar, setCalendar] = useState<ComponentState>(() => {
-    const isMobile = window.innerWidth < 640;
-    return loadComponentState(`calendar-${roomId}`, {
-      position: isMobile ? { x: 80, y: 80 } : { x: 170, y: 30 },
-      visible: true, scale: 1, rotation: 0
-    });
-  });
+  const [clock, setClock] = useState<ComponentState>(() => initialWidgetState('clock'));
+  const [calendar, setCalendar] = useState<ComponentState>(() => initialWidgetState('calendar'));
+  const [prayerMat, setPrayerMat] = useState<ComponentState>(() => initialWidgetState('prayerMat'));
+  const [quran, setQuran] = useState<ComponentState>(() => initialWidgetState('quran'));
+  const [bukhariBook, setBukhariBook] = useState<ComponentState>(() => initialWidgetState('bukhariBook'));
+  const [muslimBook, setMuslimBook] = useState<ComponentState>(() => initialWidgetState('muslimBook'));
+  const [soundControls, setSoundControls] = useState<ComponentState>(() => initialWidgetState('soundControls'));
+  const [dhikr, setDhikr] = useState<ComponentState>(() => initialWidgetState('dhikr'));
 
-  const [prayerMat, setPrayerMat] = useState<ComponentState>(() => {
-    const isMobile = window.innerWidth < 640;
-    return loadComponentState(`prayerMat-${roomId}`, {
-      position: isMobile ? { x: 165, y: 80 } : { x: 300, y: 30 },
-      visible: true, scale: 1, rotation: 0
-    });
-  });
-
-  const [quran, setQuran] = useState<ComponentState>(() => {
-    const isMobile = window.innerWidth < 640;
-    return loadComponentState(`quran-${roomId}`, {
-      position: isMobile ? { x: 10, y: 170 } : { x: 30, y: 160 },
-      visible: true, scale: 1, rotation: 0
-    });
-  });
-
-  const [bukhariBook, setBukhariBook] = useState<ComponentState>(() => {
-    const isMobile = window.innerWidth < 640;
-    return loadComponentState(`bukhariBook-${roomId}`, {
-      position: isMobile ? { x: 80, y: 170 } : { x: 170, y: 160 },
-      visible: true, scale: 1, rotation: 0
-    });
-  });
-
-  const [muslimBook, setMuslimBook] = useState<ComponentState>(() => {
-    const isMobile = window.innerWidth < 640;
-    return loadComponentState(`muslimBook-${roomId}`, {
-      position: isMobile ? { x: 150, y: 170 } : { x: 300, y: 160 },
-      visible: true, scale: 1, rotation: 0
-    });
-  });
-
-  const [soundControls, setSoundControls] = useState<ComponentState>(() => {
-    const isMobile = window.innerWidth < 640;
-    return loadComponentState(`soundControls-${roomId}`, {
-      position: isMobile ? { x: 250, y: 80 } : { x: 430, y: 30 },
-      visible: true, scale: 1, rotation: 0
-    });
-  });
-
-  const [dhikr, setDhikr] = useState<ComponentState>(() => {
-    const isMobile = window.innerWidth < 640;
-    return loadComponentState(`dhikr-${roomId}`, {
-      position: isMobile ? { x: 240, y: 170 } : { x: 560, y: 30 },
-      visible: true, scale: 1, rotation: 0
-    });
-  });
-
-
-  // All other books: hidden until selected in the books menu (default off)
+  // All other books: hidden until selected in the books menu (default off);
+  // when turned on they appear in rows just above the main bottom row.
   const EXTRA_BOOKS = HADITH_BOOKS.filter(b => b.id !== 'bukhari' && b.id !== 'muslim')
-    .map((b, i) => ({ id: b.id, widgetId: b.widgetId, name: b.coverName, colour: b.colour,
-      pos: { x: 30 + (i % 6) * 130, y: 160 + Math.floor(i / 6) * 130 } }));
+    .map((b, i) => ({ id: b.id, widgetId: b.widgetId, name: b.coverName, colour: b.colour, spot: layoutRef.current.extra[i] }));
   const [extraBooks, setExtraBooks] = useState<Record<string, ComponentState>>(() =>
-    Object.fromEntries(EXTRA_BOOKS.map(b => [b.widgetId, loadComponentState(`${b.widgetId}-${roomId}`, {
-      position: window.innerWidth < 640 ? { x: 10 + (b.pos.x % 220), y: 260 + Math.floor(b.pos.y / 290) * 90 } : b.pos,
-      visible: false, scale: 1, rotation: 0,
-    })])));
+    Object.fromEntries(EXTRA_BOOKS.map(b => {
+      const saved = loadComponentState(`${b.widgetId}-${roomId}`, {
+        position: b.spot.position, visible: false, scale: b.spot.scale, rotation: 0,
+      });
+      return [b.widgetId, migrateRef.current
+        ? { ...saved, position: b.spot.position, scale: b.spot.scale, rotation: 0 }
+        : saved];
+    })));
   const extraBooksRef = useRef(extraBooks);
   extraBooksRef.current = extraBooks;
   const setExtraBook = (widgetId: string) =>
