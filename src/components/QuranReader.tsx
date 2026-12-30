@@ -15,7 +15,7 @@ import { fetchSurahVerses, loadCachedSurah, loadQuranSearchIndex, VerseDTO } fro
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from "@/lib/bookSearch";
 import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/lib/quranRecitation";
 import { LanguageSelector } from "./LanguageSelector";
-import { BookNightModeToggle, BookUiSizeControl, BookWindow, defaultBookFontScale, loadBookFontScale } from "./BookWindow";
+import { BookNightModeToggle, BookTextSizeControl, BookUiSizeControl, BookWindow, loadBookFontScale } from "./BookWindow";
 import { getLanguage, isRtlLanguage } from "@/lib/languages";
 import { ArrowLeft, Loader2, Pause, Play, Repeat, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
@@ -850,19 +850,7 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
       <div data-book-chrome="bottom" className="quran-bottom-bar shrink-0 select-none">
         <div className={`quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2${view === 'reader' ? ' quran-options-row-reader' : ''}`}>
           {view === 'topics' && <BookNightModeToggle className="quran-round-btn" />}
-          <div className="quran-font-controls flex items-center" data-no-window-drag>
-            <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
-              disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
-              className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A-</Button>
-            <Button variant="ghost" onClick={() => changeFontScale(defaultBookFontScale())}
-              aria-label={t('quran.text.size.reset')} title={t('quran.text.size.reset')}
-              className="quran-font-btn h-11 min-w-11 px-1 font-semibold tabular-nums text-base">
-              {Math.round(fontScale * 100)}%
-            </Button>
-            <Button variant="outline" onClick={() => changeFontScale(fontScale + 0.1)}
-              disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
-              className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
-          </div>
+          <BookTextSizeControl scale={fontScale} onChange={changeFontScale} />
           {view === 'reader' && (
           <div className="quran-toggle-group quran-show-toggle quran-transliteration-toggle flex items-center gap-2"
             onClick={(e) => { if (!(e.target as HTMLElement).closest('[role="switch"]')) setShowTransliteration(!showTransliteration); }}>

@@ -129,6 +129,73 @@ export function useBookUiSize(): BookUiSize | null {
   return useContext(BookUiSizeContext);
 }
 
+interface BookSizeControlProps {
+  className: string;
+  label: string;
+  decreaseLabel: string;
+  increaseLabel: string;
+  resetLabel: string;
+  scale: number;
+  min: number;
+  max: number;
+  decreaseText: string;
+  increaseText: string;
+  onChange: (next: number) => void;
+  onReset: () => void;
+}
+
+/**
+ * One shared bottom-bar size control, used for both Text size and
+ * UI size. Sharing the exact same label + stepper structure (and
+ * the .book-size-* CSS) keeps the two rows symmetrical: the labels
+ * sit in identical left-hand slots and all six buttons (- / % / +
+ * and A- / % / A+) get the same width and height.
+ * Tapping the % resets.
+ */
+function BookSizeControl({ className, label, decreaseLabel, increaseLabel, resetLabel,
+  scale, min, max, decreaseText, increaseText, onChange, onReset }: BookSizeControlProps) {
+  return (
+    <div className={`book-size-controls ${className}`} data-no-window-drag>
+      <span className="book-size-label book-ui-label">{label}</span>
+      <div className="book-size-stepper book-ui-stepper">
+        <Button variant="outline" onClick={() => onChange(scale - 0.1)}
+          disabled={scale <= min} aria-label={decreaseLabel}
+          className="book-size-btn book-ui-btn font-semibold">{decreaseText}</Button>
+        <Button variant="ghost" onClick={onReset}
+          aria-label={resetLabel} title={resetLabel}
+          className="book-size-btn book-ui-btn book-ui-percent font-semibold tabular-nums">
+          {Math.round(scale * 100)}%
+        </Button>
+        <Button variant="outline" onClick={() => onChange(scale + 0.1)}
+          disabled={scale >= max} aria-label={increaseLabel}
+          className="book-size-btn book-ui-btn font-semibold">{increaseText}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** "Text size" A- / % / A+ for the bottom bar, labelled on the
+ *  left exactly like "UI size" below it. Tapping the % resets. */
+export function BookTextSizeControl({ scale, onChange }: {
+  scale: number;
+  onChange: (next: number) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <BookSizeControl
+      className="book-text-controls quran-font-controls"
+      label={t('book.text.size')}
+      decreaseLabel={t('quran.text.size.decrease')}
+      increaseLabel={t('quran.text.size.increase')}
+      resetLabel={t('quran.text.size.reset')}
+      scale={scale} min={0.8} max={3}
+      decreaseText="A-" increaseText="A+"
+      onChange={onChange}
+      onReset={() => onChange(defaultBookFontScale())}
+    />
+  );
+}
+
 /** "UI size" - / % / + for the bottom bar next to A-/A+.
  *  Tapping the % resets to 100%. */
 export function BookUiSizeControl() {
@@ -137,22 +204,17 @@ export function BookUiSizeControl() {
   if (!ctx) return null;
   const { scale, setScale } = ctx;
   return (
-    <div className="book-ui-controls" data-no-window-drag>
-      <span className="book-ui-label">{t('book.ui.size')}</span>
-      <div className="book-ui-stepper">
-        <Button variant="outline" onClick={() => setScale(scale - 0.1)}
-          disabled={scale <= 0.5} aria-label={t('book.ui.size.decrease')}
-          className="book-ui-btn font-semibold">-</Button>
-        <Button variant="ghost" onClick={() => setScale(1)}
-          aria-label={t('book.ui.size.reset')} title={t('book.ui.size.reset')}
-          className="book-ui-btn book-ui-percent font-semibold tabular-nums">
-          {Math.round(scale * 100)}%
-        </Button>
-        <Button variant="outline" onClick={() => setScale(scale + 0.1)}
-          disabled={scale >= 3} aria-label={t('book.ui.size.increase')}
-          className="book-ui-btn font-semibold">+</Button>
-      </div>
-    </div>
+    <BookSizeControl
+      className="book-ui-controls"
+      label={t('book.ui.size')}
+      decreaseLabel={t('book.ui.size.decrease')}
+      increaseLabel={t('book.ui.size.increase')}
+      resetLabel={t('book.ui.size.reset')}
+      scale={scale} min={0.5} max={3}
+      decreaseText="-" increaseText="+"
+      onChange={setScale}
+      onReset={() => setScale(1)}
+    />
   );
 }
 

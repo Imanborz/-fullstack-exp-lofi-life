@@ -10,7 +10,7 @@ import {
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Loader2, Search, Share2, Star, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BookNightModeToggle, BookUiSizeControl, BookWindow, defaultBookFontScale, loadBookFontScale } from './BookWindow';
+import { BookNightModeToggle, BookTextSizeControl, BookUiSizeControl, BookWindow, loadBookFontScale } from './BookWindow';
 import { LanguageSelector } from './LanguageSelector';
 import { getLanguage, isRtlLanguage } from '@/lib/languages';
 import { makeSnippet, matchesGroups, normalizeForSearch, queryGroups, SEARCH_RESULT_LIMIT } from '@/lib/bookSearch';
@@ -640,17 +640,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
             <div data-book-chrome="bottom" className="quran-bottom-bar shrink-0 select-none">
               <div className="quran-options-row flex flex-wrap items-center gap-x-5 gap-y-2">
                 <BookNightModeToggle className="quran-round-btn" />
-                <div className="quran-font-controls flex items-center" data-no-window-drag>
-              <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
-                disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
-                className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A-</Button>
-              <Button variant="ghost" onClick={() => changeFontScale(defaultBookFontScale())}
-                aria-label={t('quran.text.size.reset')} title={t('quran.text.size.reset')}
-                className="quran-font-btn h-11 min-w-11 px-1 font-semibold tabular-nums text-base">{Math.round(fontScale * 100)}%</Button>
-              <Button variant="outline" onClick={() => changeFontScale(fontScale + 0.1)}
-                disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
-                className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
-            </div>
+                <BookTextSizeControl scale={fontScale} onChange={changeFontScale} />
                 <BookUiSizeControl />
                 <Button variant="outline" size="icon" onClick={onClose}
                   aria-label={t('quran.close')} title={t('quran.close')}
@@ -755,17 +745,7 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                     <Share2 className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">{t('hadith.share')}</span>
                   </Button>
                 </div>
-                <div className="quran-font-controls flex items-center" data-no-window-drag>
-              <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
-                disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
-                className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A-</Button>
-              <Button variant="ghost" onClick={() => changeFontScale(defaultBookFontScale())}
-                aria-label={t('quran.text.size.reset')} title={t('quran.text.size.reset')}
-                className="quran-font-btn h-11 min-w-11 px-1 font-semibold tabular-nums text-base">{Math.round(fontScale * 100)}%</Button>
-              <Button variant="outline" onClick={() => changeFontScale(fontScale + 0.1)}
-                disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
-                className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
-            </div>
+                <BookTextSizeControl scale={fontScale} onChange={changeFontScale} />
                 <BookUiSizeControl />
               </div>
               <div className="quran-playback-bar">

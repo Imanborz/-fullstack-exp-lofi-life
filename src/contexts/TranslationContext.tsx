@@ -147,6 +147,7 @@ const translations = {
     'controls.nasai': 'Sunan an-Nasa\'i', 'controls.abudawud': 'Sunan Abi Dawud', 'controls.tirmidhi': 'Jami at-Tirmidhi', 'controls.ibnmajah': 'Sunan Ibn Majah', 'controls.malik': 'Muwatta Malik', 'controls.ahmed': 'Musnad Ahmad', 'controls.darimi': 'Sunan ad-Darimi', 'hadith.topics.count': 'hadith', 'hadith.search.number': 'Go to hadith number', 'hadith.go': 'Go', 'hadith.go.back': 'Go back', 'quran.topics.count': 'surahs', 'quran.search.placeholder': 'Search surah number or name (e.g. 2, Al-Baqarah, 2:255)', 'quran.favourites': 'Favourites', 'quran.favourites.empty': 'No favourites yet. Star a surah or a verse while reading to find it here.', 'quran.favourite.toggle': 'Favourite this verse', 'quran.verses.count': 'verses', 'hadith.to': 'to', 'hadith.favourites': 'Favourites', 'hadith.favourites.empty': 'No favourites in this book yet. Star a chapter or a hadith while reading to find it here.', 'hadith.favourite.toggle': 'Favourite this hadith', 'hadith.partial.note': 'partial edition (chapters 8–30 not yet available)', 'hadith.arabic.only.note': 'Arabic only — no official translation of this book is available yet.', 'hadith.books.menu': 'Books', 'hadith.unavailable.short': 'text not available yet', 'hadith.partial.short': 'partial', 'hadith.arabic.only.short': 'Arabic only', 'hadith.unavailable.note': 'This collection is not available in a free verified dataset yet, so its text is not shown here rather than risk errors. It will be added when a reliable source is available.', 'hadith.filter.sahih.only': 'Sahih only', 'hadith.filter.include.hasan': 'Include Hasan', 'hadith.filter.no.grading.data': 'No grading data for this book, so the filter cannot match hadith here.', 'hadith.filter.none': 'No hadith in this chapter matches the grading filter.', 'hadith.search.word.placeholder': 'Search a word or hadith number (e.g. Miswak)', 'quran.search.word.placeholder': 'Search a word, surah or verse (e.g. mercy, 2:255)', 'book.search.searching': 'Searching the whole book…', 'book.search.results': 'results', 'book.search.showing.first': 'showing first', 'book.search.none': 'No matches for',
     'book.form.flat': 'Lay book flat', 'book.form.standing': 'Stand book up', 'book.form.original': 'Original book', 'book.colour': 'Book colour', 'book.colour.custom': 'Choose any colour',
     'book.night.mode': 'Night mode', 'book.night.mode.on': 'Turn on book night mode', 'book.night.mode.off': 'Turn off book night mode',
+    'book.text.size': 'Text size',
     'quran.text.size.decrease': 'Decrease text size', 'quran.text.size.increase': 'Increase text size', 'quran.text.size.reset': 'Reset text size',
     'book.ui.size': 'UI size', 'book.ui.size.decrease': 'Decrease UI size', 'book.ui.size.increase': 'Increase UI size', 'book.ui.size.reset': 'Reset UI size',
     'book.ui.size.compact': 'Compact', 'book.ui.size.normal': 'Normal', 'book.ui.size.large': 'Large',
@@ -507,6 +508,7 @@ const translations = {
     'tetris.blocks.remaining': 'blocks remaining',
   },
   ru: {
+    'book.text.size': 'Размер текста', 'book.ui.size': 'Размер интерфейса',
     'room.chechnya.name': 'Чечня', 'room.dagestan.name': 'Дагестан', 'room.egypt.name': 'Египет', 'room.georgia.name': 'Грузия', 'room.ingushetia.name': 'Ингушетия',
     'filter.chilling': 'Отдых', 'filter.mechanics': 'Механика', 'filter.transport': 'Транспорт', 'filter.outside': 'На улице',
     'filter.cities': 'Города', 'filter.worlds': 'Миры', 'filter.fantasy': 'Фэнтези', 'filter.fantasy.empty': 'Комнаты фэнтези скоро появятся — по мотивам фильмов, мультфильмов, сериалов и аниме.', 'filter.search.rooms': 'Поиск комнат...',
@@ -740,6 +742,7 @@ const translations = {
     'controls.drag.hint': 'Перетаскивайте компоненты для изменения их положения. Настройки сохраняются для каждой комнаты.',
   },
   nl: {
+    'book.text.size': 'Tekstgrootte', 'book.ui.size': 'UI-grootte',
     'room.chechnya.name': 'Tsjetsjenië', 'room.dagestan.name': 'Dagestan', 'room.egypt.name': 'Egypte', 'room.georgia.name': 'Georgië', 'room.ingushetia.name': 'Ingoesjetië',
     'widget.resize': 'Sleep de hoek om te vergroten of verkleinen',
     'widget.rotate': 'Sleep om te draaien, dubbelklik om te resetten',
@@ -885,6 +888,7 @@ const translations = {
     'navigation.back': 'Terug',
   },
   fr: {
+    'book.text.size': 'Taille du texte', 'book.ui.size': 'Taille de l\'interface',
     'room.chechnya.name': 'Tchétchénie', 'room.dagestan.name': 'Daghestan', 'room.egypt.name': 'Égypte', 'room.georgia.name': 'Géorgie', 'room.ingushetia.name': 'Ingouchie',
     'widget.resize': 'Glisser le coin pour redimensionner',
     'widget.rotate': 'Glisser pour pivoter, double-clic pour réinitialiser',
@@ -994,6 +998,7 @@ const translations = {
     'navigation.back': 'Retour',
   },
   de: {
+    'book.text.size': 'Textgröße', 'book.ui.size': 'UI-Größe',
     'room.chechnya.name': 'Tschetschenien', 'room.dagestan.name': 'Dagestan', 'room.egypt.name': 'Ägypten', 'room.georgia.name': 'Georgien', 'room.ingushetia.name': 'Inguschetien',
     'widget.resize': 'Ecke ziehen, um die Größe zu ändern',
     'widget.rotate': 'Ziehen zum Drehen, Doppelklick zum Zurücksetzen',
