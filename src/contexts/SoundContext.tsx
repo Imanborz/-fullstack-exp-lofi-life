@@ -124,7 +124,9 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Alive-only sounds not already in the room's sound list (cats is
     // in every room's list now, handled above; this covers future ones).
     (Object.entries(ALIVE_SOUND_FILE) as [AliveId, string][]).forEach(([id, soundId]) => {
-      if (room.sounds.includes(soundId)) return;
+      // Humans is already covered by the room's mumbling/people slider;
+      // every other selected animal plays in any room.
+      if (id === 'humans' || room.sounds.includes(soundId)) return;
       const v = aliveVols[id] ?? DEFAULT_SOUND_VOLUME;
       if (aliveState[id] && v > 0) ambientEngine.start(soundId, v / 100, roomContext(roomId));
       else ambientEngine.stop(soundId);
@@ -133,10 +135,11 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const startRoomSounds = useCallback((roomId: string) => {
     currentRoomRef.current = roomId;
-    // Clicking a room means "play its ambience": re-enable if a previous
-    // session left ambient off, so sounds start immediately on entry.
-    if (!enabled) setEnabledState(true);
+    // A muted/off room stays muted across refresh, going back and
+    // entering a different room, until the visitor turns it back on
+    // (Iman, 2026-12-30) — entering a room never overrides the mute.
     ambientEngine.setMaster(masterVolume / 100, isMasterMuted);
+    if (!enabled) { ambientEngine.stopAll(); return; }
     applyRoomSounds(roomId, alive);
   }, [enabled, masterVolume, isMasterMuted, applyRoomSounds, alive]);
 
@@ -149,13 +152,16 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const setRoomSoundVolume = useCallback((roomId: string, soundId: string, volume: number) => {
     setRoomVolumes((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [soundId]: volume } }));
-    // Dragging an Alive-bound slider up re-checks its Alive box (sync).
+    // Animal slider sync is global: dragging it up re-checks the
+    // animal's box everywhere; muting it to 0 turns the animal off
+    // in every room (persisted), not just this one.
     const aliveId = aliveIdForSound(soundId);
     let aliveState = alive;
-    if (aliveId && volume > 0 && !alive[aliveId]) {
-      aliveState = { ...alive, [aliveId]: true };
+    if (aliveId && alive[aliveId] !== (volume > 0)) {
+      aliveState = { ...alive, [aliveId]: volume > 0 };
       setAliveState(aliveState);
       saveAlive(aliveState);
+      if (volume === 0) ambientEngine.stop(soundId);
     }
     if (enabled) {
       if (volume > 0 && aliveAllows(aliveState, soundId, roomById(roomId)?.category)) ambientEngine.start(soundId, volume / 100, roomContext(roomId));
@@ -164,35 +170,51 @@ export const SoundProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [enabled, alive]);
 
   const setAlive = useCallback((id: AliveId, on: boolean) => {
+    // Global choice: off here = off in every room, persisted.
     const next = { ...alive, [id]: on };
     setAliveState(next);
     saveAlive(next);
     const roomId = currentRoomRef.current;
-    if (on && !enabled) setEnabledState(true);
-    if (roomId) applyRoomSounds(roomId, next);
+    // Checking an animal never un-mutes a muted room.
+    if (roomId && enabled) applyRoomSounds(roomId, next);
+    else if (roomId && !on) ambientEngine.stop(ALIVE_SOUND_FILE[id]);
     if (on && roomId) {
-      // Checking Humans/Birds/Crickets: if this room's mapped slider
-      // sits too low, lift it to the 50% default so it is heard.
+      // Checking an animal: if its slider sits too low (e.g. muted to
+      // 0 earlier), lift it to the 50% default so it is heard.
       const room = roomById(roomId);
       const vols = volumesFor(roomId);
+      let liftedRoomSlider = false;
       (room?.sounds ?? []).forEach((s) => {
         if (aliveIdForSound(s) === id && !(vols[s] >= 40)) {
+          liftedRoomSlider = true;
           setRoomVolumes((prev) => ({ ...prev, [roomId]: { ...prev[roomId], [s]: DEFAULT_SOUND_VOLUME } }));
-          ambientEngine.start(s, DEFAULT_SOUND_VOLUME / 100, roomContext(roomId));
+          if (enabled) ambientEngine.start(s, DEFAULT_SOUND_VOLUME / 100, roomContext(roomId));
         }
       });
+      if (!liftedRoomSlider && !((aliveVolumes[id] ?? DEFAULT_SOUND_VOLUME) >= 40)) {
+        const nextVols = { ...aliveVolumes, [id]: DEFAULT_SOUND_VOLUME };
+        setAliveVolumesState(nextVols);
+        saveAliveVolumes(nextVols);
+        if (enabled) ambientEngine.start(ALIVE_SOUND_FILE[id], DEFAULT_SOUND_VOLUME / 100, roomContext(roomId));
+      }
     }
-  }, [alive, enabled, applyRoomSounds, volumesFor]);
+  }, [alive, aliveVolumes, enabled, applyRoomSounds, volumesFor]);
 
   const setAliveVolume = useCallback((id: AliveId, volume: number) => {
     const next = { ...aliveVolumes, [id]: volume };
     setAliveVolumesState(next);
     saveAliveVolumes(next);
+    // Same global sync as the room sliders: 0 = animal off everywhere,
+    // above 0 = on everywhere (persisted). Never un-mutes the room.
+    if (alive[id] !== (volume > 0)) {
+      const nextAlive = { ...alive, [id]: volume > 0 };
+      setAliveState(nextAlive);
+      saveAlive(nextAlive);
+    }
     const roomId = currentRoomRef.current;
     const soundId = ALIVE_SOUND_FILE[id];
     if (roomId && soundId) {
-      if (volume > 0 && !enabled) setEnabledState(true);
-      if (alive[id] && volume > 0) ambientEngine.start(soundId, volume / 100, roomContext(roomId));
+      if (enabled && volume > 0) ambientEngine.start(soundId, volume / 100, roomContext(roomId));
       else ambientEngine.stop(soundId);
     }
   }, [alive, aliveVolumes, enabled]);

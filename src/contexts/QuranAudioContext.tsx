@@ -73,6 +73,35 @@ const QuranAudioContext = createContext<QuranAudioContextType | undefined>(
   undefined
 );
 
+// Playback persistence (Iman, 2026-12-30): if the Qur'an is reading, it
+// keeps reading across going back a page (provider stays mounted) and
+// across refresh — surah, exact position, playing/paused, reciter and
+// loop choices are saved and restored where he left off. Browsers may
+// block autoplay after a refresh, so a blocked resume retries on the
+// first tap/keypress instead of silently staying paused.
+const PLAYBACK_KEY = 'quran-playback-v1';
+interface SavedPlayback {
+  surah: number; verse: number; timeSec: number; playing: boolean;
+  reciterId: number; loopSurah: boolean;
+  loopVerse: { surah: number; verseIndex: number } | null;
+}
+const loadSavedPlayback = (): SavedPlayback | null => {
+  try {
+    const v = JSON.parse(localStorage.getItem(PLAYBACK_KEY) || 'null');
+    if (!v || !Number.isFinite(v.surah) || v.surah < 1 || v.surah > 114) return null;
+    return {
+      surah: v.surah,
+      verse: Number.isFinite(v.verse) ? Math.max(0, v.verse) : 0,
+      timeSec: Number.isFinite(v.timeSec) ? Math.max(0, v.timeSec) : 0,
+      playing: v.playing === true,
+      reciterId: v.reciterId === 2 || v.reciterId === 7 ? v.reciterId : 7,
+      loopSurah: v.loopSurah === true,
+      loopVerse: v.loopVerse && Number.isFinite(v.loopVerse.surah) && Number.isFinite(v.loopVerse.verseIndex)
+        ? { surah: v.loopVerse.surah, verseIndex: v.loopVerse.verseIndex } : null,
+    };
+  } catch { return null; }
+};
+
 const VERSES_PER_SURAH = [
   7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99,
   128, 111, 110, 98, 135, 112, 78, 118, 64, 77, 227, 93, 88, 69, 60, 34,
@@ -114,6 +143,49 @@ export const QuranAudioProvider = ({
   const loopSeekRef = useRef(false);
   const currentSurahRef = useRef<number | null>(null);
   const lastPositionMsRef = useRef(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const recitationRef = useRef<ChapterRecitation | null>(null);
+  const loadTokenRef = useRef(0);
+  const endedRef = useRef(false);
+  const stateRef = useRef({ currentVerse, currentWord, isPlaying });
+  stateRef.current = { currentVerse, currentWord, isPlaying };
+  const reciterRef = useRef(reciterId);
+  reciterRef.current = reciterId;
+  // True while playback should be sounding but the browser has not let
+  // it start yet (autoplay block after refresh): retry on first gesture.
+  const pendingResumeRef = useRef(false);
+  const restoredRef = useRef(false);
+
+  const savePlayback = useCallback((playingOverride?: boolean) => {
+    const surah = currentSurahRef.current;
+    if (surah === null) return;
+    const audio = audioRef.current;
+    const playing = playingOverride ?? (pendingResumeRef.current || (!!audio && !audio.paused && !endedRef.current));
+    try {
+      localStorage.setItem(PLAYBACK_KEY, JSON.stringify({
+        surah,
+        verse: stateRef.current.currentVerse,
+        timeSec: audio && Number.isFinite(audio.currentTime) ? audio.currentTime : 0,
+        playing,
+        reciterId: reciterRef.current,
+        loopSurah: loopSurahRef.current,
+        loopVerse: loopVerseRef.current,
+      } satisfies SavedPlayback));
+    } catch { /* storage unavailable */ }
+  }, []);
+
+  const armResumeOnGesture = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const retry = () => {
+      window.removeEventListener('pointerdown', retry);
+      window.removeEventListener('keydown', retry);
+      if (!pendingResumeRef.current) return;
+      audioRef.current?.play().catch(() => { /* still blocked */ });
+    };
+    window.addEventListener('pointerdown', retry);
+    window.addEventListener('keydown', retry);
+  }, []);
+
   const setLoopVerse = useCallback((loop: { surah: number; verseIndex: number } | null) => {
     loopVerseRef.current = loop;
     setLoopVerseState(loop);
@@ -128,7 +200,8 @@ export const QuranAudioProvider = ({
       setLoopSurahState(false);
       if (audioRef.current) audioRef.current.loop = false;
     }
-  }, []);
+    savePlayback();
+  }, [savePlayback]);
   const setLoopSurah = useCallback((loop: boolean) => {
     loopSurahRef.current = loop;
     setLoopSurahState(loop);
@@ -137,7 +210,8 @@ export const QuranAudioProvider = ({
       loopVerseRef.current = null;
       setLoopVerseState(null);
     }
-  }, []);
+    savePlayback();
+  }, [savePlayback]);
   const toggleLoopSurah = useCallback(() => {
     setLoopSurah(!loopSurahRef.current);
   }, [setLoopSurah]);
@@ -153,13 +227,6 @@ export const QuranAudioProvider = ({
     localStorage.setItem('quran-volume', String(clamped));
     if (audioRef.current) audioRef.current.volume = perceptualGain(clamped / 100);
   }, []);
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const recitationRef = useRef<ChapterRecitation | null>(null);
-  const loadTokenRef = useRef(0);
-  const endedRef = useRef(false);
-  const stateRef = useRef({ currentVerse, currentWord, isPlaying });
-  stateRef.current = { currentVerse, currentWord, isPlaying };
 
   const getAudio = useCallback((): HTMLAudioElement => {
     if (!audioRef.current) {
@@ -323,11 +390,16 @@ export const QuranAudioProvider = ({
     const onTimeUpdate = () => syncPosition();
     const onPlay = () => {
       endedRef.current = false;
+      pendingResumeRef.current = false;
       setIsPlaying(true);
+      savePlayback(true);
     };
     const onPause = () => {
       // Pause issued by a verse-loop seek-back is not a user pause.
-      if (!loopSeekRef.current) setIsPlaying(false);
+      if (!loopSeekRef.current) {
+        setIsPlaying(false);
+        if (!pendingResumeRef.current) savePlayback(false);
+      }
     };
     const onEnded = () => {
       const loop = loopVerseRef.current;
@@ -344,8 +416,10 @@ export const QuranAudioProvider = ({
         return;
       }
       endedRef.current = true;
+      pendingResumeRef.current = false;
       setIsPlaying(false);
       setCurrentWord(null);
+      savePlayback(false);
     };
     const onError = () => {
       if (!audio.src) return;
@@ -365,7 +439,25 @@ export const QuranAudioProvider = ({
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("error", onError);
     };
-  }, [getAudio, syncPosition]);
+  }, [getAudio, syncPosition, savePlayback]);
+
+  // Keep the saved position fresh while reading (refresh resumes at
+  // the exact second), and save on page hide/close too.
+  useEffect(() => {
+    if (!isPlaying) return;
+    const id = setInterval(() => savePlayback(true), 1000);
+    return () => clearInterval(id);
+  }, [isPlaying, savePlayback]);
+  useEffect(() => {
+    const onHide = () => savePlayback();
+    const onVisibility = () => { if (document.visibilityState === 'hidden') savePlayback(); };
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [savePlayback]);
 
   // rAF loop while playing for smooth word highlighting
   // (timeupdate alone only fires ~4x/second).
@@ -385,7 +477,8 @@ export const QuranAudioProvider = ({
       surah: number,
       reciter: number,
       startVerseIndex: number,
-      autoplay: boolean
+      autoplay: boolean,
+      startTimeSec?: number
     ) => {
       const token = ++loadTokenRef.current;
       if (loopVerseRef.current && loopVerseRef.current.surah !== surah) {
@@ -405,7 +498,9 @@ export const QuranAudioProvider = ({
           Math.max(startVerseIndex, 0),
           recitation.timings.length - 1
         );
-        const startMs = recitation.timings[verseIndex]?.fromMs ?? 0;
+        const startMs = startTimeSec !== undefined
+          ? startTimeSec * 1000
+          : recitation.timings[verseIndex]?.fromMs ?? 0;
 
         audio.src = recitation.audioUrl;
         audio.loop = loopSurahRef.current;
@@ -423,12 +518,20 @@ export const QuranAudioProvider = ({
           syncPosition();
           setIsLoading(false);
           if (autoplay) {
+            pendingResumeRef.current = true;
             audio.play().catch(() => {
-              if (token === loadTokenRef.current) setIsPlaying(false);
+              // Autoplay blocked (e.g. after refresh): stay loaded at
+              // the saved position and resume on the first gesture.
+              if (token === loadTokenRef.current) {
+                setIsPlaying(false);
+                armResumeOnGesture();
+              }
             });
           } else {
+            pendingResumeRef.current = false;
             setIsPlaying(false);
           }
+          savePlayback(autoplay);
         };
 
         if (audio.readyState >= 1) {
@@ -452,8 +555,33 @@ export const QuranAudioProvider = ({
         );
       }
     },
-    [getAudio, syncPosition]
+    [getAudio, syncPosition, savePlayback, armResumeOnGesture]
   );
+
+  // Restore after refresh: reload the saved surah at the saved second
+  // and keep reading if it was reading (gesture retry if blocked).
+  useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    const saved = loadSavedPlayback();
+    if (!saved) return;
+    if (saved.loopSurah) {
+      loopSurahRef.current = true;
+      setLoopSurahState(true);
+    }
+    if (saved.loopVerse && saved.loopVerse.surah === saved.surah) {
+      loopVerseRef.current = saved.loopVerse;
+      setLoopVerseState(saved.loopVerse);
+    }
+    setReciterId(saved.reciterId);
+    saveReciterId(saved.reciterId);
+    currentSurahRef.current = saved.surah;
+    setCurrentSurah(saved.surah);
+    setCurrentVerse(saved.verse);
+    stateRef.current.currentVerse = saved.verse;
+    void loadAndPlay(saved.surah, saved.reciterId, saved.verse, saved.playing, saved.timeSec);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const playSurah = useCallback(
     (surah: number, versesData: VerseDTO[], startFrom: number = 0) => {
@@ -467,9 +595,11 @@ export const QuranAudioProvider = ({
 
   const pause = useCallback(() => {
     // Only pause the element — position is kept, resume() continues here.
+    pendingResumeRef.current = false;
     audioRef.current?.pause();
     setIsPlaying(false);
-  }, []);
+    savePlayback(false);
+  }, [savePlayback]);
 
   const resume = useCallback(() => {
     const audio = audioRef.current;
@@ -482,10 +612,14 @@ export const QuranAudioProvider = ({
       endedRef.current = false;
       setCurrentVerse(0);
     }
-    audio.play().catch(() => setIsPlaying(false));
-  }, [currentSurah]);
+    pendingResumeRef.current = true;
+    audio.play().catch(() => { setIsPlaying(false); armResumeOnGesture(); });
+    savePlayback(true);
+  }, [currentSurah, savePlayback, armResumeOnGesture]);
 
   const stop = useCallback(() => {
+    pendingResumeRef.current = false;
+    try { localStorage.removeItem(PLAYBACK_KEY); } catch { /* noop */ }
     loadTokenRef.current++;
     const audio = audioRef.current;
     if (audio) {
@@ -525,13 +659,16 @@ export const QuranAudioProvider = ({
       endedRef.current = false;
       audio.currentTime = (recitation.timings[clamped]?.fromMs ?? 0) / 1000;
       setCurrentVerse(clamped);
+      stateRef.current.currentVerse = clamped;
       setCurrentWord(null);
       syncPosition();
       if (autoplay) {
-        audio.play().catch(() => setIsPlaying(false));
+        pendingResumeRef.current = true;
+        audio.play().catch(() => { setIsPlaying(false); armResumeOnGesture(); });
       }
+      savePlayback(autoplay || !audio.paused);
     },
-    [syncPosition]
+    [syncPosition, savePlayback, armResumeOnGesture]
   );
 
   const nextVerse = useCallback(() => {

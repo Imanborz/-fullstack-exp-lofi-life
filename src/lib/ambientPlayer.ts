@@ -13,6 +13,12 @@ export const SOUND_LABELS: Record<string, string> = {
   forest: 'Forest', pool: 'Pool water',
   cooking: 'Cooking', dishes: 'Dishes', match: 'Match',
   people: 'People mumbling', mumbling: 'Family Voices', traffic: 'Traffic', cats: 'Cats',
+  bees: 'Bees', 'big-cat': 'Big cat', budgies: 'Budgies', chickens: 'Chickens',
+  cockatiels: 'Cockatiels', cows: 'Cows', crows: 'Crows', dogs: 'Dogs',
+  dolphins: 'Dolphins', fish: 'Fish', goats: 'Goats', hen: 'Hen',
+  horses: 'Horses', hyenas: 'Hyenas', monkey: 'Monkey',
+  mosquitoes: 'Mosquitoes', owl: 'Owl', sheep: 'Sheep', snakes: 'Snakes',
+  toad: 'Toad', whales: 'Whales', wolves: 'Wolves',
   basketball: 'Basketball game', tennis: 'Tennis match',
   badminton: 'Badminton hall', lake: 'Lake water',
   'bus-cozy': 'Cozy bus', 'bus-noisy': 'Noisy bus',
@@ -144,7 +150,20 @@ const hash = (s: string): number => {
 };
 const pick = <T,>(options: T[], seed: string): T => options[hash(seed) % options.length];
 
-interface SoundFile { file: string; kind: 'loop' | 'oneshot'; minGapMs?: number; maxGapMs?: number; firstGapMs?: [number, number]; }
+interface SoundFile {
+  file: string;
+  kind: 'loop' | 'oneshot' | 'interval' | 'gated-loop';
+  minGapMs?: number; maxGapMs?: number; firstGapMs?: [number, number];
+  /** interval: exact repeat period / delay before the first play */
+  intervalMs?: number; firstDelayMs?: number;
+  /** interval: alternate recordings, rotated each play */
+  altFiles?: string[];
+  /** interval burst: play burstCount times burstGapMs apart, then
+   *  pause burstPauseMs before the next burst */
+  burstCount?: number; burstGapMs?: number; burstPauseMs?: number;
+  /** gated-loop: play playMs, pause pauseMs, repeat */
+  playMs?: number; pauseMs?: number;
+}
 
 /** Wind recording for a room, per Iman's audition verdicts above. */
 const windFileFor = (ctx: RoomSoundContext): string => {
@@ -241,6 +260,58 @@ const filesFor = (id: string, ctx: RoomSoundContext): SoundFile[] => {
     ];
     case 'forest': return [{ file: 'forest-1', kind: 'loop' }];
     case 'pool': return [{ file: 'pool-long', kind: 'loop' }];
+    // Animals (Iman's auditioned picks + interval rules, 2026-12-30).
+    // Loop files are crossfade-seamed excerpts; interval clips are the
+    // exact segments he specified. See public/sounds/CREDITS.md.
+    case 'bees': return [{ file: 'alive-bees', kind: 'loop' }];
+    case 'big-cat': return [{ file: 'alive-big-cat', kind: 'loop' }];
+    case 'budgies': return [{ file: 'alive-budgies', kind: 'loop' }];
+    case 'chickens': return [{ file: 'alive-chickens', kind: 'loop' }];
+    // Cockatiels: #1 loops; #2 plays 3 times 20s apart, then a
+    // 3-minute pause before the next burst.
+    case 'cockatiels': return [
+      { file: 'alive-cockatiels', kind: 'loop' },
+      { file: 'alive-cockatiels-call', kind: 'interval', firstDelayMs: 20000, burstCount: 3, burstGapMs: 20000, burstPauseMs: 180000 },
+    ];
+    case 'cows': return [{ file: 'alive-cows', kind: 'loop' }];
+    case 'crows': return [{ file: 'alive-crows', kind: 'loop' }];
+    // Dogs: #2 inside rooms, #3 outside / on a balcony.
+    case 'dogs': return [{
+      file: ctx.category === 'outside' || ctx.category === 'worlds' || ctx.roomId.includes('balcony')
+        ? 'alive-dogs-outside' : 'alive-dogs-inside',
+      kind: 'loop',
+    }];
+    case 'dolphins': return [{ file: 'alive-dolphins', kind: 'loop' }];
+    case 'fish': return [{ file: 'alive-fish', kind: 'loop' }];
+    case 'goats': return [{ file: 'alive-goats', kind: 'loop' }];
+    case 'hen': return [{ file: 'alive-hen', kind: 'loop' }];
+    // Horses: first 2s of #2 loops (walking); every 5 minutes the
+    // rest of #2 plays, alternating with the first 3s of #3.
+    case 'horses': return [
+      { file: 'alive-horses', kind: 'loop' },
+      { file: 'alive-horses-call', altFiles: ['alive-horses-call-alt'], kind: 'interval', firstDelayMs: 300000, intervalMs: 300000 },
+    ];
+    case 'hyenas': return [{ file: 'alive-hyenas', kind: 'interval', firstDelayMs: 1000, intervalMs: 300000 }];
+    // Monkey: loops, but takes a 30s break after every 10s.
+    case 'monkey': return [{ file: 'alive-monkey', kind: 'gated-loop', playMs: 10000, pauseMs: 30000 }];
+    case 'mosquitoes': return [{ file: 'alive-mosquitoes', kind: 'loop' }];
+    case 'owl': return [{ file: 'alive-owl', kind: 'loop' }];
+    // Sheep: first 10s loops; the next 5s plays every 5 minutes;
+    // the rest of the recording is skipped.
+    case 'sheep': return [
+      { file: 'alive-sheep', kind: 'loop' },
+      { file: 'alive-sheep-call', kind: 'interval', firstDelayMs: 300000, intervalMs: 300000 },
+    ];
+    case 'snakes': return [{ file: 'alive-snakes', kind: 'loop' }];
+    // Toad: first 12s + the rest (from 14s) loops; seconds 12-14
+    // play every 30 seconds on top.
+    case 'toad': return [
+      { file: 'alive-toad', kind: 'loop' },
+      { file: 'alive-toad-call', kind: 'interval', firstDelayMs: 30000, intervalMs: 30000 },
+    ];
+    // Whales: first 5s, once every 4 minutes.
+    case 'whales': return [{ file: 'alive-whales', kind: 'interval', firstDelayMs: 1000, intervalMs: 240000 }];
+    case 'wolves': return [{ file: 'alive-wolves', kind: 'interval', firstDelayMs: 1000, intervalMs: 300000 }];
     default: return [];
   }
 };
@@ -253,7 +324,10 @@ interface Channel {
   fade: number; // 0..1 crossfade factor
   fadeTimer: number | null;
   loopAudio: HTMLAudioElement | null;
-  oneShotTimer: number | null;
+  /** All pending schedule timers (one-shots, intervals, gated loop) */
+  timers: Set<number>;
+  /** Per-spec rotation/burst counters, keyed by file */
+  scheduleState: Map<string, { plays: number }>;
   oneShotAudios: Set<HTMLAudioElement>;
   stopping: boolean;
 }
@@ -341,11 +415,15 @@ class AmbientPlayer {
         existing.stopping = false;
         if (existing.loopAudio?.paused) this.tryPlay(existing.loopAudio);
         this.fadeTo(existing, 1);
-        // Reschedule one-shots too (stopChannel cleared the timer);
-        // channels like cats have both a loop and one-shots.
-        if (existing.oneShotTimer === null) this.scheduleOneShots(existing, files, true);
+        // Reschedule one-shots/intervals/gated loop too (stopChannel
+        // cleared their timers); channels like cats/cockatiels have
+        // both a loop and scheduled clips.
+        if (existing.timers.size === 0) this.startSchedules(existing, files);
       } else {
-        if (existing.loopAudio?.paused) this.tryPlay(existing.loopAudio);
+        // A gated loop (monkey) pauses itself on purpose during its
+        // break; a volume/apply call must not restart it early.
+        const gatedBreak = files.some((f) => f.kind === 'gated-loop') && existing.timers.size > 0;
+        if (!gatedBreak && existing.loopAudio?.paused) this.tryPlay(existing.loopAudio);
         this.applyVolume(existing);
       }
       return;
@@ -357,11 +435,12 @@ class AmbientPlayer {
 
     const ch: Channel = {
       key, volume01, fade: 0, fadeTimer: null,
-      loopAudio: null, oneShotTimer: null, oneShotAudios: new Set(), stopping: false,
+      loopAudio: null, timers: new Set(), scheduleState: new Map(),
+      oneShotAudios: new Set(), stopping: false,
     };
     this.channels.set(key, ch);
 
-    const loop = files.find((f) => f.kind === 'loop');
+    const loop = files.find((f) => f.kind === 'loop' || f.kind === 'gated-loop');
     if (loop) {
       const audio = new Audio(`/sounds/${loop.file}.mp3`);
       audio.loop = true;
@@ -373,8 +452,73 @@ class AmbientPlayer {
       // raced loading/activation.
       audio.addEventListener('canplay', () => { if (!ch.stopping && audio.paused) this.tryPlay(audio); }, { once: true });
     }
-    if (files.some((f) => f.kind === 'oneshot')) this.scheduleOneShots(ch, files, true);
+    this.startSchedules(ch, files);
     this.fadeTo(ch, 1);
+  }
+
+  private later(ch: Channel, ms: number, fn: () => void) {
+    const timer = window.setTimeout(() => {
+      ch.timers.delete(timer);
+      if (!ch.stopping) fn();
+    }, ms);
+    ch.timers.add(timer);
+  }
+
+  private playClip(ch: Channel, file: string) {
+    const audio = new Audio(`/sounds/${file}.mp3`);
+    audio.preload = 'auto';
+    audio.volume = this.effectiveVolume(ch);
+    ch.oneShotAudios.add(audio);
+    audio.onended = () => ch.oneShotAudios.delete(audio);
+    void audio.play().catch(() => { /* ignore */ });
+  }
+
+  /** Start every scheduled part of a channel: random one-shots (pages,
+   *  thunder, cat meow), exact-interval clips (wolves/hyenas/whales
+   *  every few minutes, sheep/horse/toad/cockatiel calls), and the
+   *  gated loop (monkey: 10s on, 30s break). */
+  private startSchedules(ch: Channel, files: SoundFile[]) {
+    if (files.some((f) => f.kind === 'oneshot')) this.scheduleOneShots(ch, files, true);
+    files.filter((f) => f.kind === 'interval').forEach((spec) => {
+      ch.scheduleState.set(spec.file, { plays: 0 });
+      this.scheduleInterval(ch, spec, spec.firstDelayMs ?? spec.intervalMs ?? 60000);
+    });
+    const gated = files.find((f) => f.kind === 'gated-loop');
+    if (gated && ch.loopAudio) {
+      const cycle = () => {
+        if (ch.loopAudio?.paused) this.tryPlay(ch.loopAudio);
+        this.later(ch, gated.playMs ?? 10000, () => {
+          ch.loopAudio?.pause();
+          this.later(ch, gated.pauseMs ?? 30000, cycle);
+        });
+      };
+      // The loop is already playing from start(); first break comes
+      // after playMs.
+      this.later(ch, gated.playMs ?? 10000, () => {
+        ch.loopAudio?.pause();
+        this.later(ch, gated.pauseMs ?? 30000, cycle);
+      });
+    }
+  }
+
+  private scheduleInterval(ch: Channel, spec: SoundFile, delayMs: number) {
+    this.later(ch, delayMs, () => {
+      const state = ch.scheduleState.get(spec.file) ?? { plays: 0 };
+      const variants = [spec.file, ...(spec.altFiles ?? [])];
+      this.playClip(ch, variants[state.plays % variants.length]);
+      state.plays += 1;
+      ch.scheduleState.set(spec.file, state);
+      let next: number;
+      if (spec.burstCount) {
+        // e.g. cockatiels: 3 plays 20s apart, then a 3-minute pause.
+        next = state.plays % spec.burstCount === 0
+          ? (spec.burstPauseMs ?? 180000)
+          : (spec.burstGapMs ?? 20000);
+      } else {
+        next = spec.intervalMs ?? 60000;
+      }
+      this.scheduleInterval(ch, spec, next);
+    });
   }
 
   private scheduleOneShots(ch: Channel, files: SoundFile[], first: boolean) {
@@ -382,17 +526,10 @@ class AmbientPlayer {
     if (oneShots.length === 0) return;
     const spec = oneShots[Math.floor(Math.random() * oneShots.length)];
     const [min, max] = first && spec.firstGapMs ? spec.firstGapMs : [spec.minGapMs ?? 10000, spec.maxGapMs ?? 20000];
-    ch.oneShotTimer = window.setTimeout(() => {
-      ch.oneShotTimer = null;
-      if (ch.stopping) return;
-      const audio = new Audio(`/sounds/${spec.file}.mp3`);
-      audio.preload = 'auto';
-      audio.volume = this.effectiveVolume(ch);
-      ch.oneShotAudios.add(audio);
-      audio.onended = () => ch.oneShotAudios.delete(audio);
-      void audio.play().catch(() => { /* ignore */ });
+    this.later(ch, min + Math.random() * (max - min), () => {
+      this.playClip(ch, spec.file);
       this.scheduleOneShots(ch, files, false);
-    }, min + Math.random() * (max - min));
+    });
   }
 
   setVolume(id: string, volume01: number, ctx: RoomSoundContext) {
@@ -402,7 +539,8 @@ class AmbientPlayer {
   private stopChannel(ch: Channel) {
     if (ch.stopping) return;
     ch.stopping = true;
-    if (ch.oneShotTimer) { window.clearTimeout(ch.oneShotTimer); ch.oneShotTimer = null; }
+    ch.timers.forEach((t) => window.clearTimeout(t));
+    ch.timers.clear();
     this.fadeTo(ch, 0, () => {
       ch.loopAudio?.pause();
       ch.oneShotAudios.forEach((a) => a.pause());

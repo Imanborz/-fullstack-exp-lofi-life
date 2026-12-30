@@ -90,3 +90,39 @@ re-encoded mono 64kbps MP3, otherwise unchanged:
 | `adhan-madinah.mp3` | Call to prayer from the Prophet's Mosque, Madinah — ejaz215 | https://commons.wikimedia.org/wiki/File:33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg | CC BY 3.0 |
 | `adhan-azeez.mp3` | The Adhan – Muslim Call to Prayer – Aaqib Azeez — Atcovi | https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3 | CC BY-SA 4.0 |
 | `adhan-beautiful.mp3` | Beautiful adhan — Adam-synagda | https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg | CC0 1.0 |
+
+Animal sounds (Animals panel, Iman's auditioned picks 2026-12-30).
+Loop files are crossfade-seamed excerpts (no ping-pong — voices/animal
+calls are never reversed), loudness-normalized approx. -23 LUFS.
+Interval clips are the exact segments Iman specified.
+
+| File | Recording | Source | License | Edit / playback |
+|---|---|---|---|---|
+| `alive-bees.mp3` | Bees_buzzing_1 | https://freesound.org/people/TheGreenEyedGhost/sounds/707778/ | CC0 1.0 | loop (pick #2) |
+| `alive-big-cat.mp3` | tiger, roar, growl, wild | https://freesound.org/people/FALL-E/sounds/696476/ | CC0 1.0 | loop (pick #2) |
+| `alive-budgies.mp3` | Budgie chirping.wav — squashy555 | https://freesound.org/people/squashy555/sounds/240100/ | CC0 1.0 | loop (pick #1; replaces Parrots) |
+| `alive-chickens.mp3` | Clucking Chickens | https://freesound.org/people/flumpytripod/sounds/830091/ | CC0 1.0 | loop (pick #3) |
+| `alive-cockatiels.mp3` | cockatiel chirping.mp3 | https://freesound.org/people/Tairblenn/sounds/540151/ | CC0 1.0 | loop (pick #1) |
+| `alive-cockatiels-call.mp3` | cockatiel chirps and flaps | https://freesound.org/people/todorrobot/sounds/714210/ | CC0 1.0 | pick #2: 3 plays 20s apart, then 3-minute pause |
+| `alive-cows.mp3` | Cow moo #8 | https://freesound.org/people/spurioustransients/sounds/513565/ | CC0 1.0 | loop (pick #1) |
+| `alive-crows.mp3` | Crows flying and cawing over their nests | https://freesound.org/people/etienne.leplumey/sounds/534322/ | CC0 1.0 | loop (pick #1) |
+| `alive-dogs-inside.mp3` | atm_dogs_barking_mono_4824.wav | https://freesound.org/people/Mystikuum/sounds/402964/ | CC0 1.0 | loop inside rooms (pick #2) |
+| `alive-dogs-outside.mp3` | Dog barking | https://freesound.org/people/felix.blume/sounds/832435/ | CC0 1.0 | loop outside/balcony rooms (pick #3) |
+| `alive-dolphins.mp3` | Amazonian Dolphins | https://freesound.org/people/felix.blume/sounds/408555/ | CC0 1.0 | loop (pick #1) |
+| `alive-fish.mp3` | Seagulls, Ducks and Carp Fish Feeding Frenzy - Lake Mead | https://freesound.org/people/martialway47/sounds/259720/ | CC0 1.0 | loop (pick #2) |
+| `alive-goats.mp3` | Goats and sheep eating and bleating | https://freesound.org/people/Garuda1982/sounds/755876/ | CC0 1.0 | loop (pick #1) |
+| `alive-hen.mp3` | Rooster_Hens_Walking_Past_Stressed | https://freesound.org/people/Sonicquinn/sounds/592761/ | CC0 1.0 | loop (pick #3) |
+| `alive-horses.mp3` | Horse_Whinny.wav — foxen10 | https://freesound.org/people/foxen10/sounds/149024/ | CC0 1.0 | first 2s loop (pick #2) |
+| `alive-horses-call.mp3` | Horse_Whinny.wav — foxen10 | https://freesound.org/people/foxen10/sounds/149024/ | CC0 1.0 | rest of pick #2, every 5 minutes |
+| `alive-horses-call-alt.mp3` | S01-07_Classic horse whinny.wav — craigsmith | https://freesound.org/people/craigsmith/sounds/675418/ | CC0 1.0 | first 3s of pick #3, alternates with the above every 5 minutes |
+| `alive-hyenas.mp3` | HyenaLaugh1.wav — sounagix | https://freesound.org/people/sounagix/sounds/680844/ | CC0 1.0 | once every 5 minutes (pick #2) |
+| `alive-monkey.mp3` | monkeys-1.wav (Jaipur Monkey Temple) — xserra | https://freesound.org/people/xserra/sounds/93993/ | CC BY | loop with a 30s break after every 10s (pick #2) |
+| `alive-mosquitoes.mp3` | Mosquito 1 Edit.wav | https://freesound.org/people/IanFSA/sounds/662970/ | CC0 1.0 | loop (pick #2) |
+| `alive-owl.mp3` | Outdoor ambient of birds chirping, hooting, bees buzzing, dogs barking | https://freesound.org/people/Simonus18/sounds/727881/ | CC0 1.0 | loop (pick #3) |
+| `alive-sheep.mp3` | Sheep bleating | https://freesound.org/people/zachrau/sounds/383144/ | CC0 1.0 | first 10s loop (pick #3) |
+| `alive-sheep-call.mp3` | Sheep bleating | https://freesound.org/people/zachrau/sounds/383144/ | CC0 1.0 | seconds 10-15 every 5 minutes; rest skipped |
+| `alive-snakes.mp3` | Snake Pit | https://freesound.org/people/Andy19/sounds/252042/ | CC0 1.0 | loop (pick #1) |
+| `alive-toad.mp3` | Frogs — derjuli | https://freesound.org/people/derjuli/sounds/535066/ | CC0 1.0 | first 12s + rest from 14s loop (pick #3) |
+| `alive-toad-call.mp3` | Frogs — derjuli | https://freesound.org/people/derjuli/sounds/535066/ | CC0 1.0 | seconds 12-14 every 30 seconds |
+| `alive-whales.mp3` | whale song | https://freesound.org/people/muri_kuri/sounds/684188/ | CC0 1.0 | first 5s once every 4 minutes (pick #3) |
+| `alive-wolves.mp3` | Wolf howl — NaturesTemper | https://freesound.org/people/NaturesTemper/sounds/398430/ | CC0 1.0 | once every 5 minutes (pick #2) |
