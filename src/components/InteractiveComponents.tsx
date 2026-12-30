@@ -1,6 +1,6 @@
 import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Book, BookOpen, Circle, Layers, Palette, PanelLeft, PanelRight, Play, Square } from 'lucide-react';
+import { Book, BookOpen, Circle, Layers, Palette, PanelLeft, PanelRight, Play, Shapes, Square } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
 import { HADITH_BOOKS, type HadithBookId } from '@/lib/hadithBooks';
@@ -771,6 +771,23 @@ const MAT_CYCLE: MatDesign[] = ['ornate', 'quilted', 'rolled'];
 const MAT_DEFAULTS: Record<MatDesign, string> = { ornate: '#5e1224', quilted: '#1450c8', rolled: '#e8dcc8' };
 const MAT_PATTERN_DEFAULTS: Record<MatDesign, string> = { ornate: '#f0dfc0', quilted: '#d8b45a', rolled: '#d96f9e' };
 
+// Rolled-mat pattern choices: the existing flowers, every pattern from
+// Iman's two reference sheets (16 + 14, recreated as recolourable SVG
+// tiles), and a plain patternless option. Mat colour is the tile
+// background, pattern colour draws the motif, so both pickers always work.
+type RolledPattern = 'flowers' | 'squiggle-a' | 'big-dots' | 'waves-a' | 'polka' | 'grid-a'
+  | 'diagonal-a' | 'donuts' | 'contour-a' | 'paws' | 'chevron-a' | 'wavy-bands'
+  | 'diamond-sparkle' | 'striped-checker' | 'contour-b' | 'dot-gradient' | 'plus-grid'
+  | 'circles-star' | 'diamond-rows' | 'chevron-b' | 'fine-grid' | 'waves-b' | 'sunburst'
+  | 'diagonal-b' | 'squiggle-b' | 'checkerboard' | 'square-dots' | 'lattice' | 'large-grid'
+  | 'contour-c' | 'cross-lattice' | 'none';
+const ROLLED_PATTERNS: RolledPattern[] = ['flowers', 'squiggle-a', 'big-dots', 'waves-a', 'polka',
+  'grid-a', 'diagonal-a', 'donuts', 'contour-a', 'paws', 'chevron-a', 'wavy-bands',
+  'diamond-sparkle', 'striped-checker', 'contour-b', 'dot-gradient', 'plus-grid',
+  'circles-star', 'diamond-rows', 'chevron-b', 'fine-grid', 'waves-b', 'sunburst',
+  'diagonal-b', 'squiggle-b', 'checkerboard', 'square-dots', 'lattice', 'large-grid',
+  'contour-c', 'cross-lattice', 'none'];
+
 const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
   state: ComponentState; isDragging: boolean; tooltip: string;
   onOpen: () => void;
@@ -785,16 +802,19 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
   const [custom, setCustom] = useState<boolean>(() => load().custom === true);
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test(v.patternColour || '') ? v.patternColour : MAT_PATTERN_DEFAULTS[MAT_CYCLE.includes(v.design) ? v.design as MatDesign : 'ornate']; });
   const [patternCustom, setPatternCustom] = useState<boolean>(() => load().patternCustom === true);
+  const [rolledPattern, setRolledPattern] = useState<RolledPattern>(() => { const v = load(); return ROLLED_PATTERNS.includes(v.rolledPattern) ? v.rolledPattern : 'flowers'; });
   const { showColours, setShowColours, popoverRef, triggerRef } = useColourPopover();
-  const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu })); } catch { /* ignore */ } };
+  const { showColours: showPatterns, setShowColours: setShowPatterns, popoverRef: patternPopoverRef, triggerRef: patternTriggerRef } = useColourPopover();
+  const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean, rp: RolledPattern = rolledPattern) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu, rolledPattern: rp })); } catch { /* ignore */ } };
   const cycleDesign = () => {
     const next = MAT_CYCLE[(MAT_CYCLE.indexOf(design) + 1) % MAT_CYCLE.length];
     const c = custom ? colour : MAT_DEFAULTS[next];
     const pc = patternCustom ? patternColour : MAT_PATTERN_DEFAULTS[next];
-    setDesign(next); setColour(c); setPatternColour(pc); setShowColours(false); save(next, c, custom, pc, patternCustom);
+    setDesign(next); setColour(c); setPatternColour(pc); setShowColours(false); setShowPatterns(false); save(next, c, custom, pc, patternCustom);
   };
   const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true, patternColour, patternCustom); };
   const pickPatternColour = (c: string) => { setPatternColour(c); setPatternCustom(true); save(design, colour, custom, c, true); };
+  const pickRolledPattern = (rp: RolledPattern) => { setRolledPattern(rp); save(design, colour, custom, patternColour, patternCustom, rp); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   // Pattern colour is user-chosen; keep it visible against the mat base by
@@ -813,6 +833,64 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
     Array.from({ length: Math.floor((x1 - x0) / 4) + 1 }, (_, i) => (
       <line key={i} x1={x0 + i * 4} y1={y} x2={x0 + i * 4} y2={y + len} stroke={c} strokeWidth="1.6" strokeLinecap="round" />
     ));
+
+  // One recolourable SVG tile per reference pattern. The tile itself is
+  // transparent: the mat colour (gradient on the roll, flat in previews)
+  // shows through as the background and the pattern colour draws the
+  // motif, with soft/lace shades of it for the two-tone sheets.
+  const rolledPatternDef = (id: RolledPattern, uid: string) => {
+    const F = pat, S = patSoft, L = lace;
+    const tile = (w: number, h: number, body: React.ReactNode, transform?: string) => (
+      <pattern key={uid} id={uid} width={w} height={h} patternUnits="userSpaceOnUse" patternTransform={transform}>{body}</pattern>
+    );
+    switch (id) {
+      case 'squiggle-a': return tile(26, 26, <path d="M-2 8 Q5 1 12 8 T26 8 M-2 20 Q5 13 12 20 T26 20 M6 26 Q3 20 8 16" fill="none" stroke={F} strokeWidth="2.4" strokeLinecap="round" />);
+      case 'big-dots': return tile(16, 16, <><circle cx="8" cy="8" r="7" fill={F} /><circle cx="0" cy="0" r="3" fill={S} /><circle cx="16" cy="0" r="3" fill={S} /><circle cx="0" cy="16" r="3" fill={S} /><circle cx="16" cy="16" r="3" fill={S} /></>);
+      case 'waves-a': return tile(20, 12, <path d="M0 3 Q5 0 10 3 T20 3 M0 9 Q5 6 10 9 T20 9" fill="none" stroke={F} strokeWidth="3" strokeLinecap="round" />);
+      case 'polka': return tile(20, 20, <><circle cx="5" cy="5" r="4.6" fill={F} /><circle cx="15" cy="15" r="4.6" fill={F} /><circle cx="15" cy="5" r="2" fill={S} /><circle cx="5" cy="15" r="2" fill={S} /></>);
+      case 'grid-a': return tile(10, 10, <path d="M0 0 H10 M0 0 V10" stroke={F} strokeWidth="1.6" />);
+      case 'diagonal-a': return tile(14, 14, <rect width="7" height="14" fill={F} />, 'rotate(45)');
+      case 'donuts': return tile(18, 18, <><circle cx="9" cy="9" r="6.4" fill="none" stroke={F} strokeWidth="4.6" /><circle cx="9" cy="9" r="1.7" fill={S} /><circle cx="0" cy="0" r="3.4" fill="none" stroke={F} strokeWidth="3" /><circle cx="18" cy="0" r="3.4" fill="none" stroke={F} strokeWidth="3" /><circle cx="0" cy="18" r="3.4" fill="none" stroke={F} strokeWidth="3" /><circle cx="18" cy="18" r="3.4" fill="none" stroke={F} strokeWidth="3" /></>);
+      case 'contour-a': return tile(24, 24, <path d="M4 -2 Q10 6 4 12 Q-1 18 5 26 M16 -2 Q22 6 16 12 Q11 18 17 26" fill="none" stroke={F} strokeWidth="2.2" strokeLinecap="round" />);
+      case 'paws': return tile(24, 24, <g fill={F}><ellipse cx="7" cy="15" rx="4.4" ry="3.6" /><circle cx="2.6" cy="9.6" r="1.9" /><circle cx="6.4" cy="7.8" r="2" /><circle cx="10.2" cy="9.6" r="1.9" /><ellipse cx="19" cy="6" rx="3.6" ry="3" opacity="0.75" /><circle cx="15.4" cy="1.6" r="1.6" opacity="0.75" /><circle cx="18.6" cy="0.4" r="1.6" opacity="0.75" /><circle cx="21.8" cy="1.6" r="1.6" opacity="0.75" /></g>);
+      case 'chevron-a': return tile(20, 14, <path d="M0 7 L5 2 L10 7 L15 2 L20 7 M0 14 L5 9 L10 14 L15 9 L20 14" fill="none" stroke={F} strokeWidth="3.4" strokeLinejoin="round" />);
+      case 'wavy-bands': return tile(24, 28, <path d="M6 -2 Q14 7 6 14 Q-1 21 6 30 M19 -2 Q27 7 19 14 Q12 21 19 30" fill="none" stroke={F} strokeWidth="4.6" strokeLinecap="round" />);
+      case 'diamond-sparkle': return tile(18, 18, <><path d="M9 1 L17 9 L9 17 L1 9 Z" fill={F} /><path d="M0 0 l2.4 0 M0 0 l0 2.4 M18 0 l-2.4 0 M18 0 l0 2.4 M0 18 l2.4 0 M0 18 l0 -2.4 M18 18 l-2.4 0 M18 18 l0 -2.4" stroke={S} strokeWidth="1.8" strokeLinecap="round" /><circle cx="9" cy="9" r="1.8" fill={L} /></>);
+      case 'striped-checker': return tile(24, 24, <><rect width="12" height="12" fill={F} /><rect x="12" y="12" width="12" height="12" fill={F} /><path d="M15 0 V12 M18 0 V12 M21 0 V12 M3 12 V24 M6 12 V24 M9 12 V24" stroke={F} strokeWidth="1.7" /></>);
+      case 'contour-b': return tile(30, 30, <path d="M-2 10 Q8 2 16 9 Q25 16 32 8 M-2 24 Q7 16 15 22 Q23 28 32 21 M12 -2 Q18 6 12 13" fill="none" stroke={F} strokeWidth="3" strokeLinecap="round" />);
+      case 'dot-gradient': return tile(24, 24, <>{[3, 9, 15, 21].map((y, r) => [3, 9, 15, 21].map(x => <circle key={`${x}-${y}`} cx={x} cy={y} r={1 + r * 0.75} fill={F} />))}</>);
+      case 'plus-grid': return tile(16, 16, <path d="M8 3 V13 M3 8 H13" stroke={F} strokeWidth="2.6" strokeLinecap="round" />);
+      case 'circles-star': return tile(18, 18, <><circle cx="9" cy="9" r="8" fill={F} /><path d="M0 -3 L1.6 0 L0 3 L-1.6 0 Z M18 -3 L19.6 0 L18 3 L16.4 0 Z M0 15 L1.6 18 L0 21 L-1.6 18 Z M18 15 L19.6 18 L18 21 L16.4 18 Z" fill={S} /><circle cx="9" cy="9" r="2" fill={L} /></>);
+      case 'diamond-rows': return tile(22, 14, <><path d="M0 7 L5.5 2 L11 7 L5.5 12 Z M11 7 L16.5 2 L22 7 L16.5 12 Z" fill="none" stroke={F} strokeWidth="1.8" /><circle cx="5.5" cy="7" r="1.5" fill={S} /><circle cx="16.5" cy="7" r="1.5" fill={S} /><path d="M0 0 H22 M0 14 H22" stroke={F} strokeWidth="1" opacity="0.6" /></>);
+      case 'chevron-b': return tile(18, 12, <path d="M0 4 L4.5 1 L9 4 L13.5 1 L18 4 M0 10 L4.5 7 L9 10 L13.5 7 L18 10" fill="none" stroke={F} strokeWidth="2" strokeLinejoin="round" />);
+      case 'fine-grid': return tile(6, 6, <path d="M0 0 H6 M0 0 V6" stroke={F} strokeWidth="0.9" />);
+      case 'waves-b': return tile(22, 12, <path d="M0 3 Q5.5 0 11 3 T22 3 M0 9 Q5.5 6 11 9 T22 9" fill="none" stroke={F} strokeWidth="2" strokeLinecap="round" />);
+      case 'sunburst': return tile(36, 36, <g stroke={F} strokeWidth="3">{Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return <line key={i} x1="18" y1="18" x2={18 + 26 * Math.cos(a)} y2={18 + 26 * Math.sin(a)} />; })}</g>);
+      case 'diagonal-b': return tile(11, 11, <rect width="4.4" height="11" fill={F} />, 'rotate(-45)');
+      case 'squiggle-b': return tile(28, 28, <path d="M-2 14 Q6 4 13 13 Q20 22 30 12 M4 30 Q2 22 9 19 M20 -2 Q25 5 20 11" fill="none" stroke={F} strokeWidth="2.6" strokeLinecap="round" />);
+      case 'checkerboard': return tile(20, 20, <><rect width="10" height="10" fill={F} /><rect x="10" y="10" width="10" height="10" fill={F} /></>);
+      case 'square-dots': return tile(16, 16, <><rect x="1" y="1" width="14" height="14" fill="none" stroke={F} strokeWidth="2.2" /><circle cx="8" cy="8" r="2.2" fill={S} /></>);
+      case 'lattice': return tile(18, 18, <path d="M9 0 L18 9 L9 18 L0 9 Z M9 4.5 L13.5 9 L9 13.5 L4.5 9 Z" fill="none" stroke={F} strokeWidth="1.7" />);
+      case 'large-grid': return tile(20, 20, <path d="M0 0 H20 M0 0 V20" stroke={F} strokeWidth="2.4" />);
+      case 'contour-c': return tile(26, 26, <path d="M-2 7 Q7 1 14 7 Q21 13 28 6 M-2 19 Q7 13 14 19 Q21 25 28 18" fill="none" stroke={F} strokeWidth="2.4" strokeLinecap="round" />);
+      case 'cross-lattice': return tile(18, 18, <path d="M9 0 V18 M0 9 H18 M4.5 4.5 h9 v9 h-9 Z" fill="none" stroke={F} strokeWidth="2.6" />);
+      default: return null;
+    }
+  };
+  const rolledPatternPreview = (id: RolledPattern) => (
+    <svg viewBox="0 0 32 32" className="w-full h-full block" aria-hidden="true">
+      <defs>{rolledPatternDef(id, `mat-prev-${id}`)}</defs>
+      <rect width="32" height="32" fill={colour} />
+      {id === 'flowers' ? (
+        <g>{[[9, 10], [23, 10], [16, 22], [5, 25], [27, 25]].map(([cx, cy]) => (
+          <g key={`${cx}-${cy}`}>
+            {[0, 72, 144, 216, 288].map(a => <circle key={a} cx={cx + 3 * Math.cos(a * Math.PI / 180)} cy={cy + 3 * Math.sin(a * Math.PI / 180)} r="2.7" fill={patternColour} />)}
+            <circle cx={cx} cy={cy} r="1.6" fill={lace} />
+          </g>
+        ))}</g>
+      ) : id !== 'none' && <rect width="32" height="32" fill={`url(#mat-prev-${id})`} />}
+    </svg>
+  );
   return (
     <div data-info-label={tooltip} className="room-widget group absolute cursor-move z-30 select-none"
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
@@ -824,9 +902,31 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
         <Layers className="w-3 h-3" />
       </button>
       <button type="button" aria-label={t('mat.colour')} className={`${btn} -top-2 -right-2`}
-        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(v => !v); }}>
+        ref={triggerRef} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowPatterns(false); setShowColours(v => !v); }}>
         <Palette className="w-3 h-3" />
       </button>
+      {design === 'rolled' && (
+        <button type="button" aria-label={t('mat.pattern')} title={t('mat.pattern')} className={`${btn} -bottom-2 -left-2`}
+          ref={patternTriggerRef} onMouseDown={stop} onTouchStart={touchStop}
+          onClick={(e) => { stop(e); blurIfMouse(e); setShowColours(false); setShowPatterns(v => !v); }}>
+          <Shapes className="w-3 h-3" />
+        </button>
+      )}
+      {design === 'rolled' && showPatterns && (
+        <div ref={patternPopoverRef} className="widget-popover absolute left-0 bottom-full mb-3 z-50 w-72 max-w-[calc(100vw-1rem)] bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
+          onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
+          <div className="text-white text-[11px] font-semibold text-center mb-1.5">{t('mat.pattern')}</div>
+          <div className="grid grid-cols-8 gap-1.5">
+            {ROLLED_PATTERNS.map(id => (
+              <button key={id} type="button" aria-label={t(`mat.pattern.${id}`)} title={t(`mat.pattern.${id}`)}
+                aria-pressed={rolledPattern === id} onClick={() => pickRolledPattern(id)}
+                className={`h-8 rounded-md overflow-hidden border ${rolledPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
+                {rolledPatternPreview(id)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {showColours && (
         <div ref={popoverRef} className="widget-popover absolute left-1/2 -translate-x-1/2 bottom-full mb-3 z-50 w-48 bg-black/85 backdrop-blur-sm rounded-xl p-2 border border-white/20 shadow-xl"
           onMouseDown={stop} onTouchStart={touchStop} onClick={stop}>
@@ -900,12 +1000,14 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
               <stop offset="100%" stopColor="#000000" stopOpacity="0.20" />
             </linearGradient>
             <clipPath id="matRollBody"><path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" /></clipPath>
+            {rolledPatternDef(rolledPattern, 'matRolledPattern')}
           </defs>
           {/* Rolled mat: oval cylinder fully covered in pink flowers + white
               lace arabesque like the reference — no empty middle, no bow/strings.
               The colour picker recolours the base; flowers/lace stay visible. */}
           <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill="url(#matRoll)" stroke={deep} strokeWidth="1.6" />
           <g clipPath="url(#matRollBody)">
+            {rolledPattern === 'flowers' && (<>
             {/* Dusty-pink floral bands at both ends, as in the reference */}
             <rect x="22" y="8" width="18" height="48" fill={patSoft} fillOpacity="0.55" />
             <rect x="102" y="8" width="20" height="48" fill={patSoft} fillOpacity="0.55" />
@@ -951,16 +1053,23 @@ const PrayerMatWidget = ({ state, isDragging, tooltip, onOpen, onMouseDown, onTo
               <path key={`${cx}-${cy}`} d={`M${cx} ${cy - 3.4} Q${cx + 0.9} ${cy - 0.9} ${cx + 3.4} ${cy} Q${cx + 0.9} ${cy + 0.9} ${cx} ${cy + 3.4} Q${cx - 0.9} ${cy + 0.9} ${cx - 3.4} ${cy} Q${cx - 0.9} ${cy - 0.9} ${cx} ${cy - 3.4} Z`}
                 fill={pat} stroke="#ffffff" strokeOpacity="0.75" strokeWidth="0.5" />
             ))}
+            </>)}
+            {rolledPattern !== 'flowers' && rolledPattern !== 'none' && (
+              <rect x="16" y="8" width="108" height="48" fill="url(#matRolledPattern)" />
+            )}
             {/* Cylindrical shading over the pattern */}
             <rect x="16" y="8" width="108" height="48" fill="url(#matRollShade)" />
           </g>
           <path d="M16 8 L112 8 Q124 8 124 32 Q124 56 112 56 L16 56 Z" fill="none" stroke={deep} strokeWidth="1.6" />
           {/* Oval rolled end with spiral + floral dots */}
           <ellipse cx="16" cy="32" rx="9" ry="24" fill={light} stroke={deep} strokeWidth="1.6" />
-          <ellipse cx="16" cy="32" rx="6" ry="17" fill="none" stroke={patternColour} strokeOpacity="0.85" strokeWidth="1.6" />
+          {rolledPattern !== 'flowers' && rolledPattern !== 'none' && (
+            <ellipse cx="16" cy="32" rx="9" ry="24" fill="url(#matRolledPattern)" />
+          )}
+          <ellipse cx="16" cy="32" rx="6" ry="17" fill="none" stroke={rolledPattern === 'none' ? deep : patternColour} strokeOpacity="0.85" strokeWidth="1.6" />
           <ellipse cx="16" cy="32" rx="3" ry="9.5" fill="none" stroke={deep} strokeWidth="1.4" />
-          <ellipse cx="16" cy="32" rx="1.2" ry="4" fill={patternColour} />
-          {[[13, 16], [19, 24], [13, 40], [19, 48]].map(([cx, cy]) => (
+          <ellipse cx="16" cy="32" rx="1.2" ry="4" fill={rolledPattern === 'none' ? deep : patternColour} />
+          {rolledPattern === 'flowers' && [[13, 16], [19, 24], [13, 40], [19, 48]].map(([cx, cy]) => (
             <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.6" fill={patternColour} stroke="#ffffff" strokeOpacity="0.7" strokeWidth="0.5" />
           ))}
         </svg>
