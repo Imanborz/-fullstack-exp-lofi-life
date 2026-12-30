@@ -640,10 +640,10 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 <div className="quran-font-controls flex items-center" data-no-window-drag>
               <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
                 disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
-                className="quran-font-btn h-11 min-w-11 px-2 font-semibold">A-</Button>
+                className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A-</Button>
               <Button variant="ghost" onClick={() => changeFontScale(defaultBookFontScale())}
                 aria-label={t('quran.text.size.reset')} title={t('quran.text.size.reset')}
-                className="quran-font-btn h-11 min-w-11 px-1 tabular-nums">{Math.round(fontScale * 100)}%</Button>
+                className="quran-font-btn h-11 min-w-11 px-1 font-semibold tabular-nums text-base">{Math.round(fontScale * 100)}%</Button>
               <Button variant="outline" onClick={() => changeFontScale(fontScale + 0.1)}
                 disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
                 className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>
@@ -754,10 +754,10 @@ export const HadithReader: React.FC<HadithReaderProps> = ({ isVisible, onClose, 
                 <div className="quran-font-controls flex items-center" data-no-window-drag>
               <Button variant="outline" onClick={() => changeFontScale(fontScale - 0.1)}
                 disabled={fontScale <= 0.8} aria-label={t('quran.text.size.decrease')}
-                className="quran-font-btn h-11 min-w-11 px-2 font-semibold">A-</Button>
+                className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A-</Button>
               <Button variant="ghost" onClick={() => changeFontScale(defaultBookFontScale())}
                 aria-label={t('quran.text.size.reset')} title={t('quran.text.size.reset')}
-                className="quran-font-btn h-11 min-w-11 px-1 tabular-nums">{Math.round(fontScale * 100)}%</Button>
+                className="quran-font-btn h-11 min-w-11 px-1 font-semibold tabular-nums text-base">{Math.round(fontScale * 100)}%</Button>
               <Button variant="outline" onClick={() => changeFontScale(fontScale + 0.1)}
                 disabled={fontScale >= 3} aria-label={t('quran.text.size.increase')}
                 className="quran-font-btn h-11 min-w-11 px-2 font-semibold text-base">A+</Button>

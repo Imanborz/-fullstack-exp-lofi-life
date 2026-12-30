@@ -773,6 +773,12 @@ body.book-day-open [role="option"]:focus { background-color: #fef3c7 !important;
 .quran-book-window .book-gloss-text { line-height: 1.6; }
 .quran-book-window .quran-surah-row { min-height: 3.5rem; }
 .quran-book-window .quran-font-btn { min-height: 2.75rem; min-width: 2.75rem; }
+/* A-, the percentage, and A+ are one matched set: identical size
+   and weight on every device (the phone/tablet block below scales
+   all three up together). */
+.quran-font-controls > button {
+  font-size: 1rem; font-weight: 600; line-height: 1;
+}
 .quran-book-window .quran-bottom-bar { padding-top: 0.25rem; }
 
 /* Tablet / iPad */
