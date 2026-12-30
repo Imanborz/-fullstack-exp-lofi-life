@@ -2459,14 +2459,68 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     setPose(nodes);
     saveAll({ pose: nodes });
   };
+  // --- True camera perspective for the beads ---
+  // The pose is a string of beads lying on a flat surface, drawn
+  // top-down in pose coordinates (x right, y towards the south /
+  // viewer edge). The viewpoint + depth move a real pinhole camera
+  // around that surface — above = top-down photo; behind / left /
+  // right = standing on that side looking across it; depth lowers
+  // the camera from a steep 68° down to a grazing 26°. Every ball,
+  // string and extra is projected through the camera, so the far
+  // side of the string genuinely foreshortens, converges and
+  // shrinks while the near side grows — depth is the viewing
+  // angle, never a shadow trick. (Studied from photos of tasbih
+  // beads lying on a table taken from above / behind / the side:
+  // near beads overlap and hide far ones, the loop flattens into
+  // an ellipse as the camera drops, the tassel hangs towards the
+  // near edge.)
+  const beadCam = () => {
+    const D = 520, F = 455;
+    const elev = (68 - 42 * persp.depth / 100) * Math.PI / 180;
+    const sinE = Math.sin(elev), cosE = Math.cos(elev);
+    // Pose point -> ground coordinates: u across the view,
+    // v towards the camera.
+    const ground = (pt: PoseNode) => persp.pov === 'left'
+      ? { u: pt.y - 80, v: -(pt.x - 95) }
+      : persp.pov === 'right'
+        ? { u: -(pt.y - 80), v: pt.x - 95 }
+        : { u: pt.x - 95, v: pt.y - 80 };
+    const project = (pt: PoseNode): PoseNode & { s: number } => {
+      if (persp.pov === 'above') return { x: pt.x, y: pt.y, s: 1 };
+      const { u, v } = ground(pt);
+      // Camera at (0, D sinE, D cosE) looking at the centre; bead
+      // centres sit one radius above the surface.
+      const relY = 4.9 - D * sinE, relZ = v - D * cosE;
+      const dep = -relY * sinE - relZ * cosE;
+      const yc = relY * cosE - relZ * sinE;
+      return { x: 95 + F * u / dep, y: 80 - F * yc / dep, s: F / dep };
+    };
+    // Screen point -> pose point (ray through the camera meeting
+    // the bead-centre plane), so dragging in the example / room
+    // still grabs the ball under the finger at any angle.
+    const unproject = (sx: number, sy: number): PoseNode => {
+      if (persp.pov === 'above') return { x: sx, y: sy };
+      const a = (sx - 95) / F, b = -(sy - 80) / F;
+      // rel = dep * (a, b cosE - sinE, -b sinE - cosE); solve dep
+      // from relY = 4.9 - D sinE.
+      const dep = (4.9 - D * sinE) / (b * cosE - sinE);
+      const u = a * dep;
+      const v = D * cosE + dep * (-b * sinE - cosE);
+      return persp.pov === 'left'
+        ? { x: 95 - v, y: 80 + u }
+        : persp.pov === 'right'
+          ? { x: 95 + v, y: 80 - u }
+          : { x: 95 + u, y: 80 + v };
+    };
+    return { project, unproject };
+  };
   const posePoint = (e: React.PointerEvent): PoseNode => {
     const svg = (e.currentTarget as Element).closest('svg');
     const rect = svg?.getBoundingClientRect();
     if (!rect || rect.width === 0) return pose[0];
-    return clampNode({
-      x: (e.clientX - rect.left) / rect.width * 190,
-      y: (e.clientY - rect.top) / rect.height * 160,
-    });
+    const sx = (e.clientX - rect.left) / rect.width * 190;
+    const sy = (e.clientY - rect.top) / rect.height * 160;
+    return clampNode(beadCam().unproject(sx, sy));
   };
   const nodeDragStart = (index: number) => (e: React.PointerEvent) => {
     e.stopPropagation(); e.preventDefault();
@@ -2590,31 +2644,24 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       );
     }
     const rr = !extra && material === 'combo' ? r * 0.72 : r;
-    // Real-object depth, not a flat squash: a bead is a sphere, so
-    // the viewpoint moves its specular highlight, its contact shadow
-    // and its rim light, and foreshortens it only slightly (a sphere
-    // seen from the side / above is still round). The pose itself is
-    // never scaled, so balls keep their places at every depth.
-    const d01 = persp.pov === 'above' ? 0 : persp.depth / 100;
+    // A bead is a sphere: from any camera angle it stays round.
+    // The perspective lives in where the camera projection puts it
+    // and how big it is there (near beads bigger, far beads
+    // smaller, near ones hiding far ones) — never in squashing
+    // the ball or growing its shadow with the depth slider.
     const side = persp.pov === 'left' ? -1 : persp.pov === 'right' ? 1 : 0;
-    const ry = rr * (1 - (persp.pov === 'behind' ? 0.16 : 0.07) * d01);
-    const hx = pt.x + rr * (-0.36 + side * 0.34 * d01);
-    const hy = pt.y - ry * (0.44 + (persp.pov === 'behind' ? 0.18 * d01 : 0));
-    const shX = pt.x + rr * (0.16 - side * 0.55 * d01);
-    const shY = pt.y + ry * (0.92 + 0.35 * d01);
+    const hx = pt.x + rr * (-0.36 + side * 0.2);
+    const hy = pt.y - rr * 0.44;
     return (
     <g key={i}>
-      <ellipse cx={shX} cy={shY} rx={rr * (0.78 + 0.3 * d01)} ry={rr * (0.24 + 0.1 * d01)} fill="#000" opacity={0.28 + 0.14 * d01} />
-      {/* dark underside crescent: the part of the sphere turning away */}
-      <ellipse cx={pt.x - side * rr * 0.14 * d01} cy={pt.y + ry * 0.16 * d01} rx={rr} ry={ry} fill={mix(extra ? extraColour : colour, 0, 0.55)} />
-      <ellipse cx={pt.x} cy={pt.y} rx={rr} ry={ry} fill={fill} stroke={stroke} strokeWidth="0.6" />
+      {/* small constant contact shadow where the ball touches the
+          surface — identical at every depth */}
+      <ellipse cx={pt.x + rr * 0.14} cy={pt.y + rr * 0.9} rx={rr * 0.78} ry={rr * 0.22} fill="#000" opacity="0.26" />
+      <circle cx={pt.x} cy={pt.y} r={rr} fill={fill} stroke={stroke} strokeWidth="0.6" />
       {beadPattern(pt.x, pt.y, rr, i, variant)}
-      <path d={`M${pt.x - rr * 0.72} ${pt.y + ry * 0.55} A${rr} ${ry} 0 0 0 ${pt.x + rr * 0.72} ${pt.y + ry * 0.55}`} fill="none" stroke="#fff" strokeWidth={rr * 0.14} opacity={matte ? 0.14 : 0.3} strokeLinecap="round" />
-      {side !== 0 && d01 > 0 && (
-        <path d={`M${pt.x + side * rr * 0.86} ${pt.y - ry * 0.45} A${rr} ${ry} 0 0 1 ${pt.x + side * rr * 0.86} ${pt.y + ry * 0.45}`} fill="none" stroke="#fff" strokeWidth={rr * 0.16} opacity={0.35 * d01} strokeLinecap="round" />
-      )}
-      <ellipse cx={hx} cy={hy} rx={rr * 0.34} ry={ry * 0.2} fill="#fff" opacity={matte ? 0.45 : 0.92} transform={`rotate(${-28 + side * 22 * d01} ${hx} ${hy})`} />
-      {!matte && <circle cx={hx - rr * 0.16} cy={hy - ry * 0.18} r={rr * 0.1} fill="#fff" />}
+      <path d={`M${pt.x - rr * 0.72} ${pt.y + rr * 0.55} A${rr} ${rr} 0 0 0 ${pt.x + rr * 0.72} ${pt.y + rr * 0.55}`} fill="none" stroke="#fff" strokeWidth={rr * 0.14} opacity={matte ? 0.14 : 0.3} strokeLinecap="round" />
+      <ellipse cx={hx} cy={hy} rx={rr * 0.34} ry={rr * 0.2} fill="#fff" opacity={matte ? 0.45 : 0.92} transform={`rotate(${-28 + side * 14} ${hx} ${hy})`} />
+      {!matte && <circle cx={hx - rr * 0.16} cy={hy - rr * 0.18} r={rr * 0.1} fill="#fff" />}
     </g>
     );
   };
@@ -2641,17 +2688,24 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   // opening the settings; the balls keep moving/opening the icon.
   const poseSvg = (variant: string, editor: boolean, roomExtras = false) => {
     const draggable = editor || roomExtras;
-    const beads = pose.slice(0, DHIKR_BEADS);
-    const imam = pose[DHIKR_IMAM], cap = pose[DHIKR_CAP];
+    // Everything is drawn where the camera sees it: pose points
+    // projected through beadCam (above = identity). pp[i].s is the
+    // perspective scale there — near parts bigger, far parts
+    // smaller. Drag handles sit on the projected parts and
+    // posePoint unprojects the finger back to the surface.
+    const cam = beadCam();
+    const pp = pose.map(pt => cam.project(pt));
+    const beads = pp.slice(0, DHIKR_BEADS);
+    const imam = pp[DHIKR_IMAM], cap = pp[DHIKR_CAP];
     const angleTo = (a: PoseNode, b: PoseNode) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
-    const leaf = (pt: PoseNode, from: PoseNode, i: number) => {
+    const leaf = (pt: PoseNode & { s: number }, from: PoseNode, i: number) => {
       // The feather hangs along the draped cord's direction at the
       // tip, so it bends with the string instead of pointing along
       // a rigid straight line from its anchor.
       const cord = ropePoints(from, pt, 1.1, 10);
       const tangent = angleTo(cord[cord.length - 3] ?? from, pt);
       return (
-      <g key={i} transform={`rotate(${tangent - 90} ${pt.x} ${pt.y})`}>
+      <g key={i} transform={`translate(${pt.x} ${pt.y}) scale(${pt.s}) translate(${-pt.x} ${-pt.y}) rotate(${tangent - 90} ${pt.x} ${pt.y})`}>
         <path d={`M${pt.x} ${pt.y - 13} Q${pt.x + 7} ${pt.y - 1} ${pt.x} ${pt.y + 16} Q${pt.x - 7} ${pt.y - 1} ${pt.x} ${pt.y - 13} Z`}
           fill={`url(#dh-${variant}-feather)`} stroke={holder === 'gold' ? '#92600a' : '#565d68'} strokeWidth="0.9" />
         <path d={`M${pt.x} ${pt.y - 12} L${pt.x} ${pt.y + 15}`} stroke={mix(featherColour, 0, 0.35)} strokeWidth="0.8" />
@@ -2668,7 +2722,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     // The bundle is spaghetti, not a hard cone: it hangs, sags and
     // bends against walls (see ropePoints).
     const tassel = () => {
-      const tip = pose[DHIKR_LEAF1];
+      const tip = pp[DHIKR_LEAF1];
       // Spaghetti spine: the bundle follows a draped cord from the
       // cap to the tip — it hangs and sags under gravity, bends
       // when pushed into a wall, and only straightens when pulled
@@ -2681,7 +2735,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
       };
       const widthAt = (i: number) => {
         const f = Math.max(0, (i / (spine.length - 1) - 0.16) / 0.84);
-        return 3.4 + 12.1 * Math.pow(f, 0.8);
+        return (3.4 + 12.1 * Math.pow(f, 0.8)) * (cap.s + tip.s) / 2;
       };
       const offsetAt = (i: number, side: number) => {
         const t = tangentAt(i);
@@ -2730,7 +2784,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
             );
           })}
           {/* knot wrapping the bundle under the pendant */}
-          <g transform={`rotate(${knotAngle - 90} ${knot.x} ${knot.y})`}>
+          <g transform={`translate(${knot.x} ${knot.y}) scale(${(cap.s + tip.s) / 2}) translate(${-knot.x} ${-knot.y}) rotate(${knotAngle - 90} ${knot.x} ${knot.y})`}>
             <rect x={knot.x - 4.6} y={knot.y - 3.4} width="9.2" height="7" rx="3"
               fill={mix(featherColour, 0, 0.18)} stroke={mix(featherColour, 0, 0.45)} strokeWidth="0.8" />
             <path d={`M${knot.x - 4.6} ${knot.y - 0.6} L${knot.x + 4.6} ${knot.y - 0.6} M${knot.x - 4.6} ${knot.y + 1.6} L${knot.x + 4.6} ${knot.y + 1.6}`}
@@ -2738,7 +2792,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
           </g>
           {/* ornate pendant (holder metal) above the knot, tilted
               along the cord where it leaves the cap */}
-          <g transform={`rotate(${capAngle - 90} ${cap.x} ${cap.y})`}>
+          <g transform={`translate(${cap.x} ${cap.y}) scale(${cap.s}) translate(${-cap.x} ${-cap.y}) rotate(${capAngle - 90} ${cap.x} ${cap.y})`}>
             <path d={`M${cap.x} ${cap.y - 7} C${cap.x + 8.5} ${cap.y - 2} ${cap.x + 9} ${cap.y + 8} ${cap.x} ${cap.y + 17} C${cap.x - 9} ${cap.y + 8} ${cap.x - 8.5} ${cap.y - 2} ${cap.x} ${cap.y - 7} Z`}
               fill={`url(#dh-${variant}-metal)`} stroke={dark} strokeWidth="0.9" />
             <path d={`M${cap.x} ${cap.y - 3.5} C${cap.x + 5} ${cap.y} ${cap.x + 5.4} ${cap.y + 7} ${cap.x} ${cap.y + 13} C${cap.x - 5.4} ${cap.y + 7} ${cap.x - 5} ${cap.y} ${cap.x} ${cap.y - 3.5} Z`}
@@ -2760,15 +2814,13 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         onPointerUp={draggable ? nodeDragEnd : undefined}
         onPointerCancel={draggable ? nodeDragEnd : undefined}>
         {beadDefs(variant)}
-        {/* Cast shadow of the whole string on the surface below it:
-            the further the viewpoint / depth, the further the shadow
-            falls from the beads — the string has height, it is not
-            printed flat on the room. */}
-        {persp.pov !== 'above' && persp.depth > 0 && (
-          <g transform={`translate(${(persp.pov === 'left' ? 1 : persp.pov === 'right' ? -1 : 0) * persp.depth * 0.09} ${3 + persp.depth * 0.07})`} opacity={0.16 + persp.depth * 0.0016}>
-            <path d={stringPath(beads, poseLoop)} fill="none" stroke="#000" strokeWidth="7" strokeLinecap="round" />
-            {beads.map((pt, i) => <circle key={`sh-${i}`} cx={pt.x} cy={pt.y} r="4.9" fill="#000" />)}
-          </g>
+        {/* The surface the beads lie on, seen from the camera:
+            its far edge recedes and narrows as depth lowers the
+            viewpoint — this is the perspective, not a shadow. */}
+        {persp.pov !== 'above' && (
+          <polygon points={[[6, 6], [184, 6], [184, 154], [6, 154]]
+            .map(([x, y]) => { const q = cam.project({ x, y }); return `${q.x},${q.y}`; }).join(' ')}
+            fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
         )}
         {/* string + tail chains under the balls */}
         <path d={stringPath(beads, poseLoop)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
@@ -2776,9 +2828,9 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         <path d={stringPath([beads[DHIKR_BEADS - 1], imam], false)} fill="none" stroke={deep} strokeWidth="1.6" opacity="0.85" />
         {extras !== 'none' && extras !== 'tassel' && [DHIKR_END1, DHIKR_END2].map(endIdx => (
           <path key={endIdx}
-            d={ropePath(extras === 'feather-no-balls' ? [cap, pose[endIdx + 2]]
-              : extras === 'balls' || extras === 'strings' ? [cap, pose[endIdx]]
-              : [cap, pose[endIdx], pose[endIdx + 2]],
+            d={ropePath(extras === 'feather-no-balls' ? [cap, pp[endIdx + 2]]
+              : extras === 'balls' || extras === 'strings' ? [cap, pp[endIdx]]
+              : [cap, pp[endIdx], pp[endIdx + 2]],
               extras === 'strings' ? 1.2 : extras === 'balls' ? 1.05 : 1.1)} fill="none"
             stroke={`url(#dh-${variant}-metal)`} strokeWidth="1.7" strokeDasharray="2.6 1.7" strokeLinecap="round" />
         ))}
@@ -2786,8 +2838,8 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
           // Strands run cap -> end node -> bottom tip (leaf node) as
           // draped cord with slack, so they hang and bend like
           // spaghetti; dragging the bottom tip moves the ends with it.
-          const end = k < 3 ? pose[DHIKR_END1] : pose[DHIKR_END2];
-          const tip = k < 3 ? pose[DHIKR_LEAF1] : pose[DHIKR_LEAF2];
+          const end = k < 3 ? pp[DHIKR_END1] : pp[DHIKR_END2];
+          const tip = k < 3 ? pp[DHIKR_LEAF1] : pp[DHIKR_LEAF2];
           return (
           <path key={`strand-${k}`}
             d={ropePath([cap, clampWall({ x: end.x + dx, y: end.y }),
@@ -2796,10 +2848,16 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
           );
         })}
         {/* the balls, each its own body part */}
-        {beads.map((pt, i) => ball(pt, 4.9, i, variant, false,
-          angleTo(beads[Math.max(0, i - 1)], beads[Math.min(DHIKR_BEADS - 1, i + 1)])))}
+        {beads.map((pt, i) => i)
+          .sort((a, b) => {
+            const v = (j: number) => persp.pov === 'left' ? -pose[j].x
+              : persp.pov === 'right' ? pose[j].x : pose[j].y;
+            return v(a) - v(b);
+          })
+          .map(i => ball(beads[i], 4.9 * beads[i].s, i, variant, false,
+            angleTo(beads[Math.max(0, i - 1)], beads[Math.min(DHIKR_BEADS - 1, i + 1)])))}
         {/* tail: imam bead, ornate cap, chain end beads, leaf charms */}
-        <g transform={`rotate(${angleTo(imam, cap) - 90} ${imam.x} ${imam.y})`}>
+        <g transform={`translate(${imam.x} ${imam.y}) scale(${imam.s}) translate(${-imam.x} ${-imam.y}) rotate(${angleTo(imam, cap) - 90} ${imam.x} ${imam.y})`}>
           <ellipse cx={imam.x} cy={imam.y} rx="5.6" ry="9.5" fill={`url(#dh-${variant}-extra)`} stroke={mix(extraColour, 0, 0.4)} strokeWidth="0.7" />
           <path d={`M${imam.x - 5} ${imam.y - 3} Q${imam.x} ${imam.y - 6} ${imam.x + 5} ${imam.y - 3} M${imam.x - 5.4} ${imam.y + 2.5} Q${imam.x} ${imam.y} ${imam.x + 5.4} ${imam.y + 2.5}`}
             fill="none" stroke={patternColour} strokeWidth="1.1" opacity="0.75" />
@@ -2807,7 +2865,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         </g>
         {extras === 'tassel' && tassel()}
         {extras !== 'none' && extras !== 'tassel' && (
-        <g transform={`rotate(${angleTo(imam, cap) - 90} ${cap.x} ${cap.y})`}>
+        <g transform={`translate(${cap.x} ${cap.y}) scale(${cap.s}) translate(${-cap.x} ${-cap.y}) rotate(${angleTo(imam, cap) - 90} ${cap.x} ${cap.y})`}>
           <path d={`M${cap.x - 7} ${cap.y - 6} L${cap.x + 7} ${cap.y - 6} L${cap.x + 4.6} ${cap.y + 6} L${cap.x - 4.6} ${cap.y + 6} Z`}
             fill={`url(#dh-${variant}-metal)`} stroke="#565d68" strokeWidth="0.8" />
           <path d={`M${cap.x} ${cap.y - 4.4} L${cap.x + 3} ${cap.y} L${cap.x} ${cap.y + 4.4} L${cap.x - 3} ${cap.y} Z`}
@@ -2815,17 +2873,17 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
           <circle cx={cap.x} cy={cap.y} r="1.3" fill={holder === 'gold' ? '#7c4a03' : '#565d68'} />
         </g>
         )}
-        {(extras === 'feather' || extras === 'balls') && ball(pose[DHIKR_END1], 4.6, DHIKR_END1, variant, true)}
-        {(extras === 'feather' || extras === 'balls') && ball(pose[DHIKR_END2], 4.6, DHIKR_END2, variant, true)}
-        {(extras === 'feather' || extras === 'feather-no-balls') && leaf(pose[DHIKR_LEAF1], extras === 'feather' ? pose[DHIKR_END1] : cap, DHIKR_LEAF1)}
-        {(extras === 'feather' || extras === 'feather-no-balls') && leaf(pose[DHIKR_LEAF2], extras === 'feather' ? pose[DHIKR_END2] : cap, DHIKR_LEAF2)}
+        {(extras === 'feather' || extras === 'balls') && ball(pp[DHIKR_END1], 4.6 * pp[DHIKR_END1].s, DHIKR_END1, variant, true)}
+        {(extras === 'feather' || extras === 'balls') && ball(pp[DHIKR_END2], 4.6 * pp[DHIKR_END2].s, DHIKR_END2, variant, true)}
+        {(extras === 'feather' || extras === 'feather-no-balls') && leaf(pp[DHIKR_LEAF1], extras === 'feather' ? pp[DHIKR_END1] : cap, DHIKR_LEAF1)}
+        {(extras === 'feather' || extras === 'feather-no-balls') && leaf(pp[DHIKR_LEAF2], extras === 'feather' ? pp[DHIKR_END2] : cap, DHIKR_LEAF2)}
         {/* Draggable handles: in the settings example every ball and
             every extra can be grabbed and positioned; in the room the
             extras at the bottom are draggable too. The extras get big
             grab areas covering their whole body down to the bottom
             tip (feather leaf, string strand ends, tassel bundle), not
             just a small circle at their centre node. */}
-        {draggable && pose.map((pt, i) => {
+        {draggable && pp.map((pt, i) => {
           if (roomExtras && i < DHIKR_IMAM) return null;
           if (extras === 'none' && i >= DHIKR_CAP) return null;
           if (extras === 'balls' && i >= DHIKR_LEAF1) return null;
@@ -2841,9 +2899,9 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
           const title = <title>{t(i < DHIKR_BEADS ? 'dhikr.pose.ball' : 'dhikr.pose.tail')}</title>;
           // Feather: grab the whole leaf, including its bottom tip
           if ((extras === 'feather' || extras === 'feather-no-balls') && i >= DHIKR_LEAF1) {
-            const from = extras === 'feather' ? pose[i - 2] : cap;
+            const from = extras === 'feather' ? pp[i - 2] : cap;
             return (
-              <ellipse key={`hit-${i}`} cx={pt.x} cy={pt.y} rx="10" ry="19" fill="transparent"
+              <ellipse key={`hit-${i}`} cx={pt.x} cy={pt.y} rx={10 * pt.s} ry={19 * pt.s} fill="transparent"
                 transform={`rotate(${angleTo(from, pt) - 90} ${pt.x} ${pt.y})`} {...hitProps}>{title}</ellipse>
             );
           }
