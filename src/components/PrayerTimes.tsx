@@ -59,23 +59,19 @@ const HANAFI_COUNTRIES = new Set(['TR', 'PK', 'IN', 'BD', 'AF', 'UZ', 'KZ', 'KG'
 const methodName = (id: number) => METHODS.find(m => m.id === id)?.name ?? `Method ${id}`;
 
 const PREFS_KEY = 'prayer-prefs-v1';
-interface Prefs { method: number | null; school: number | null; place: Place | null }
+interface Prefs { place: Place | null }
 const loadPrefs = (): Prefs => {
   try {
     const v = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
     return {
-      method: typeof v.method === 'number' ? v.method : null,
-      school: v.school === 0 || v.school === 1 ? v.school : null,
       place: v.place && typeof v.place.lat === 'number' && typeof v.place.lon === 'number' ? v.place : null,
     };
-  } catch { return { method: null, school: null, place: null }; }
+  } catch { return { place: null }; }
 };
 
 export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
   const { t, language } = useTranslation();
   const [place, setPlace] = useState<Place | null>(() => loadPrefs().place);
-  const [methodOverride, setMethodOverride] = useState<number | null>(() => loadPrefs().method);
-  const [schoolOverride, setSchoolOverride] = useState<number | null>(() => loadPrefs().school);
   const [cityInput, setCityInput] = useState('');
   const [currentTime, setCurrentTime] = useState(new Date());
   const [prayerTimings, setPrayerTimings] = useState<AladhanTimings | null>(null);
@@ -83,12 +79,9 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
   const [status, setStatus] = useState('');
   const locatedRef = useRef(false);
 
-  const savePrefs = (patch: Partial<Prefs>) => {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ method: methodOverride, school: schoolOverride, place, ...patch })); } catch { /* ignore */ }
-  };
-
-  const method = methodOverride ?? (place ? METHOD_BY_COUNTRY[place.countryCode] ?? 3 : 3);
-  const school = schoolOverride ?? (place && HANAFI_COUNTRIES.has(place.countryCode) ? 1 : 0);
+  // Always automatic: nearest-mosque-region convention for the place.
+  const method = place ? METHOD_BY_COUNTRY[place.countryCode] ?? 3 : 3;
+  const school = place && HANAFI_COUNTRIES.has(place.countryCode) ? 1 : 0;
 
   const fetchTimings = useCallback((p: Place, m: number, s: number) => {
     setLoadingPrayers(true);
@@ -118,9 +111,9 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
         localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs, place: p.source === 'manual' ? p : prefs.place }));
       } catch { /* ignore */ }
     }
-    fetchTimings(p, methodOverride ?? METHOD_BY_COUNTRY[p.countryCode] ?? 3,
-      schoolOverride ?? (HANAFI_COUNTRIES.has(p.countryCode) ? 1 : 0));
-  }, [fetchTimings, methodOverride, schoolOverride]);
+    fetchTimings(p, METHOD_BY_COUNTRY[p.countryCode] ?? 3,
+      HANAFI_COUNTRIES.has(p.countryCode) ? 1 : 0);
+  }, [fetchTimings]);
 
   // Locate once per open: precise GPS (with permission) -> IP approximation.
   useEffect(() => {
@@ -166,14 +159,6 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
-
-  // Re-fetch when the user overrides method / Asr school.
-  const firstOverrideRef = useRef(true);
-  useEffect(() => {
-    if (firstOverrideRef.current) { firstOverrideRef.current = false; return; }
-    if (place) fetchTimings(place, method, school);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [methodOverride, schoolOverride]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -227,8 +212,6 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
       ? prayersWithStatus[currentIdx + 1]
       : { name: 'Fajr', time: prayerTimings?.Fajr.slice(0, 5) || '--:--' };
   };
-
-  const selectCls = "flex-1 min-w-0 rounded-md border bg-background px-2 py-1 text-xs";
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -297,37 +280,16 @@ export const PrayerTimes = ({ isOpen, onClose }: PrayerTimesProps) => {
             ))}
           </div>
 
-          {/* Manual override: city + calculation method + Asr school */}
-          <div className="space-y-1.5">
-            <div className="flex gap-1.5">
-              <input value={cityInput} onChange={e => setCityInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') searchCity(); }}
-                placeholder={t('prayers.city.placeholder')} aria-label={t('prayers.city.placeholder')}
-                className="flex-1 min-w-0 rounded-md border bg-background px-2 py-1 text-xs" />
-              <button type="button" onClick={searchCity}
-                className="shrink-0 rounded-md border px-2.5 py-1 text-xs font-semibold hover:bg-primary/10 cursor-pointer">
-                {t('prayers.city.search')}
-              </button>
-            </div>
-            <div className="flex gap-1.5">
-              <select aria-label={t('prayers.method')} className={selectCls}
-                value={methodOverride ?? ''} onChange={e => {
-                  const v = e.target.value === '' ? null : Number(e.target.value);
-                  setMethodOverride(v); savePrefs({ method: v });
-                }}>
-                <option value="">{t('prayers.method.auto')} ({methodName(method)})</option>
-                {METHODS.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
-              <select aria-label="Asr" className={selectCls}
-                value={schoolOverride ?? ''} onChange={e => {
-                  const v = e.target.value === '' ? null : Number(e.target.value);
-                  setSchoolOverride(v); savePrefs({ school: v });
-                }}>
-                <option value="">Asr: {t('prayers.method.auto')}</option>
-                <option value="0">Asr: {t('prayers.asr.standard')}</option>
-                <option value="1">Asr: Hanafi</option>
-              </select>
-            </div>
+          {/* Manual city override; method/Asr stay automatic (nearest mosque region) */}
+          <div className="flex gap-1.5">
+            <input value={cityInput} onChange={e => setCityInput(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') searchCity(); }}
+              placeholder={t('prayers.city.placeholder')} aria-label={t('prayers.city.placeholder')}
+              className="flex-1 min-w-0 rounded-md border bg-background px-2 py-1 text-xs" />
+            <button type="button" onClick={searchCity}
+              className="shrink-0 rounded-md border px-2.5 py-1 text-xs font-semibold hover:bg-primary/10 cursor-pointer">
+              {t('prayers.city.search')}
+            </button>
           </div>
 
           <div className="text-center text-[10px] leading-tight text-muted-foreground">
