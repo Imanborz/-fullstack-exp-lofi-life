@@ -30,11 +30,15 @@ import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 // visible without scrolling (Iman, 2026-12-31).
 const W = 960;
 const H = 360;
-const GROUND_Y = 324;
+// Basket lower (shorter and sitting lower) but the same wideness,
+// and items spawn up by the clouds, so the fall to the basket is
+// longer and there is time to catch them (Iman, 2026-12-31).
+const GROUND_Y = 332;
 const BASKET_W = 150;
-const BASKET_H = 68;
+const BASKET_H = 46;
 const BASKET_TOP = GROUND_Y - BASKET_H;
 const ITEM = 48;
+const ITEM_SPAWN_Y = 28;
 
 // Fall speed / spawn pace for a checkpoint. A little faster than the
 // original egg game, faster every 10 checkpoints. Hard mode plays
@@ -221,11 +225,14 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
   }, [mode]);
 
   // Basket follows mouse/finger along the ground; it never lifts.
+  // No delay (Iman, 2026-12-31): the basket is exactly under the
+  // mouse/finger the instant it moves, no easing toward it.
   const moveBasket = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width === 0) return;
     const x = ((e.clientX - rect.left) / rect.width) * W;
     g.current.targetX = Math.min(W - BASKET_W / 2, Math.max(BASKET_W / 2, x));
+    g.current.basketX = g.current.targetX;
   };
 
   // Main loop + drawing.
@@ -401,10 +408,10 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
       ctx.strokeStyle = '#9a6a34';
       ctx.lineWidth = 7;
       ctx.beginPath();
-      ctx.arc(x - BASKET_W / 2 + 4, BASKET_TOP + 6, 17, Math.PI * 0.95, Math.PI * 1.95);
+      ctx.arc(x - BASKET_W / 2 + 4, BASKET_TOP + 4, 14, Math.PI * 0.95, Math.PI * 1.95);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(x + BASKET_W / 2 - 4, BASKET_TOP + 6, 17, Math.PI * 1.05, Math.PI * 2.05);
+      ctx.arc(x + BASKET_W / 2 - 4, BASKET_TOP + 4, 14, Math.PI * 1.05, Math.PI * 2.05);
       ctx.stroke();
       // Wicker body: wider at the top, weave lines over it.
       const top = BASKET_TOP;
@@ -423,7 +430,7 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
       ctx.clip(body);
       ctx.strokeStyle = 'rgba(122,78,36,0.75)';
       ctx.lineWidth = 3;
-      for (let y = top + 10; y < bot; y += 11) {
+      for (let y = top + 9; y < bot; y += 9) {
         ctx.beginPath(); ctx.moveTo(x - tw, y); ctx.lineTo(x + tw, y); ctx.stroke();
       }
       ctx.strokeStyle = 'rgba(146,96,48,0.8)';
@@ -451,9 +458,8 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
       s.last = now;
 
       if (s.phase === 'playing') {
-        // Basket slides to the mouse/finger, fast, on the ground.
-        const dx = s.targetX - s.basketX;
-        s.basketX += dx * Math.min(1, dt * 18);
+        // Basket is under the mouse/finger with no delay, on the ground.
+        s.basketX = s.targetX;
         const speed = fallSpeedFor(s.score, mode);
         s.spawnIn -= dt * 1000;
         if (s.spawnIn <= 0) {
@@ -462,7 +468,7 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
           const cloudX = clouds[Math.floor(Math.random() * clouds.length)];
           s.items.push({
             x: Math.min(W - 40, Math.max(40, cloudX + (Math.random() - 0.5) * 90)),
-            y: 72,
+            y: ITEM_SPAWN_Y,
             kind: pool[Math.floor(Math.random() * pool.length)],
             good,
             rot: (Math.random() - 0.5) * 0.35,
@@ -525,17 +531,20 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
       for (const it of s.items) drawItem(it);
       drawBasket(s.basketX, now);
 
-      // Dark clouds on top: the items fall from these.
+      // Dark clouds on top: the items fall from these. Moved up so
+      // only a little bit of cloud is viewable above the Checkpoint
+      // pill (Iman, 2026-12-31): cloud bottoms sit at y=18, the
+      // pill starts at y=10 and is drawn over them.
       for (const cx of clouds) {
         ctx.fillStyle = '#141c26';
         ctx.beginPath();
-        ctx.ellipse(cx, 46, 74, 28, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx - 44, 58, 46, 20, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + 46, 58, 48, 21, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, -10, 74, 28, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - 44, -2, 46, 20, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 46, -3, 48, 21, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#232f3e';
         ctx.beginPath();
-        ctx.ellipse(cx - 16, 35, 44, 18, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - 16, -14, 44, 18, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
