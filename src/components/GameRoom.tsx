@@ -5,6 +5,7 @@ import { useTranslation } from '@/contexts/TranslationContext';
 import { GAME_TEST_MODE, SHOP_ITEMS, buyShopItem, setGameMode, setRepresentedCountry, useGameShop, type GameMode, type ShopCategory } from '@/lib/gameShop';
 import { SiratGame } from './SiratGame';
 import { ScalesGame } from './ScalesGame';
+import { GraveGame } from './GraveGame';
 
 // Gaming Room overlay (Iman, 2026-12-31): no room icons in here, only
 // the top settings toolbar. Title in the green-marked area, 8 equal
@@ -123,6 +124,23 @@ const ScalesIcon = () => (
   </svg>
 );
 
+// Dark tombstone for the Grave thumbnail (game 3).
+const GraveIcon = () => (
+  <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-16">
+    <defs>
+      <linearGradient id="grave-stone" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#57534e" />
+        <stop offset="55%" stopColor="#292524" />
+        <stop offset="100%" stopColor="#0c0a09" />
+      </linearGradient>
+    </defs>
+    <path d="M24 92 L24 42 Q24 10 50 10 Q76 10 76 42 L76 92 Z" fill="url(#grave-stone)" stroke="#a8a29e" strokeWidth="3" />
+    <path d="M34 84 L34 44 Q34 20 50 20 Q66 20 66 44 L66 84" fill="none" stroke="#78716c" strokeWidth="2.5" />
+    <path d="M50 34 L50 62 M39 46 L61 46" stroke="#d6d3d1" strokeWidth="5" strokeLinecap="round" />
+    <path d="M12 94 Q28 86 42 93 Q58 85 74 93 Q84 88 90 94 L90 98 L12 98 Z" fill="#365314" />
+  </svg>
+);
+
 export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const { t, language } = useTranslation();
   const shop = useGameShop();
@@ -132,6 +150,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const [changingCountry, setChangingCountry] = useState(false);
   const [showSirat, setShowSirat] = useState(false);
   const [showScales, setShowScales] = useState(false);
+  const [showGrave, setShowGrave] = useState(false);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   // Numbers follow the chosen language too (digits/grouping).
@@ -171,6 +190,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
     : [];
   const ranking = rankingFor(shop.sirat.best, shop.sirat.recordPoints);
   const scalesRanking = rankingFor(shop.scales.best, shop.scales.recordPoints);
+  const graveRanking = rankingFor(shop.grave.best, shop.grave.recordPoints);
   const pageItems = SHOP_ITEMS.slice(shopPage * 6, shopPage * 6 + 6);
 
   return (
@@ -206,7 +226,20 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
       {/* 8 equal game windows: 4 on top, 4 under, same size/height and
           the same distances between them and to the trees. */}
       <div className="absolute bottom-[15%] left-[16%] right-[16%] top-[max(18.5rem,31%)] sm:left-[13%] sm:right-[13%] lg:top-[31%] grid grid-cols-4 grid-rows-2 gap-[2.2%]">
-        {Array.from({ length: 8 }, (_, i) => i === 1 ? (
+        {Array.from({ length: 8 }, (_, i) => i === 2 ? (
+          <button key={i} type="button" aria-label={t('game.grave.name')}
+            onClick={() => setShowGrave(true)}
+            className="pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 bg-gradient-to-b from-neutral-700 to-neutral-950 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer">
+            <GraveIcon />
+            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-300" />
+            <span className="text-sm font-black text-white sm:text-lg">{t('game.grave.name')}</span>
+            {shop.grave.best > 0 && (
+              <span className="text-xs font-bold text-neutral-300">
+                {t('game.sirat.best')}: {fmt.format(shop.grave.best)}
+              </span>
+            )}
+          </button>
+        ) : i === 1 ? (
           <button key={i} type="button" aria-label={t('game.scales.name')}
             onClick={() => setShowScales(true)}
             className="pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 bg-gradient-to-b from-sky-200 to-amber-100 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer">
@@ -356,6 +389,18 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
                   </div>
                 ))}
               </div>
+
+              <p className="text-center text-base font-black">{t('game.grave.name')}</p>
+              <div className="overflow-hidden rounded-xl border border-white/25">
+                {graveRanking.map((r, i) => (
+                  <div key={r.code} className="flex items-center gap-2 border-b border-white/10 bg-white/5 px-3 py-2.5 text-base last:border-b-0">
+                    <span className="w-10 font-black">{fmt.format(i + 1)}.</span>
+                    <span className="min-w-0 flex-1 truncate font-bold">{countryName(r.code)}</span>
+                    <span className="font-semibold">| {fmt.format(r.points)} {t('game.pts')} |</span>
+                    <span>{fmt.format(r.players)} {t('game.records.players')}</span>
+                  </div>
+                ))}
+              </div>
               <button type="button" onClick={() => setChangingCountry(true)}
                 className="min-h-11 w-full rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm font-medium cursor-pointer hover:bg-white/15">
                 {t('game.records.change')}: {countryName(shop.country)}
@@ -396,6 +441,24 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
               mode={shop.mode}
               onClose={() => setShowScales(false)}
               onMainPage={() => { setShowScales(false); onMainPage(); }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Grave, game 3. Same window size as Sirat/Scales. Closing it
+          auto-pauses; a death popup is still there when you return. */}
+      <Dialog open={showGrave} onOpenChange={setShowGrave}>
+        <DialogContent className="w-[calc(100vw-0.5rem)] max-w-[110rem] max-h-[97dvh] overflow-y-auto bg-neutral-900 p-2 sm:p-3 gap-2 text-white border-white/20"
+          onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-black">{t('game.grave.name')} · {t(`game.mode.${shop.mode}`)}</DialogTitle>
+          </DialogHeader>
+          {showGrave && (
+            <GraveGame
+              mode={shop.mode}
+              onClose={() => setShowGrave(false)}
+              onMainPage={() => { setShowGrave(false); onMainPage(); }}
             />
           )}
         </DialogContent>

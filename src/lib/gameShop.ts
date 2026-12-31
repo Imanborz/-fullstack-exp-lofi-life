@@ -68,6 +68,29 @@ export const SCALES_DEFAULT: ScalesState = {
   runEasy: { score: 0, bad: 0, state: 'idle' },
   runHard: { score: 0, bad: 0, state: 'idle' },
 };
+// Grave (game 3): trivia. Each of the 10 questions pays +10
+// checkpoints only the FIRST time this player ever answers it
+// correctly (Iman, 2026-12-31): answering an already-solved question
+// again in a later run gives no new checkpoints, so the checkpoint
+// score is solved.length * 10 (max 100) and +300 is paid once when
+// all 10 are solved. The current run (question order + position)
+// persists so death/pause/main-page return works like the other
+// games; question 10 is always last in every run.
+export type GraveRunState = 'idle' | 'paused' | 'dead' | 'won';
+export interface GraveState {
+  best: number;
+  recordPoints: number;
+  bonus100: boolean;
+  solved: number[];
+  runQueue: number[];
+  runIndex: number;
+  runState: GraveRunState;
+  deadReason: 'wrong' | 'time' | '';
+}
+export const GRAVE_DEFAULT: GraveState = {
+  best: 0, recordPoints: 0, bonus100: false, solved: [],
+  runQueue: [], runIndex: 0, runState: 'idle', deadReason: '',
+};
 export interface GameShopState {
   points: number; earned: number; owned: ShopItemId[]; country: string;
   // Easy = the games as built; hard = same games, double speed and
@@ -75,11 +98,13 @@ export interface GameShopState {
   mode: GameMode;
   sirat: SiratState;
   scales: ScalesState;
+  grave: GraveState;
 }
 const freshGameShop = (): GameShopState => ({
   points: 0, earned: 0, owned: [], country: '', mode: 'easy',
   sirat: { ...SIRAT_DEFAULT },
   scales: { ...SCALES_DEFAULT, runEasy: { ...SCALES_DEFAULT.runEasy }, runHard: { ...SCALES_DEFAULT.runHard } },
+  grave: { ...GRAVE_DEFAULT, solved: [], runQueue: [] },
 });
 // State is stored per epoch. During the test epoch the previous
 // v2 state is carried over so testing continues where it left off;
@@ -95,6 +120,11 @@ const parseGameShop = (raw: string | null): GameShopState | null => {
     const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.floor(x)) : 0;
     const sr = (v.sirat && typeof v.sirat === 'object') ? v.sirat : {};
     const sc = (v.scales && typeof v.scales === 'object') ? v.scales : {};
+    const gr = (v.grave && typeof v.grave === 'object') ? v.grave : {};
+    const qids = (x: unknown): number[] => Array.isArray(x)
+      ? [...new Set(x.filter((n: unknown): n is number =>
+        typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 10))]
+      : [];
     const run = (r: unknown): ScalesRun => {
       const o = (r && typeof r === 'object') ? r as Record<string, unknown> : {};
       return { score: num(o.score), bad: Math.min(10, num(o.bad)),
@@ -117,6 +147,16 @@ const parseGameShop = (raw: string | null): GameShopState | null => {
         bonus100: sc.bonus100 === true,
         video100Seen: sc.video100Seen === true,
         runEasy: run(sc.runEasy), runHard: run(sc.runHard),
+      },
+      grave: {
+        best: num(gr.best), recordPoints: num(gr.recordPoints),
+        bonus100: gr.bonus100 === true,
+        solved: qids(gr.solved),
+        runQueue: qids(gr.runQueue),
+        runIndex: Math.min(10, num(gr.runIndex)),
+        runState: gr.runState === 'paused' || gr.runState === 'dead' || gr.runState === 'won'
+          ? gr.runState : 'idle',
+        deadReason: gr.deadReason === 'wrong' || gr.deadReason === 'time' ? gr.deadReason : '',
       } };
   } catch { return null; }
 };
@@ -252,4 +292,44 @@ export const setScalesRun = (mode: GameMode, score: number, bad: number, state: 
 export const markScalesVideo100Seen = () => {
   const s = loadGameShop();
   saveGameShop({ ...s, scales: { ...s.scales, video100Seen: true } });
+};
+
+// Grave question answered correctly: +10 checkpoints (shop +
+// records) only if this question was never solved before, in either
+// mode; +300 once when the 10th distinct question completes 100.
+export const recordGraveCorrect = (questionId: number): { gained: number; bonus: boolean; score: number } => {
+  const s = loadGameShop();
+  const grave = { ...s.grave, solved: [...s.grave.solved] };
+  let gained = 0;
+  let bonus = false;
+  if (!grave.solved.includes(questionId)) {
+    grave.solved.push(questionId);
+    gained = 10;
+    if (grave.solved.length >= 10 && !grave.bonus100) {
+      grave.bonus100 = true;
+      gained += 300;
+      bonus = true;
+    }
+    grave.recordPoints += gained;
+  }
+  const score = grave.solved.length * 10;
+  grave.best = Math.max(grave.best, score);
+  saveGameShop({ ...s, points: s.points + gained, earned: s.earned + gained, grave });
+  return { gained, bonus, score };
+};
+export const setGraveRun = (
+  runQueue: number[], runIndex: number, runState: GraveRunState,
+  deadReason: GraveState['deadReason'] = '',
+) => {
+  const s = loadGameShop();
+  saveGameShop({
+    ...s,
+    grave: {
+      ...s.grave,
+      runQueue: [...runQueue],
+      runIndex: Math.max(0, Math.min(10, Math.floor(runIndex))),
+      runState,
+      deadReason,
+    },
+  });
 };
