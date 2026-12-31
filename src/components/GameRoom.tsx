@@ -46,9 +46,25 @@ export const GameRoomOverlay = () => {
   const [changingCountry, setChangingCountry] = useState(false);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
+  // Numbers follow the chosen language too (digits/grouping).
+  const fmt = useMemo(() => {
+    try { return new Intl.NumberFormat(language); }
+    catch { return new Intl.NumberFormat('en'); }
+  }, [language]);
   const countries = useMemo(() => {
     let names: Intl.DisplayNames | null = null;
-    try { names = new Intl.DisplayNames([language], { type: 'region' }); } catch { names = null; }
+    try {
+      names = new Intl.DisplayNames([language], { type: 'region' });
+      // If the browser has no region names in this language it silently
+      // falls back to the browser's own locale — use English instead of
+      // a random third language. Related locales (nb for no, fa for
+      // Dari, fil for Tagalog) count as the chosen language.
+      const resolved = names.resolvedOptions().locale.toLowerCase().split('-')[0];
+      const accepted: Record<string, string[]> = { no: ['no', 'nb', 'nn'], prs: ['prs', 'fa'], tl: ['tl', 'fil'] };
+      if (!(accepted[language] ?? [language]).includes(resolved)) {
+        names = new Intl.DisplayNames(['en'], { type: 'region' });
+      }
+    } catch { names = null; }
     return [
       ...countryCodes().map(code => ({ code, name: names?.of(code) ?? code })),
       ...EXTRA_COUNTRIES.map(c => ({ code: c.code, name: t(c.nameKey) })),
@@ -68,7 +84,7 @@ export const GameRoomOverlay = () => {
     <div className="absolute inset-0 z-40 pointer-events-none select-none">
       {/* Points, white rectangle between the clouds */}
       <div className="absolute left-1/2 top-[max(8.75rem,7.5%)] lg:top-[7.5%] -translate-x-1/2 rounded-md border-2 border-black/70 bg-white px-4 py-1 text-base font-black text-black shadow sm:text-xl">
-        {shop.points} {t('game.pts')}
+        {fmt.format(shop.points)} {t('game.pts')}
       </div>
       {/* Title (green-marked area) */}
       <h1 className="absolute left-1/2 top-[max(11.5rem,15%)] lg:top-[15%] w-[min(62vw,44rem)] -translate-x-1/2 text-center text-3xl font-black uppercase tracking-wide text-yellow-300 drop-shadow-[0_3px_0_rgba(0,0,0,0.65)] sm:text-5xl lg:text-6xl"
@@ -79,7 +95,7 @@ export const GameRoomOverlay = () => {
           the same distances between them and to the trees. */}
       <div className="absolute bottom-[15%] left-[16%] right-[16%] top-[max(16rem,29%)] sm:left-[13%] sm:right-[13%] lg:top-[29%] grid grid-cols-4 grid-rows-2 gap-[2.2%]">
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} aria-label={`${t('game.window')} ${i + 1}`}
+          <div key={i} aria-label={`${t('game.window')} ${fmt.format(i + 1)}`}
             className="pointer-events-auto flex items-center justify-center rounded-xl border-4 border-white/80 bg-black/30 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)]">
             <Gamepad2 className="h-8 w-8 text-white/50 sm:h-12 sm:w-12" aria-hidden />
           </div>
@@ -109,7 +125,7 @@ export const GameRoomOverlay = () => {
           onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
           <DialogHeader>
             <DialogTitle className="text-center text-xl font-black">
-              {t('game.store')} · {shop.points} {t('game.pts')}
+              {t('game.store')} · {fmt.format(shop.points)} {t('game.pts')}
             </DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-4 grid-rows-2 gap-3">
@@ -135,7 +151,7 @@ export const GameRoomOverlay = () => {
                     {item.kind === 'patterns' && <Palette className="absolute -bottom-2 -right-3 h-6 w-6 text-amber-300" aria-hidden />}
                   </span>
                   <span className="text-sm font-bold leading-tight sm:text-base">
-                    {t(`game.shop.${item.id}`)}: {item.price === 0 ? t('game.shop.free') : `${item.price} ${t('game.pts')}`}
+                    {t(`game.shop.${item.id}`)}: {item.price === 0 ? t('game.shop.free') : `${fmt.format(item.price)} ${t('game.pts')}`}
                   </span>
                 </button>
               );
@@ -147,7 +163,7 @@ export const GameRoomOverlay = () => {
               className="flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-white/5 disabled:opacity-30 cursor-pointer">
               <ChevronLeft className="h-6 w-6" aria-hidden />
             </button>
-            <span className="text-base font-bold">{t('game.shop.page')} {shopPage + 1}/2</span>
+            <span className="text-base font-bold">{t('game.shop.page')} {fmt.format(shopPage + 1)}/{fmt.format(2)}</span>
             <button type="button" aria-label={t('game.shop.next')} disabled={shopPage === 1}
               onClick={() => setShopPage(1)}
               className="flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-white/5 disabled:opacity-30 cursor-pointer">
@@ -183,10 +199,10 @@ export const GameRoomOverlay = () => {
               <div className="overflow-hidden rounded-xl border border-white/25">
                 {ranking.map((r, i) => (
                   <div key={r.code} className="flex items-center gap-2 border-b border-white/10 bg-white/5 px-3 py-2.5 text-base last:border-b-0">
-                    <span className="w-10 font-black">{i + 1}.</span>
+                    <span className="w-10 font-black">{fmt.format(i + 1)}.</span>
                     <span className="min-w-0 flex-1 truncate font-bold">{countryName(r.code)}</span>
-                    <span className="font-semibold">| {r.points} {t('game.pts')} |</span>
-                    <span>{r.players} {t('game.records.players')}</span>
+                    <span className="font-semibold">| {fmt.format(r.points)} {t('game.pts')} |</span>
+                    <span>{fmt.format(r.players)} {t('game.records.players')}</span>
                   </div>
                 ))}
               </div>

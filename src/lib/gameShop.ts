@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 
 // Gaming Room shop / points / records (Iman, 2026-12-31).
-// Test run: a fresh visitor starts with 1000 points so the shop can be
-// tried end to end. Purchases are permanent (no refund/undo), an item
-// you cannot afford does nothing, and owned items get a green check.
-// Points + purchases + represented country live in localStorage; games
-// will add points through addGamePoints() when they exist.
+// The 1000-point test run is over: everyone starts at 0 points with
+// everything locked again, and points are earned by playing. Purchases
+// are permanent (no refund/undo), an item you cannot afford does
+// nothing, and owned items get a green check. Points + purchases +
+// represented country live in localStorage; games add points through
+// addGamePoints().
 export type ShopCategory = 'books' | 'clocks' | 'mats' | 'headphones' | 'dhikr' | 'calendars';
 export type ShopItemId = `${ShopCategory}-styles` | `${ShopCategory}-patterns`;
 export interface ShopItem { id: ShopItemId; category: ShopCategory; kind: 'styles' | 'patterns'; price: number }
@@ -24,20 +25,32 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'calendars-patterns', category: 'calendars', kind: 'patterns', price: 100 },
 ];
 export interface GameShopState { points: number; earned: number; owned: ShopItemId[]; country: string }
-const KEY = 'game-shop-v1';
+// v2 = after the test run. Any v1 state was test state (1000 free
+// points, whatever was bought with them, and the records country
+// chosen while testing), so it is discarded completely: points reset
+// to 0, every shop item locked again, and no represented country in
+// records. Once anything is saved under v2 (earning points, buying,
+// choosing a country) it takes over for good, so real progress is
+// never reset twice.
+const KEY = 'game-shop-v2';
 export const GAME_SHOP_EVENT = 'game-shop-changed';
 export const loadGameShop = (): GameShopState => {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (v && typeof v.points === 'number') {
-      return { points: Math.max(0, Math.floor(v.points)),
-        earned: typeof v.earned === 'number' ? Math.max(0, Math.floor(v.earned)) : Math.max(0, Math.floor(v.points)),
-        owned: Array.isArray(v.owned) ? v.owned.filter((id: string) => SHOP_ITEMS.some(i => i.id === id)) : [],
-        country: typeof v.country === 'string' ? v.country : '' };
+    const raw = localStorage.getItem(KEY);
+    if (raw !== null) {
+      const v = JSON.parse(raw);
+      if (v && typeof v.points === 'number') {
+        return { points: Math.max(0, Math.floor(v.points)),
+          earned: typeof v.earned === 'number' ? Math.max(0, Math.floor(v.earned)) : Math.max(0, Math.floor(v.points)),
+          owned: Array.isArray(v.owned) ? v.owned.filter((id: string) => SHOP_ITEMS.some(i => i.id === id)) : [],
+          country: typeof v.country === 'string' ? v.country : '' };
+      }
+      return { points: 0, earned: 0, owned: [], country: '' };
     }
+    // No v2 state yet: fresh start (any v1 test state is ignored).
+    return { points: 0, earned: 0, owned: [], country: '' };
   } catch { /* ignore */ }
-  // First visit: the 1000-point test run Iman asked for.
-  return { points: 1000, earned: 1000, owned: [], country: '' };
+  return { points: 0, earned: 0, owned: [], country: '' };
 };
 const saveGameShop = (s: GameShopState) => {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }

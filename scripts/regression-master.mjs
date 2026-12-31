@@ -10,6 +10,21 @@ const i18n = readFileSync(new URL('../src/contexts/TranslationContext.tsx', impo
 const roomTsx = readFileSync(new URL('../src/components/Room.tsx', import.meta.url), 'utf8');
 const gameRoom = readFileSync(new URL('../src/components/GameRoom.tsx', import.meta.url), 'utf8');
 const gameShop = readFileSync(new URL('../src/lib/gameShop.ts', import.meta.url), 'utf8');
+const dialogTsx = readFileSync(new URL('../src/components/ui/dialog.tsx', import.meta.url), 'utf8');
+// Gaming Room translation guard (Iman, 2026-12-31): every text in the
+// Gaming Room — including any NEW text added later — must go through
+// t() and exist in all hand-written dictionaries (en/ru/nl/fr/de);
+// other languages machine-translate game.* first (rank 0 below).
+const gameKeys = new Set([...gameRoom.matchAll(/t\('([^']+)'\)/g)].map(m => m[1]).filter(k => k.includes('.')));
+for (const m of gameRoom.matchAll(/nameKey: '([^']+)'/g)) gameKeys.add(m[1]);
+for (const m of gameShop.matchAll(/\{ id: '([^']+)'/g)) gameKeys.add(`game.shop.${m[1]}`);
+for (const k of ['game.locked', 'filter.games', 'room.game-room.name', 'common.close']) gameKeys.add(k);
+const dictLangs = ['en', 'ru', 'nl', 'fr', 'de'];
+const dictStarts = dictLangs.map(l => i18n.indexOf(`\n  ${l}: {`));
+const gameKeysAllDicts = dictLangs.every((l, i) => {
+  const sec = i18n.slice(dictStarts[i], i + 1 < dictLangs.length ? dictStarts[i + 1] : i18n.indexOf('\n};', dictStarts[i]));
+  return [...gameKeys].every(k => sec.includes(`'${k}'`) || sec.includes(`"${k}"`));
+});
 // Book stacking: render order extras < Muslim < Bukhari < Qur'an (Qur'an frontmost)
 const bookOrder = ['{EXTRA_BOOKS.map(b => extraBooks[b.widgetId]?.visible', 'bookId="muslim" name=', 'bookId="bukhari" name=', 'bookId="quran" name='].map(s => ic.indexOf(s));
 const checks = [
@@ -44,7 +59,8 @@ const checks = [
   ['game room first in All, pixel games category', roomsTs.indexOf('"id": "game-room"') > -1 && roomsTs.indexOf('"id": "game-room"') < roomsTs.indexOf('"id": "autumn-leaves-room"') && roomsTs.includes("{id:'games',label:'Games'}")],
   ['icon settings fully translated: ru/nl/fr/de dict + MT priority + no hard-coded labels', !ic.includes('TALLY COUNTER') && !ic.includes("label: 'Beautiful adhan'") && ic.includes("t('dhikr.art.tally')") && ic.includes('labelKey') && ['ru','nl','fr','de'].every(l => i18n.split(`\n  ${l}: {`)[1].includes("'mat.pattern.arch.mosque'") && i18n.split(`\n  ${l}: {`)[1].includes("'clock.options'")) && i18n.includes("key.startsWith('widget.') || key.startsWith('mat.')")],
   ['gaming room hides icons, title + 8 windows + store + trophy', roomTsx.includes("roomId !== 'game-room' && <InteractiveComponents") && gameRoom.includes('grid-cols-4 grid-rows-2') && gameRoom.includes("t('game.title')") && gameRoom.includes("t('game.store')") && gameRoom.includes("t('game.records')")],
-  ['shop pages, prices, check, no-afford no-op, 1000 test points', gameShop.includes('points: 1000') && gameShop.includes('s.points < item.price') && gameRoom.includes('shopPage + 1}/2') && gameRoom.includes('<Check') && gameShop.includes("price: 300") && gameShop.includes("price: 100")],
+  ['shop pages, prices, check, no-afford no-op, test over: 0 pts + relocked + records reset', !gameShop.includes('points: 1000') && gameShop.includes("const KEY = 'game-shop-v2'") && !gameShop.includes("getItem('game-shop-v1')") && gameShop.includes("points: 0, earned: 0, owned: [], country: ''") && gameShop.includes('s.points < item.price') && gameRoom.includes('fmt.format(shopPage + 1)}/{fmt.format(2)}') && gameRoom.includes('<Check') && gameShop.includes("price: 300") && gameShop.includes("price: 100")],
+  ['gaming room texts always translated, incl. new texts', gameKeysAllDicts && !/>[ \t]*[A-Za-z][^<{\n]*</.test(gameRoom) && !/(aria-label|title|placeholder)="[A-Za-z]/.test(gameRoom) && i18n.includes("key.startsWith('common.') || key.startsWith('game.')") && dialogTsx.includes("t('common.close')") && gameRoom.includes('Intl.NumberFormat(language)') && gameRoom.includes('Intl.DisplayNames([language]')],
   ['records choose country, ranking by players then points', gameRoom.includes('setRepresentedCountry') && gameRoom.includes('b.players - a.players || b.points - a.points') && gameRoom.includes('.slice(0, 50)')],
   ['records countries include Ingushetia, Chechnya, Dagestan, Georgia', ['RU-IN', 'RU-CE', 'RU-DA'].every(c => gameRoom.includes(`code: '${c}'`)) && gameRoom.includes("codes.includes('GE')") && ['en', 'ru', 'nl', 'fr', 'de'].every(l => (i18n.split(`\n  ${l}: {`)[1] ?? '').includes("'game.records.country.ingushetia'") || (i18n.split(`\n  ${l}: {`)[1] ?? '').includes('"game.records.country.ingushetia"'))],
   ['icon shop locks with free defaults', ic.includes('CLOCK_FREE_FORMATS') && ic.includes("form !== 'flat'") && ic.includes("design !== 'quilted'") && ic.includes('SOUND_FREE') && ic.includes('dhikrStylesFree') && ic.includes('calPatternsFree') && ic.includes("t('game.locked')")],
