@@ -25,13 +25,16 @@ import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 // best in gameShop), so hard only earns past the easy benchmark and
 // vice versa.
 
+// Same length as the Sirat game window (960x360) so the checkpoint
+// score at the top and the ground/basket at the bottom are both
+// visible without scrolling (Iman, 2026-12-31).
 const W = 960;
-const H = 540;
-const GROUND_Y = 502;
-const BASKET_W = 156;
-const BASKET_H = 80;
+const H = 360;
+const GROUND_Y = 324;
+const BASKET_W = 150;
+const BASKET_H = 68;
 const BASKET_TOP = GROUND_Y - BASKET_H;
-const ITEM = 56;
+const ITEM = 48;
 
 // Fall speed / spawn pace for a checkpoint. A little faster than the
 // original egg game, faster every 10 checkpoints. Hard mode plays
@@ -39,10 +42,12 @@ const ITEM = 56;
 // start at 0), so it starts at easy checkpoint-50 speed.
 const speedCheckpoint = (score: number, mode: GameMode) =>
   score + (mode === 'hard' ? 50 : 0);
+// Speeds are scaled to the shorter 360px-tall window so the time an
+// item takes to fall to the basket stays about the same as before.
 const fallSpeedFor = (score: number, mode: GameMode) =>
-  Math.min(640, 300 + Math.floor(speedCheckpoint(score, mode) / 10) * 32);
+  Math.min(360, 180 + Math.floor(speedCheckpoint(score, mode) / 10) * 16);
 const spawnMsFor = (score: number, mode: GameMode) =>
-  Math.max(520, 1050 - Math.floor(speedCheckpoint(score, mode) / 10) * 55);
+  Math.max(500, 950 - Math.floor(speedCheckpoint(score, mode) / 10) * 45);
 
 type Phase = 'ready' | 'countdown' | 'playing' | 'paused' | 'dead' | 'video' | 'won';
 type ItemKind =
@@ -91,12 +96,47 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
   });
   g.current.phase = phase;
 
-  // Catch sounds: recorded dishes tick, lower for bad items. No music.
+  // Catch sounds only (Iman, 2026-12-31): a simple short "plop" for
+  // a good catch and a simple short "tsh" for a bad catch. No other
+  // background sounds during this game — the old dishes recording
+  // overlapped into constant noise.
+  const audioCtxRef = useRef<AudioContext | null>(null);
   const tickSound = useCallback((good: boolean) => {
-    const el = new Audio('/sounds/dishes.mp3');
-    el.volume = good ? 0.25 : 0.35;
-    el.playbackRate = good ? 1.15 : 0.65;
-    void el.play().catch(() => {});
+    try {
+      const ctx = audioCtxRef.current ?? new AudioContext();
+      audioCtxRef.current = ctx;
+      void ctx.resume().catch(() => {});
+      const now = ctx.currentTime;
+      const gain = ctx.createGain();
+      gain.connect(ctx.destination);
+      if (good) {
+        // Plop: a quick pitch drop, gone in ~0.15s.
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(170, now + 0.13);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      } else {
+        // Tsh: a short burst of filtered noise, gone in ~0.18s.
+        const len = Math.floor(ctx.sampleRate * 0.18);
+        const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.value = 2800;
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        src.connect(filter).connect(gain);
+        src.start(now);
+      }
+    } catch { /* silent if audio is unavailable */ }
   }, []);
 
   const startCountdown = useCallback((fromScore: number, fromBad: number) => {
@@ -422,7 +462,7 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
           const cloudX = clouds[Math.floor(Math.random() * clouds.length)];
           s.items.push({
             x: Math.min(W - 40, Math.max(40, cloudX + (Math.random() - 0.5) * 90)),
-            y: 86,
+            y: 72,
             kind: pool[Math.floor(Math.random() * pool.length)],
             good,
             rot: (Math.random() - 0.5) * 0.35,
@@ -475,16 +515,7 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
       sky.addColorStop(1, '#e0f2fe');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
-      // Small white clouds behind.
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      for (let i = 0; i < 6; i++) {
-        const cx = ((i * 197 + 70 + now / 90) % (W + 160)) - 80;
-        const cy = 120 + (i % 3) * 52;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, 42, 15, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + 30, cy + 5, 30, 12, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // No white clouds (Iman, 2026-12-31): only the dark clouds.
       // Grass ground the basket slides on.
       ctx.fillStyle = '#65a30d';
       ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
@@ -496,15 +527,15 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
 
       // Dark clouds on top: the items fall from these.
       for (const cx of clouds) {
-        ctx.fillStyle = '#374151';
+        ctx.fillStyle = '#141c26';
         ctx.beginPath();
-        ctx.ellipse(cx, 52, 74, 30, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx - 44, 66, 46, 22, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + 46, 66, 48, 23, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, 46, 74, 28, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - 44, 58, 46, 20, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 46, 58, 48, 21, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#4b5563';
+        ctx.fillStyle = '#232f3e';
         ctx.beginPath();
-        ctx.ellipse(cx - 16, 40, 44, 20, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - 16, 35, 44, 18, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -526,13 +557,11 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.fillText(cpLabel, W / 2, 42);
+      // No bad-items counter in the corner (Iman, 2026-12-31).
       ctx.font = 'bold 24px ui-monospace, monospace';
-      ctx.fillStyle = '#1f2937';
+      ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'left';
       ctx.fillText(t('game.scales.name'), 18, 40);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = s.bad >= 7 ? '#dc2626' : '#1f2937';
-      ctx.fillText(`${t('game.scales.bad')} ${s.bad}/10`, W - 18, 40);
 
       s.raf = requestAnimationFrame(frame);
     };
@@ -595,21 +624,16 @@ export const ScalesGame = ({ mode, onClose, onMainPage }: {
           <p className="max-w-lg px-4 text-sm font-semibold text-neutral-800 sm:text-base">
             {t('game.scales.how')}
           </p>
-          {mode === 'hard' && (
-            <p className="max-w-lg px-4 text-sm font-black text-red-700 sm:text-base">
-              {t('game.scales.hard.how')}
-            </p>
-          )}
           <button type="button"
             onClick={(e) => { e.stopPropagation(); startCountdown(score, bad); }}
             className="mt-1 min-h-11 rounded-lg bg-emerald-600 px-6 py-2 text-base font-black text-white cursor-pointer">
-            {t('game.scales.play')}
+            {t('game.play')}
           </button>
         </div>
       )}
       {phase === 'countdown' && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="text-7xl font-black text-neutral-800 drop-shadow-[0_2px_0_rgba(255,255,255,0.85)]">
+          <span className="flex h-28 w-28 items-center justify-center rounded-full bg-black/70 text-7xl font-black text-white">
             {fmt.format(Math.max(0, countdown))}
           </span>
         </div>

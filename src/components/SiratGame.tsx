@@ -643,24 +643,25 @@ export const SiratGame = ({ mode, onClose, onMainPage }: {
       </div>
 
       {phase === 'ready' && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
+        // Every game (Iman, 2026-12-31): one short explanation, then
+        // the Play button. Nothing more.
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
           <p className="text-2xl font-black text-neutral-800 drop-shadow-[0_1px_0_rgba(255,255,255,0.8)] sm:text-3xl">
             {t('game.sirat.name')}
           </p>
           <p className="max-w-md px-4 text-sm font-semibold text-neutral-700 sm:text-base">
             {t('game.sirat.how')}
           </p>
-          {mode === 'hard' && (
-            <p className="max-w-md px-4 text-sm font-black text-red-700 sm:text-base">
-              {t('game.sirat.hard.how')}
-            </p>
-          )}
-          <p className="text-base font-black text-neutral-800">{t('game.sirat.start')}</p>
+          <button type="button"
+            onClick={(e) => { e.stopPropagation(); ensureAudio(); startCountdown(score); }}
+            className="mt-1 min-h-11 rounded-lg bg-emerald-600 px-6 py-2 text-base font-black text-white cursor-pointer">
+            {t('game.play')}
+          </button>
         </div>
       )}
       {phase === 'countdown' && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="text-7xl font-black text-neutral-800 drop-shadow-[0_2px_0_rgba(255,255,255,0.85)]">
+          <span className="flex h-28 w-28 items-center justify-center rounded-full bg-black/70 text-7xl font-black text-white">
             {fmt.format(Math.max(0, countdown))}
           </span>
         </div>
