@@ -77,6 +77,7 @@ const checks = [
   ['sirat checkpoint middle top + death highscore', sirat.includes('ctx.roundRect(W / 2 - cpW / 2, 10, cpW, 44, 22)') && sirat.includes('ctx.fillText(cpLabel, W / 2, 42)') && sirat.includes("t('game.sirat.highscore')") && sirat.indexOf("t('game.sirat.dead')") < sirat.indexOf("t('game.sirat.highscore')")],
   ['sirat thread one long line, nothing under it', sirat.includes('One long thread line only') && !sirat.includes('GROUND + 7')],
   ['test mode epoch: publish reset for everyone', gameShop.includes('export const GAME_TEST_MODE = true') && gameShop.includes("export const GAME_EPOCH = 'test-1'") && gameShop.includes('publish real version') && gameShop.includes("if (GAME_TEST_MODE)") && dhikrPts.includes('dhikr-points-${GAME_EPOCH}') && gameRoom.includes("t('game.test.mode')")],
+  ['sirat thumbnail proper football icon', gameRoom.includes('const FootballIcon') && gameRoom.includes('<FootballIcon />') && gameRoom.includes('points="50,33.5 65.7,44.9 59.7,63.3 40.3,63.3 34.3,44.9"') && (gameRoom.match(/<polygon/g) || []).length === 6 && gameRoom.includes('sirat-ball-clip') && !gameRoom.includes('[clip-path:polygon(50%_0,100%_38%,81%_100%,19%_100%,0_38%)]')],
   ['icon shop locks with free defaults', ic.includes('CLOCK_FREE_FORMATS') && ic.includes("form !== 'flat'") && ic.includes("design !== 'quilted'") && ic.includes('SOUND_FREE') && ic.includes('dhikrStylesFree') && ic.includes('calPatternsFree') && ic.includes("t('game.locked')")],
 ];
 let fail = 0;

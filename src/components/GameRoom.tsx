@@ -38,6 +38,60 @@ const EXTRA_COUNTRIES = [
   { code: 'RU-DA', nameKey: 'game.records.country.dagestan' },
 ];
 
+// Proper classic football for the Sirat thumbnail (Iman, 2026-12-31,
+// reference ⚽): central black pentagon, five white hexagon panels
+// around it separated by seam lines, five partial black pentagons
+// clipped by the rim, glossy sphere shading like the reference ball.
+const FootballIcon = () => (
+  <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-16">
+    <defs>
+      <radialGradient id="sirat-ball-white" cx="35%" cy="28%" r="85%">
+        <stop offset="0%" stopColor="#ffffff" />
+        <stop offset="55%" stopColor="#f4f4f2" />
+        <stop offset="85%" stopColor="#d9d9d6" />
+        <stop offset="100%" stopColor="#b9bab6" />
+      </radialGradient>
+      <radialGradient id="sirat-ball-black" cx="38%" cy="30%" r="85%">
+        <stop offset="0%" stopColor="#4a4a4e" />
+        <stop offset="45%" stopColor="#17171a" />
+        <stop offset="100%" stopColor="#000000" />
+      </radialGradient>
+      <radialGradient id="sirat-ball-shade" cx="32%" cy="24%" r="90%">
+        <stop offset="0%" stopColor="#ffffff" stopOpacity="0.55" />
+        <stop offset="38%" stopColor="#ffffff" stopOpacity="0" />
+        <stop offset="78%" stopColor="#000000" stopOpacity="0" />
+        <stop offset="100%" stopColor="#000000" stopOpacity="0.28" />
+      </radialGradient>
+      <clipPath id="sirat-ball-clip"><circle cx="50" cy="50" r="48" /></clipPath>
+    </defs>
+    <circle cx="50" cy="50" r="48" fill="url(#sirat-ball-white)" />
+    <g clipPath="url(#sirat-ball-clip)">
+      {/* seam lines: central pentagon vertices out to the rim,
+          splitting the five white hexagon panels */}
+      <g stroke="#8f908c" strokeWidth="1.6">
+        <path d="M50 33.5 L50 1" />
+        <path d="M65.7 44.9 L96.6 34.9" />
+        <path d="M59.7 63.3 L78.8 89.6" />
+        <path d="M40.3 63.3 L21.2 89.6" />
+        <path d="M34.3 44.9 L3.4 34.9" />
+      </g>
+      {/* partial black pentagons around the rim */}
+      <g fill="url(#sirat-ball-black)" stroke="#55554f" strokeWidth="1.2" strokeLinejoin="round">
+        <polygon points="68.2,24.9 62.8,8.1 77,-2.2 91.3,8.1 85.9,24.9" />
+        <polygon points="79.5,59.6 93.7,49.2 108,59.6 102.6,76.4 84.9,76.4" />
+        <polygon points="50,81 64.3,91.4 58.8,108.1 41.2,108.1 35.7,91.4" />
+        <polygon points="20.5,59.6 15.1,76.4 -2.6,76.4 -8,59.6 6.3,49.2" />
+        <polygon points="31.8,24.9 14.1,24.9 8.7,8.1 23,-2.2 37.2,8.1" />
+        {/* central black pentagon */}
+        <polygon points="50,33.5 65.7,44.9 59.7,63.3 40.3,63.3 34.3,44.9" />
+      </g>
+      <circle cx="50" cy="50" r="48" fill="url(#sirat-ball-shade)" />
+      <ellipse cx="33" cy="21" rx="12" ry="6" fill="#ffffff" opacity="0.35" transform="rotate(-28 33 21)" />
+    </g>
+    <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth="2" />
+  </svg>
+);
+
 export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const { t, language } = useTranslation();
   const shop = useGameShop();
@@ -122,11 +176,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
           <button key={i} type="button" aria-label={t('game.sirat.name')}
             onClick={() => setShowSirat(true)}
             className="pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 bg-gradient-to-b from-sky-200 to-amber-100 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer">
-            <span aria-hidden className="relative block h-10 w-10 rounded-full border-2 border-black/60 bg-white sm:h-14 sm:w-14">
-              <span className="absolute left-1/2 top-1/2 h-[38%] w-[38%] -translate-x-1/2 -translate-y-1/2 bg-neutral-900 [clip-path:polygon(50%_0,100%_38%,81%_100%,19%_100%,0_38%)]" />
-              <span className="absolute left-[6%] top-[16%] h-[30%] w-[30%] bg-neutral-900 [clip-path:polygon(50%_0,100%_38%,81%_100%,19%_100%,0_38%)]" />
-              <span className="absolute right-[6%] top-[16%] h-[30%] w-[30%] bg-neutral-900 [clip-path:polygon(50%_0,100%_38%,81%_100%,19%_100%,0_38%)]" />
-            </span>
+            <FootballIcon />
             <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-800" />
             <span className="text-sm font-black text-neutral-900 sm:text-lg">{t('game.sirat.name')}</span>
             {shop.sirat.best > 0 && (
