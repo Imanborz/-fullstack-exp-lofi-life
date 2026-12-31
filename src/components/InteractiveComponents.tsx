@@ -494,21 +494,102 @@ const PerspectiveWrap = ({ persp, children }: { persp: WidgetPerspective; childr
 // Isolated Clock widget — its 1s timer only re-renders this component, not the entire tree
 // Clock styles restarted from Iman's reference sheet: round wall clock
 // (top-left), black digital alarm, gold pocket watch with chain, arm/
-// wrist watch, twin-bell alarm, mantel clock, long grandfather clock,
-// cuckoo house and the prayer hourglass. Colour + pattern choices only
-// ever paint the rim/bezel AROUND the white face (digital: bezel around
-// the screen, hourglass: its caps) — the body (wood case, strap, house,
-// bells) keeps its natural colours. Each white face has its own dark
-// mode: black circle, light numerals/hands/ticks.
-type ClockFormat = 'round' | 'digital' | 'pocket' | 'wrist' | 'alarm' | 'mantel' | 'grandfather' | 'cuckoo' | 'hourglass';
-const CLOCK_CYCLE: ClockFormat[] = ['round', 'digital', 'pocket', 'wrist', 'alarm', 'mantel', 'grandfather', 'cuckoo', 'hourglass'];
+// wrist watch, twin-bell alarm, long grandfather clock, cuckoo house
+// and the prayer hourglass (mantel clock removed at Iman's request).
+// Three separate colour choices: the rim/bezel AROUND the white face
+// (with the A patterns), the STRUCTURE around it (brown case / house /
+// strap / digital casing) and the ticking metal parts under it
+// (pendulum, weights, chain, bells, buckle). A material (leather, wood,
+// stone, bricks, solid, shiny, glass) can cover the structure parts —
+// never the white face and never the rim around it. Each white face
+// has its own dark mode: black circle, light numerals/hands/ticks.
+type ClockFormat = 'round' | 'digital' | 'pocket' | 'wrist' | 'alarm' | 'grandfather' | 'cuckoo' | 'hourglass';
+const CLOCK_CYCLE: ClockFormat[] = ['round', 'digital', 'pocket', 'wrist', 'alarm', 'grandfather', 'cuckoo', 'hourglass'];
 // Natural rim colour per style (used until Iman picks a rim colour)
 const CLOCK_RIM_NATURAL: Record<ClockFormat, string> = {
-  round: '#c0392b', digital: '#26262b', pocket: '#c9a227', wrist: '#c9a227',
-  alarm: '#c0392b', mantel: '#6b4226', grandfather: '#8a6d2f', cuckoo: '#7a4a21', hourglass: '#5d3a1a',
+  round: '#c0392b', digital: '#c0392b', pocket: '#c9a227', wrist: '#c9a227',
+  alarm: '#c0392b', grandfather: '#8a6d2f', cuckoo: '#7a4a21', hourglass: '#5d3a1a',
 };
+// Natural structure colour (case / house / strap / casing / pillars)
+const CLOCK_BODY_NATURAL: Record<ClockFormat, string> = {
+  round: '#3a3a3a', digital: '#3c4048', pocket: '#8a6d2f', wrist: '#6b4226',
+  alarm: '#c0c6cc', grandfather: '#5d3a1a', cuckoo: '#5d3a1a', hourglass: '#412712',
+};
+// Natural ticking/metal colour (pendulum, weights, chain, bells, buckle)
+const CLOCK_ACCENT_NATURAL: Record<ClockFormat, string> = {
+  round: '#c9a227', digital: '#7ee787', pocket: '#c9a227', wrist: '#c9a227',
+  alarm: '#c0c6cc', grandfather: '#c9a227', cuckoo: '#b07a3f', hourglass: '#c9a227',
+};
+type ClockMaterial = 'none' | 'leather' | 'wood' | 'stone' | 'bricks' | 'solid' | 'shiny' | 'glass';
+const clockMaterialCss = (m: ClockMaterial): React.CSSProperties => {
+  switch (m) {
+    case 'leather': return { backgroundImage: 'radial-gradient(circle, rgba(0,0,0,0.35) 1.4px, rgba(255,255,255,0.10) 1.8px, transparent 2.6px)', backgroundSize: '9px 9px' };
+    case 'wood': return { backgroundImage: 'repeating-linear-gradient(178deg, rgba(0,0,0,0.32) 0 1.6px, transparent 1.6px 7px, rgba(255,255,255,0.14) 7px 8.6px, transparent 8.6px 13px)' };
+    case 'stone': return { backgroundImage: 'radial-gradient(circle, rgba(0,0,0,0.35) 1px, transparent 1.6px), linear-gradient(35deg, transparent 46%, rgba(0,0,0,0.35) 46% 52%, transparent 52%), linear-gradient(-55deg, transparent 60%, rgba(0,0,0,0.30) 60% 65%, transparent 65%)', backgroundSize: '11px 11px, 26px 26px, 30px 30px' };
+    case 'bricks': return { backgroundImage: 'linear-gradient(rgba(0,0,0,0.5) 2px, transparent 2px), linear-gradient(90deg, rgba(0,0,0,0.5) 2px, transparent 2px)', backgroundSize: '22px 11px' };
+    case 'shiny': return { backgroundImage: 'linear-gradient(135deg, rgba(255,255,255,0.75), rgba(255,255,255,0.05) 42%, rgba(0,0,0,0.30))' };
+    case 'glass': return { backgroundImage: 'linear-gradient(135deg, rgba(223,242,251,0.9), rgba(160,210,235,0.35) 45%, rgba(255,255,255,0.65) 60%, rgba(140,190,215,0.45))' };
+    default: return {};
+  }
+};
+const CLOCK_MATERIALS: ClockMaterial[] = ['none', 'leather', 'wood', 'stone', 'bricks', 'solid', 'shiny', 'glass'];
+const clockShade = (hex: string, amt: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v: number) => Math.max(0, Math.min(255, Math.round(v + amt)));
+  return `rgb(${c((n >> 16) & 255)},${c((n >> 8) & 255)},${c(n & 255)})`;
+};
+// Material texture tile painted over the structure parts only (black /
+// white shading so it works over any structure colour). Shiny and
+// glass use the gradient instead; solid is flat colour, no texture.
+const ClockMaterialDef = ({ id, gradId, material }: { id: string; gradId: string; material: ClockMaterial }) => (<>
+  <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+    {material === 'glass' ? (<>
+      <stop offset="0%" stopColor="#dff2fb" stopOpacity="0.75" />
+      <stop offset="35%" stopColor="#bfe3f2" stopOpacity="0.25" />
+      <stop offset="55%" stopColor="#ffffff" stopOpacity="0.55" />
+      <stop offset="100%" stopColor="#9fc9dd" stopOpacity="0.35" />
+    </>) : (<>
+      <stop offset="0%" stopColor="#ffffff" stopOpacity="0.65" />
+      <stop offset="38%" stopColor="#ffffff" stopOpacity="0.08" />
+      <stop offset="62%" stopColor="#000000" stopOpacity="0.05" />
+      <stop offset="100%" stopColor="#000000" stopOpacity="0.28" />
+    </>)}
+  </linearGradient>
+  {material === 'leather' && (
+    <pattern id={id} width="13" height="13" patternUnits="userSpaceOnUse">
+      <g fill="rgba(255,255,255,0.07)" stroke="rgba(0,0,0,0.30)" strokeWidth="0.8">
+        <circle cx="3.5" cy="3.5" r="3" /><circle cx="10" cy="9.5" r="3.2" />
+        <circle cx="10.5" cy="1.5" r="2.2" /><circle cx="1.5" cy="10.5" r="2.2" />
+      </g>
+      <g fill="rgba(0,0,0,0.35)"><circle cx="6.5" cy="6.5" r="0.7" /><circle cx="0" cy="0" r="0.7" /><circle cx="13" cy="13" r="0.7" /></g>
+    </pattern>)}
+  {material === 'wood' && (
+    <pattern id={id} width="38" height="17" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="rgba(0,0,0,0.30)" strokeWidth="1.3">
+        <path d="M0 3 Q10 1 19 3 T38 3" /><path d="M0 9 Q12 12 22 9 T38 9" /><path d="M0 15 Q9 13 20 15 T38 15" />
+      </g>
+      <path d="M0 6 Q14 8 38 6" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1.6" />
+      <ellipse cx="27" cy="12" rx="3.4" ry="1.8" fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth="1.1" />
+    </pattern>)}
+  {material === 'stone' && (
+    <pattern id={id} width="29" height="29" patternUnits="userSpaceOnUse">
+      <g fill="rgba(255,255,255,0.06)" stroke="rgba(0,0,0,0.32)" strokeWidth="1.1">
+        <path d="M1 8 L9 2 L17 6 L15 14 L5 15 Z" /><path d="M17 6 L27 3 L29 12 L21 16 L15 14 Z" />
+        <path d="M5 15 L15 14 L18 23 L10 28 L2 24 Z" /><path d="M15 14 L21 16 L27 22 L22 29 L18 23 Z" />
+      </g>
+      <g fill="rgba(0,0,0,0.30)"><circle cx="8" cy="20" r="0.9" /><circle cx="24" cy="9" r="0.8" /><circle cx="14" cy="4" r="0.7" /></g>
+    </pattern>)}
+  {material === 'bricks' && (
+    <pattern id={id} width="34" height="18" patternUnits="userSpaceOnUse">
+      <g fill="rgba(255,255,255,0.05)" stroke="rgba(0,0,0,0.45)" strokeWidth="2">
+        <rect x="-1" y="-1" width="18" height="10" /><rect x="17" y="-1" width="18" height="10" />
+        <rect x="-10" y="8" width="18" height="10" /><rect x="8" y="8" width="18" height="10" /><rect x="26" y="8" width="18" height="10" />
+      </g>
+    </pattern>)}
+</>);
 const normalizeClockFormat = (v: unknown): ClockFormat => {
   if ((CLOCK_CYCLE as string[]).includes(v as string)) return v as ClockFormat;
+  if (v === 'mantel') return 'grandfather'; // mantel clock removed
   // Old formats before the restart
   if (v === 'round-analog' || v === 'round') return 'round';
   if (v === 'square-digital' || v === 'round-digital' || v === 'square-text') return 'digital';
@@ -565,13 +646,25 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
     return typeof v.colour === 'string' ? LEGACY_CLOCK_RIM[v.colour] ?? null : null;
   });
   const [faceDark, setFaceDark] = useState<boolean>(() => load().faceDark === true);
+  // Extra colours: structure (case/strap/casing), ticking metal parts
+  // (pendulum/weights/chain/bells/buckle), digital numbers; null =
+  // the style's natural colour. Material covers the structure only.
+  const hexOrNull = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : null;
+  const [bodyColour, setBodyColour] = useState<string | null>(() => hexOrNull(load().bodyColour));
+  const [accentColour, setAccentColour] = useState<string | null>(() => hexOrNull(load().accentColour));
+  const [digitColour, setDigitColour] = useState<string | null>(() => hexOrNull(load().digitColour));
+  const [material, setMaterial] = useState<ClockMaterial>(() => {
+    const v = load().material;
+    return CLOCK_MATERIALS.includes(v as ClockMaterial) ? v as ClockMaterial : 'none';
+  });
   const [showSettings, setShowSettings] = useState(false);
   const [pattern, setPattern] = useState<WidgetPattern>(() => { const v = load(); return WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none'; });
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
   const persp = useWidgetPerspective('clock', roomId);
   const saveStyle = (patch: WidgetStyle) => {
     try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({
-      format, rimColour, faceDark, pattern, patternColour, __persp: persp.saved, ...patch })); } catch { /* ignore */ }
+      format, rimColour, faceDark, pattern, patternColour,
+      bodyColour, accentColour, digitColour, material, __persp: persp.saved, ...patch })); } catch { /* ignore */ }
   };
   const pickPattern = (pat: WidgetPattern) => { setPattern(pat); saveStyle({ pattern: pat }); };
   const pickPatternColour = (c: string) => { setPatternColour(c); saveStyle({ patternColour: c }); };
@@ -580,12 +673,15 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
     const rc = typeof v.rimColour === 'string' && /^#[0-9a-f]{6}$/i.test(v.rimColour) ? v.rimColour
       : typeof v.colour === 'string' ? LEGACY_CLOCK_RIM[v.colour] ?? null : null;
     const fd = v.faceDark === true;
+    const bc = hexOrNull(v.bodyColour), ac = hexOrNull(v.accentColour), dc = hexOrNull(v.digitColour);
+    const mat = CLOCK_MATERIALS.includes(v.material as ClockMaterial) ? v.material as ClockMaterial : 'none';
     const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
     setFormat(f); setRimColour(rc); setFaceDark(fd); setPattern(pat); setPatternColour(pc);
+    setBodyColour(bc); setAccentColour(ac); setDigitColour(dc); setMaterial(mat);
     const pp = v.__persp as { pov?: WidgetPov; depth?: number; rotX?: number; rotY?: number } | undefined;
     if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, pp.rotX, pp.rotY);
-    try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({ format: f, rimColour: rc, faceDark: fd, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
+    try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({ format: f, rimColour: rc, faceDark: fd, pattern: pat, patternColour: pc, bodyColour: bc, accentColour: ac, digitColour: dc, material: mat, __persp: pp })); } catch { /* ignore */ }
   };
   const [prefs, setPrefs] = useState<ClockAlarmPrefs>(loadClockAlarmPrefs);
   const [showMenu, setShowMenu] = useState(false);
@@ -792,13 +888,30 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   const pickFormat = (f: ClockFormat) => { setFormat(f); saveStyle({ format: f }); };
   const pickRimColour = (c: string | null) => { setRimColour(c); saveStyle({ rimColour: c }); };
   const pickFaceDark = (v: boolean) => { setFaceDark(v); saveStyle({ faceDark: v }); };
+  const pickBodyColour = (c: string | null) => { setBodyColour(c); saveStyle({ bodyColour: c }); };
+  const pickAccentColour = (c: string | null) => { setAccentColour(c); saveStyle({ accentColour: c }); };
+  const pickDigitColour = (c: string | null) => { setDigitColour(c); saveStyle({ digitColour: c }); };
+  const pickMaterial = (m: ClockMaterial) => { setMaterial(m); saveStyle({ material: m }); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const rim = rimColour ?? CLOCK_RIM_NATURAL[format];
+  const body = bodyColour ?? CLOCK_BODY_NATURAL[format];
+  const accent = accentColour ?? CLOCK_ACCENT_NATURAL[format];
+  const digits = digitColour ?? '#7ee787';
+  // Solid material = one flat colour (no shading steps); glass = the
+  // structure goes see-through with a glassy sheen over it.
+  const bodyDark = material === 'solid' ? body : clockShade(body, -34);
+  const accentDark = clockShade(accent, -36);
+  const bodyOpacity = material === 'glass' ? 0.42 : 1;
   const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
   const sec = time.getSeconds(), min = time.getMinutes() + sec / 60, hr = (time.getHours() % 12) + min / 60;
   const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const clockPatId = `clock-pat-${uid}`;
+  const clockMatId = `clock-mat-${uid}`;
+  const clockMatGradId = `clock-matgrad-${uid}`;
+  // Material overlay fill for structure shapes (never face / rim)
+  const matFill = material === 'none' || material === 'solid' ? null
+    : material === 'shiny' || material === 'glass' ? `url(#${clockMatGradId})` : `url(#${clockMatId})`;
   const faceBg = faceDark ? '#101014' : '#fff8ec';
   const faceFg = faceDark ? '#f5ecd7' : '#26221c';
   const timeLabel = time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -840,15 +953,14 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
       </g>
     );
   };
-  const pendulum = (cx: number, topY: number, len: number, bobR: number, bobFill = '#c9a227') => (
+  const pendulum = (cx: number, topY: number, len: number, bobR: number) => (
     <g>
       <animateTransform attributeName="transform" type="rotate"
         values={`-9 ${cx} ${topY};9 ${cx} ${topY};-9 ${cx} ${topY}`} dur="2s" repeatCount="indefinite" />
-      <line x1={cx} y1={topY} x2={cx} y2={topY + len} stroke="#8a6d2f" strokeWidth="2" />
-      <circle cx={cx} cy={topY + len + bobR * 0.6} r={bobR} fill={bobFill} stroke="rgba(0,0,0,0.35)" strokeWidth="1" />
+      <line x1={cx} y1={topY} x2={cx} y2={topY + len} stroke={accentDark} strokeWidth="2" />
+      <circle cx={cx} cy={topY + len + bobR * 0.6} r={bobR} fill={accent} stroke="rgba(0,0,0,0.35)" strokeWidth="1" />
     </g>
   );
-  const wood = '#5d3a1a', woodDark = '#412712', woodLight = '#7a4a21';
   const hgElapsed = hourglass ? hourglass.elapsed : 0.5;
   const hgRemaining = 1 - hgElapsed;
   const hgLeft = hourglass ? hourglass.remainingSec : 0;
@@ -861,91 +973,132 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   const iconArt = (
     <svg viewBox={format === 'grandfather' ? '0 0 84 168' : format === 'cuckoo' ? '0 0 112 156'
         : format === 'wrist' ? '0 0 84 156' : format === 'pocket' ? '0 0 156 124'
-        : format === 'mantel' ? '0 0 156 100' : format === 'digital' ? '0 0 148 92'
+        : format === 'digital' ? '0 0 148 92'
         : format === 'hourglass' ? '0 0 100 156' : format === 'alarm' ? '0 0 124 128' : '0 0 124 124'}
       className={format === 'grandfather' ? 'h-[168px] w-[84px]' : format === 'cuckoo' ? 'h-[156px] w-[112px]'
         : format === 'wrist' ? 'h-[156px] w-[84px]' : format === 'pocket' ? 'h-[124px] w-[156px]'
-        : format === 'mantel' ? 'h-[100px] w-[156px]' : format === 'digital' ? 'h-[92px] w-[148px]'
+        : format === 'digital' ? 'h-[92px] w-[148px]'
         : format === 'hourglass' ? 'h-[156px] w-[100px]' : format === 'alarm' ? 'h-[128px] w-[124px]' : 'h-[124px] w-[124px]'}
       role="img" aria-label={format === 'hourglass' && hourglass
         ? `${hourglass.nextName} ${hgLeftLabel}` : timeLabel}>
       <defs>
         <SoundPatternDef id={clockPatId} pattern={pattern} colour={patternColour} />
+        <ClockMaterialDef id={clockMatId} gradId={clockMatGradId} material={material} />
         <linearGradient id={`clockGlass-${uid}`} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stopColor="#ffffff" stopOpacity="0.35" />
           <stop offset="35%" stopColor="#ffffff" stopOpacity="0.05" />
           <stop offset="100%" stopColor="#ffffff" stopOpacity="0.22" />
         </linearGradient>
       </defs>
-      {format === 'round' && face(62, 62, 58)}
+      {format === 'round' && (<>
+        {(bodyColour !== null || material !== 'none') && (<>
+          <circle cx="62" cy="62" r="61" fill={body} fillOpacity={bodyOpacity} />
+          {matFill && <circle cx="62" cy="62" r="61" fill={matFill} />}
+        </>)}
+        {face(62, 62, 58)}
+      </>)}
       {format === 'digital' && (<>
-        <line x1="26" y1="14" x2="26" y2="2" stroke="#26262b" strokeWidth="4" strokeLinecap="round" />
-        <rect x="4" y="14" width="140" height="72" rx="14" fill="#26262b" />
+        <line x1="26" y1="14" x2="26" y2="2" stroke={bodyDark} strokeWidth="4" strokeLinecap="round" />
+        {/* grey casing around the red rim — structure colour + material */}
+        <rect x="4" y="14" width="140" height="72" rx="14" fill={body} fillOpacity={bodyOpacity} />
+        {matFill && <rect x="4" y="14" width="140" height="72" rx="14" fill={matFill} />}
         <rect x="12" y="22" width="124" height="56" rx="9" fill={rim} />
         <rect x="12" y="22" width="124" height="56" rx="9" fill={pattern === 'none' ? 'none' : `url(#${clockPatId})`} />
         <rect x="19" y="28" width="110" height="44" rx="6" fill={faceDark ? '#050807' : '#101613'} />
-        <text x="74" y="58" textAnchor="middle" dominantBaseline="central" fill="#7ee787"
-          fontSize="34" fontWeight="700" fontFamily="'Courier New', monospace" letterSpacing="2">{timeLabel}</text>
-        <text x="122" y="68" textAnchor="end" fill="#7ee787" opacity="0.75"
-          fontSize="11" fontFamily="'Courier New', monospace">{String(sec).padStart(2, '0')}</text>
+        <text x="74" y="50" textAnchor="middle" dominantBaseline="central" fill={digits}
+          fontSize="33" fontWeight="700" fontFamily="'Courier New', monospace" letterSpacing="2">{timeLabel}</text>
+        <text x="124" y="67" textAnchor="end" fill={digits} opacity="0.75"
+          fontSize="10.5" fontFamily="'Courier New', monospace">{String(sec).padStart(2, '0')}</text>
       </>)}
       {format === 'pocket' && (<>
-        {Array.from({ length: 9 }, (_, i) => (
-          <circle key={i} cx={86 + i * 8} cy={16 + Math.sin(i * 0.9) * 5 + i * 1.6} r="4.6"
-            fill="none" stroke="#c9a227" strokeWidth="2.4" />
-        ))}
-        <circle cx="62" cy="14" r="9" fill="none" stroke="#c9a227" strokeWidth="3.4" />
-        <rect x="54" y="21" width="16" height="10" rx="3" fill="#c9a227" stroke="rgba(0,0,0,0.3)" />
+        {(bodyColour !== null || material !== 'none') && (<>
+          <circle cx="62" cy="76" r="49" fill={body} fillOpacity={bodyOpacity} />
+          {matFill && <circle cx="62" cy="76" r="49" fill={matFill} />}
+        </>)}
+        {/* chain links run from the bow ring, each link overlapping the
+            next along one curve — connected, never floating apart */}
+        {Array.from({ length: 13 }, (_, i) => {
+          const t0 = i / 12;
+          const x = (1 - t0) * (1 - t0) * 69 + 2 * (1 - t0) * t0 * 112 + t0 * t0 * 148;
+          const y = (1 - t0) * (1 - t0) * 9 + 2 * (1 - t0) * t0 * 2 + t0 * t0 * 40;
+          const dx = 2 * (1 - t0) * (112 - 69) + 2 * t0 * (148 - 112);
+          const dy = 2 * (1 - t0) * (2 - 9) + 2 * t0 * (40 - 2);
+          const ang = Math.atan2(dy, dx) * 180 / Math.PI + (i % 2 ? 55 : 0);
+          return <ellipse key={i} cx={x} cy={y} rx="5.2" ry="3.3"
+            transform={`rotate(${ang} ${x} ${y})`}
+            fill="none" stroke={accent} strokeWidth="2.4" />;
+        })}
+        <circle cx="62" cy="14" r="9" fill="none" stroke={accent} strokeWidth="3.4" />
+        <rect x="54" y="21" width="16" height="10" rx="3" fill={accent} stroke="rgba(0,0,0,0.3)" />
         {face(62, 76, 46)}
         <circle cx="62" cy="102" r="10" fill={faceBg} stroke={faceFg} strokeWidth="1" opacity="0.95" />
         <line x1="62" y1="102" x2={62 + 8 * Math.sin(sec * 6 * Math.PI / 180)}
           y2={102 - 8 * Math.cos(sec * 6 * Math.PI / 180)} stroke={faceFg} strokeWidth="1.4" strokeLinecap="round" />
       </>)}
       {format === 'wrist' && (<>
-        <path d="M28 2 h28 l-3 44 h-22 Z" fill="#6b4226" />
-        <path d="M31 110 h22 l3 44 h-28 Z" fill="#6b4226" />
-        {[14, 26, 38].map(y => <circle key={y} cx="42" cy={y} r="2.4" fill="#412712" />)}
-        <rect x="76" y="70" width="7" height="14" rx="2.5" fill="#c9a227" stroke="rgba(0,0,0,0.3)" />
+        {/* strap with real endings: pointed tip + holes on top, keeper
+            loop and a buckle frame with pin at the bottom */}
+        <path d="M29 46 L30 16 Q42 3 54 16 L55 46 Z" fill={body} fillOpacity={bodyOpacity} stroke={bodyDark} strokeWidth="1.4" />
+        <path d="M30 110 L54 110 L55 134 L29 134 Z" fill={body} fillOpacity={bodyOpacity} stroke={bodyDark} strokeWidth="1.4" />
+        {matFill && (<>
+          <path d="M29 46 L30 16 Q42 3 54 16 L55 46 Z" fill={matFill} />
+          <path d="M30 110 L54 110 L55 134 L29 134 Z" fill={matFill} />
+        </>)}
+        <path d="M33 44 L34 18 M51 44 L50 18 M34 112 L33.5 132 M50 112 L50.5 132"
+          stroke="rgba(255,240,214,0.75)" strokeWidth="1.5" strokeDasharray="3.4 2.6" fill="none" />
+        {[17, 27, 37].map(y => <circle key={y} cx="42" cy={y} r="2.4" fill={bodyDark} />)}
+        <rect x="29" y="116" width="26" height="7" rx="2.5" fill={bodyDark} fillOpacity={bodyOpacity} />
+        <rect x="25" y="132" width="34" height="21" rx="7" fill="none" stroke={accent} strokeWidth="4" />
+        <line x1="42" y1="134" x2="42" y2="148" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+        <circle cx="42" cy="134" r="2.6" fill={accentDark} />
+        <rect x="76" y="70" width="7" height="14" rx="2.5" fill={accent} stroke="rgba(0,0,0,0.3)" />
         {face(42, 78, 38, 'quarters')}
       </>)}
       {format === 'alarm' && (<>
-        <path d="M34 34 Q62 6 90 34" fill="none" stroke="#9aa0a6" strokeWidth="4" strokeLinecap="round" />
-        <path d="M14 40 a17 13 0 0 1 30 -8 l-4 12 a17 13 0 0 1 -26 -4 Z" fill="#c0c6cc" stroke="rgba(0,0,0,0.3)" />
-        <path d="M110 40 a17 13 0 0 0 -30 -8 l4 12 a17 13 0 0 0 26 -4 Z" fill="#c0c6cc" stroke="rgba(0,0,0,0.3)" />
-        <line x1="36" y1="112" x2="28" y2="126" stroke="#9aa0a6" strokeWidth="4.4" strokeLinecap="round" />
-        <line x1="88" y1="112" x2="96" y2="126" stroke="#9aa0a6" strokeWidth="4.4" strokeLinecap="round" />
+        <path d="M34 34 Q62 6 90 34" fill="none" stroke={accentDark} strokeWidth="4" strokeLinecap="round" />
+        <path d="M14 40 a17 13 0 0 1 30 -8 l-4 12 a17 13 0 0 1 -26 -4 Z" fill={body} fillOpacity={bodyOpacity} stroke="rgba(0,0,0,0.3)" />
+        <path d="M110 40 a17 13 0 0 0 -30 -8 l4 12 a17 13 0 0 0 26 -4 Z" fill={body} fillOpacity={bodyOpacity} stroke="rgba(0,0,0,0.3)" />
+        {matFill && (<>
+          <path d="M14 40 a17 13 0 0 1 30 -8 l-4 12 a17 13 0 0 1 -26 -4 Z" fill={matFill} />
+          <path d="M110 40 a17 13 0 0 0 -30 -8 l4 12 a17 13 0 0 0 26 -4 Z" fill={matFill} />
+        </>)}
+        <line x1="36" y1="112" x2="28" y2="126" stroke={accentDark} strokeWidth="4.4" strokeLinecap="round" />
+        <line x1="88" y1="112" x2="96" y2="126" stroke={accentDark} strokeWidth="4.4" strokeLinecap="round" />
         {face(62, 74, 46)}
       </>)}
-      {format === 'mantel' && (<>
-        <path d="M8 88 L20 44 Q30 14 78 12 Q126 14 136 44 L148 88 Z" fill={wood} stroke={woodDark} strokeWidth="2" />
-        <rect x="4" y="86" width="148" height="9" rx="3" fill={woodDark} />
-        <circle cx="78" cy="14" r="5" fill="#c9a227" />
-        {face(78, 54, 34, 'roman')}
-      </>)}
       {format === 'grandfather' && (<>
-        <path d="M10 26 Q42 2 74 26 L74 40 L10 40 Z" fill={woodDark} />
-        <circle cx="42" cy="10" r="4.6" fill="#c9a227" />
-        <rect x="12" y="38" width="60" height="52" fill={wood} stroke={woodDark} strokeWidth="2" />
+        <path d="M10 26 Q42 2 74 26 L74 40 L10 40 Z" fill={bodyDark} fillOpacity={bodyOpacity} />
+        <rect x="12" y="38" width="60" height="52" fill={body} fillOpacity={bodyOpacity} stroke={bodyDark} strokeWidth="2" />
+        <rect x="10" y="148" width="64" height="16" fill={body} fillOpacity={bodyOpacity} stroke={bodyDark} strokeWidth="2" />
+        {matFill && (<>
+          <path d="M10 26 Q42 2 74 26 L74 40 L10 40 Z" fill={matFill} />
+          <rect x="12" y="38" width="60" height="52" fill={matFill} />
+          <rect x="10" y="148" width="64" height="16" fill={matFill} />
+        </>)}
+        <circle cx="42" cy="10" r="4.6" fill={accent} />
         {face(42, 64, 25, 'roman')}
-        <rect x="18" y="92" width="48" height="56" fill="#2c1c0e" stroke={woodDark} strokeWidth="2" />
+        <rect x="18" y="92" width="48" height="56" fill="#2c1c0e" stroke={bodyDark} strokeWidth="2" />
         <rect x="22" y="96" width="40" height="48" fill="rgba(190,220,235,0.14)" />
         {pendulum(42, 96, 34, 7)}
-        <line x1="28" y1="96" x2="28" y2="126" stroke="#8a6d2f" strokeWidth="1.6" />
-        <rect x="24.5" y="126" width="7" height="14" rx="3" fill="#c9a227" />
-        <line x1="56" y1="96" x2="56" y2="120" stroke="#8a6d2f" strokeWidth="1.6" />
-        <rect x="52.5" y="120" width="7" height="14" rx="3" fill="#c9a227" />
-        <rect x="10" y="148" width="64" height="16" fill={wood} stroke={woodDark} strokeWidth="2" />
+        <line x1="28" y1="96" x2="28" y2="126" stroke={accentDark} strokeWidth="1.6" />
+        <rect x="24.5" y="126" width="7" height="14" rx="3" fill={accent} />
+        <line x1="56" y1="96" x2="56" y2="120" stroke={accentDark} strokeWidth="1.6" />
+        <rect x="52.5" y="120" width="7" height="14" rx="3" fill={accent} />
       </>)}
       {format === 'cuckoo' && (<>
-        <path d="M6 44 L56 6 L106 44 L96 44 L56 16 L16 44 Z" fill={woodDark} />
-        <path d="M18 42 h76 v52 h-76 Z" fill={wood} stroke={woodDark} strokeWidth="2" />
-        <rect x="46" y="24" width="20" height="18" rx="8" fill={woodDark} stroke="#c9a227" strokeWidth="1.6" />
+        <path d="M6 44 L56 6 L106 44 L96 44 L56 16 L16 44 Z" fill={bodyDark} fillOpacity={bodyOpacity} />
+        <path d="M18 42 h76 v52 h-76 Z" fill={body} fillOpacity={bodyOpacity} stroke={bodyDark} strokeWidth="2" />
+        {matFill && (<>
+          <path d="M6 44 L56 6 L106 44 L96 44 L56 16 L16 44 Z" fill={matFill} />
+          <path d="M18 42 h76 v52 h-76 Z" fill={matFill} />
+        </>)}
+        <rect x="46" y="24" width="20" height="18" rx="8" fill={bodyDark} stroke={accent} strokeWidth="1.6" />
         {face(56, 68, 24, 'roman')}
-        <line x1="34" y1="94" x2="34" y2="124" stroke="#8a6d2f" strokeWidth="1.8" />
-        <path d="M28 124 h12 l-3 18 h-6 Z" fill={woodLight} stroke={woodDark} />
-        <line x1="78" y1="94" x2="78" y2="118" stroke="#8a6d2f" strokeWidth="1.8" />
-        <path d="M72 118 h12 l-3 18 h-6 Z" fill={woodLight} stroke={woodDark} />
-        {pendulum(56, 94, 38, 6, woodLight)}
+        <line x1="34" y1="94" x2="34" y2="124" stroke={accentDark} strokeWidth="1.8" />
+        <path d="M28 124 h12 l-3 18 h-6 Z" fill={accent} stroke={bodyDark} />
+        <line x1="78" y1="94" x2="78" y2="118" stroke={accentDark} strokeWidth="1.8" />
+        <path d="M72 118 h12 l-3 18 h-6 Z" fill={accent} stroke={bodyDark} />
+        {pendulum(56, 94, 38, 6)}
       </>)}
       {format === 'hourglass' && (
         <g className={flipping ? 'hourglass-flip' : undefined} style={{ transformOrigin: '50px 78px' }}>
@@ -953,8 +1106,12 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
           <rect x="12" y="8" width="76" height="12" rx="4" fill={pattern === 'none' ? 'none' : `url(#${clockPatId})`} />
           <rect x="12" y="136" width="76" height="12" rx="4" fill={rim} />
           <rect x="12" y="136" width="76" height="12" rx="4" fill={pattern === 'none' ? 'none' : `url(#${clockPatId})`} />
-          <line x1="18" y1="20" x2="18" y2="136" stroke={woodDark} strokeWidth="4" strokeLinecap="round" />
-          <line x1="82" y1="20" x2="82" y2="136" stroke={woodDark} strokeWidth="4" strokeLinecap="round" />
+          <line x1="18" y1="20" x2="18" y2="136" stroke={body} strokeOpacity={bodyOpacity} strokeWidth="4" strokeLinecap="round" />
+          <line x1="82" y1="20" x2="82" y2="136" stroke={body} strokeOpacity={bodyOpacity} strokeWidth="4" strokeLinecap="round" />
+          {matFill && (<>
+            <line x1="18" y1="20" x2="18" y2="136" stroke={matFill} strokeWidth="4" strokeLinecap="round" />
+            <line x1="82" y1="20" x2="82" y2="136" stroke={matFill} strokeWidth="4" strokeLinecap="round" />
+          </>)}
           {/* glass bulbs */}
           <path d="M26 22 Q26 62 46 74 Q50 76.5 54 74 Q74 62 74 22 Z" fill="rgba(200,228,240,0.18)" stroke="rgba(120,150,165,0.65)" strokeWidth="1.6" />
           <path d="M26 134 Q26 94 46 82 Q50 79.5 54 82 Q74 94 74 134 Z" fill="rgba(200,228,240,0.18)" stroke="rgba(120,150,165,0.65)" strokeWidth="1.6" />
@@ -1022,12 +1179,27 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
     </div>
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
-      caption={`${t(`clock.format.${format}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
-      preset={{ iconId: 'clock', roomId, applyStyle, getStyle: () => ({ format, rimColour, faceDark, pattern, patternColour, __persp: persp.saved }) }}
+      caption={`${t(`clock.format.${format}`)}\n${t(`widget.pattern.${pattern}`)}${material !== 'none' ? ` · ${t(`clock.material.${material}`)}` : ''}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
+      preset={{ iconId: 'clock', roomId, applyStyle, getStyle: () => ({ format, rimColour, faceDark, pattern, patternColour, bodyColour, accentColour, digitColour, material, __persp: persp.saved }) }}
       sections={[
         { kind: 'patterns', children: (
-          <PatternOptions value={pattern} baseColour={rim}
-            patternColour={patternColour} onPick={pickPattern} />
+          <div className="space-y-4">
+            <PatternOptions value={pattern} baseColour={rim}
+              patternColour={patternColour} onPick={pickPattern} />
+            <div>
+              <div className="mb-2 text-sm font-medium text-white">{t('clock.material')}</div>
+              <div className="grid grid-cols-4 gap-2">
+                {CLOCK_MATERIALS.map(m => (
+                  <button key={m} type="button" aria-label={t(`clock.material.${m}`)} title={t(`clock.material.${m}`)}
+                    aria-pressed={material === m} onClick={() => pickMaterial(m)}
+                    className={`flex h-16 flex-col overflow-hidden rounded-md border ${material === m ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
+                    <span className="block min-h-0 w-full flex-1" style={{ backgroundColor: body, ...clockMaterialCss(m) }} />
+                    <span className="w-full truncate bg-black/40 px-0.5 py-0.5 text-[10px] leading-tight text-white">{t(`clock.material.${m}`)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         ) },
         { kind: 'colors', children: (
           <div className="space-y-5">
@@ -1039,6 +1211,31 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
             </button>
           )}
           <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} onPick={pickPatternColour} />
+          <ColourSwatches label={t('clock.colour.body')} value={body} onPick={c => pickBodyColour(c)} />
+          {bodyColour !== null && (
+            <button type="button" onClick={() => pickBodyColour(null)}
+              className="min-h-11 rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm text-white">
+              {t('clock.colour.originalExtra')}
+            </button>
+          )}
+          {format !== 'digital' && format !== 'hourglass' && (<>
+            <ColourSwatches label={t('clock.colour.accent')} value={accent} onPick={c => pickAccentColour(c)} />
+            {accentColour !== null && (
+              <button type="button" onClick={() => pickAccentColour(null)}
+                className="min-h-11 rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm text-white">
+                {t('clock.colour.originalExtra')}
+              </button>
+            )}
+          </>)}
+          {format === 'digital' && (<>
+            <ColourSwatches label={t('clock.colour.digits')} value={digits} onPick={c => pickDigitColour(c)} />
+            {digitColour !== null && (
+              <button type="button" onClick={() => pickDigitColour(null)}
+                className="min-h-11 rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm text-white">
+                {t('clock.colour.originalExtra')}
+              </button>
+            )}
+          </>)}
           <div onClick={() => pickFaceDark(!faceDark)}
             className="flex w-full items-center justify-between rounded-lg border border-white/30 bg-white/5 px-3 py-2.5 text-sm font-medium text-white cursor-pointer">
             <span>🌙 {t('clock.face.dark')}</span>
