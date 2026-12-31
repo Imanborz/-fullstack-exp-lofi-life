@@ -754,6 +754,12 @@ body.book-day-open [role="option"]:focus { background-color: #fef3c7 !important;
   80% { transform: translate(2px,-3px) rotate(0.6deg); }
 }
 .clock-prayer-moving { animation: clock-prayer-vibrate 0.55s ease-in-out infinite; }
+/* Prayer hourglass: at the prayer it flips over for the next interval.
+   Sand is already drawn for the new interval, so starting upside down
+   shows the old all-in-the-bottom state, ending upright top-full. */
+@keyframes hourglass-flip { from { transform: rotate(180deg); } to { transform: rotate(360deg); } }
+.hourglass-flip { animation: hourglass-flip 1.2s ease-in-out; }
+@media (prefers-reduced-motion: reduce) { .hourglass-flip { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .clock-prayer-moving { animation: none; } }
 
 /* Self-hosted Arabic Qur'an fonts (OFL, via Google Fonts subsets).

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 const ic = readFileSync(new URL('../src/components/InteractiveComponents.tsx', import.meta.url), 'utf8');
 const rope = readFileSync(new URL('../src/components/ropePhysics.ts', import.meta.url), 'utf8');
 const ambient = readFileSync(new URL('../src/lib/ambientPlayer.ts', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const checks = [
   ['axis-lock threshold >6px', ic.includes('Math.max(Math.abs(dx), Math.abs(dy)) <= 6')],
   ['axis-lock horizontal rotationY only', ic.includes("start.axis === 'x') setAndSave(start.rotX, start.rotY - dx * 0.5)")],
@@ -21,6 +22,10 @@ const checks = [
   ['golf hits 1s noise, 10s silence, repeat', ambient.includes("case 'golf': return [{ file: 'sport-golf', kind: 'interval', firstDelayMs: 1000, intervalMs: 11000 }];")],
   ['speaker styles: pill LED + studio + party', ic.includes("'speaker' | 'studio' | 'party'") && ic.includes('skLed') && ic.includes('stCone') && ic.includes('ptLed') && !ic.includes('auronic')],
   ['sound pattern on hard parts, no ellipse surroundings', ic.includes('SoundPatternDef') && ic.includes("const sndPatId = `snd-pat-${design}`") && !ic.includes('ellipse(49% 49%')],
+  ['clock styles from reference sheet', ic.includes("'round' | 'digital' | 'pocket' | 'wrist' | 'alarm' | 'mantel' | 'grandfather' | 'cuckoo' | 'hourglass'")],
+  ['clock colour/pattern only on rim around face', ic.includes('CLOCK_RIM_NATURAL') && ic.includes('clockPatId') && !ic.includes("borderRadius={format.startsWith('round')")],
+  ['clock face dark mode', ic.includes("const faceBg = faceDark ? '#101014' : '#fff8ec'")],
+  ['prayer hourglass sand + flip at prayer', ic.includes('hourglass.elapsed') && ic.includes('hourglass-flip') && css.includes('@keyframes hourglass-flip')],
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }

@@ -1,6 +1,6 @@
 import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Book, BookOpen, Circle, Layers, Move3d, PanelLeft, PanelRight, Play, SlidersHorizontal, Square } from 'lucide-react';
+import { Book, BookOpen, Circle, Clock3, Layers, Move3d, PanelLeft, PanelRight, Play, SlidersHorizontal, Square } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
 import { HADITH_BOOKS, type HadithBookId } from '@/lib/hadithBooks';
@@ -492,15 +492,31 @@ const PerspectiveWrap = ({ persp, children }: { persp: WidgetPerspective; childr
 };
 
 // Isolated Clock widget — its 1s timer only re-renders this component, not the entire tree
-type ClockColour = 'black' | 'transparent' | 'white' | 'gold';
-const CLOCK_STYLES: Record<ClockColour, { bg: string; fg: string; sub: string; border: string }> = {
-  black: { bg: 'rgba(0,0,0,0.85)', fg: '#ffffff', sub: '#ffffff', border: 'rgba(255,255,255,0.2)' },
-  transparent: { bg: 'transparent', fg: '#ffffff', sub: '#ffffff', border: 'rgba(255,255,255,0.35)' },
-  white: { bg: 'rgba(255,255,255,0.94)', fg: '#000000', sub: '#000000', border: 'rgba(0,0,0,0.15)' },
-  gold: { bg: 'linear-gradient(135deg,#f6d365,#d4af37 55%,#b8860b)', fg: '#000000', sub: '#1a1200', border: 'rgba(0,0,0,0.2)' },
+// Clock styles restarted from Iman's reference sheet: round wall clock
+// (top-left), black digital alarm, gold pocket watch with chain, arm/
+// wrist watch, twin-bell alarm, mantel clock, long grandfather clock,
+// cuckoo house and the prayer hourglass. Colour + pattern choices only
+// ever paint the rim/bezel AROUND the white face (digital: bezel around
+// the screen, hourglass: its caps) — the body (wood case, strap, house,
+// bells) keeps its natural colours. Each white face has its own dark
+// mode: black circle, light numerals/hands/ticks.
+type ClockFormat = 'round' | 'digital' | 'pocket' | 'wrist' | 'alarm' | 'mantel' | 'grandfather' | 'cuckoo' | 'hourglass';
+const CLOCK_CYCLE: ClockFormat[] = ['round', 'digital', 'pocket', 'wrist', 'alarm', 'mantel', 'grandfather', 'cuckoo', 'hourglass'];
+// Natural rim colour per style (used until Iman picks a rim colour)
+const CLOCK_RIM_NATURAL: Record<ClockFormat, string> = {
+  round: '#c0392b', digital: '#26262b', pocket: '#c9a227', wrist: '#c9a227',
+  alarm: '#c0392b', mantel: '#6b4226', grandfather: '#8a6d2f', cuckoo: '#7a4a21', hourglass: '#5d3a1a',
 };
-type ClockFormat = 'square-text' | 'round-analog' | 'round-digital' | 'square-digital';
-const CLOCK_CYCLE: ClockFormat[] = ['square-text', 'round-analog', 'round-digital', 'square-digital'];
+const normalizeClockFormat = (v: unknown): ClockFormat => {
+  if ((CLOCK_CYCLE as string[]).includes(v as string)) return v as ClockFormat;
+  // Old formats before the restart
+  if (v === 'round-analog' || v === 'round') return 'round';
+  if (v === 'square-digital' || v === 'round-digital' || v === 'square-text') return 'digital';
+  return 'round';
+};
+const LEGACY_CLOCK_RIM: Record<string, string> = {
+  black: '#171717', white: '#f5f0e6', gold: '#d4af37', transparent: '#9ca3af',
+};
 
 const ADHAN_OPTIONS = [
   { id: 'madinah', label: 'Madinah (Prophet’s Mosque)', src: '/sounds/adhan-madinah.mp3' },
@@ -539,29 +555,37 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
         pattern: pat.pattern, patternColour: pat.colour };
     } catch { return {}; }
   };
-  const [format, setFormat] = useState<ClockFormat>(() => { const v = load().format; return v === 'round' ? 'round-analog' : (CLOCK_CYCLE as string[]).includes(v as string) ? v as ClockFormat : 'square-text'; });
-  const [colour, setColour] = useState<ClockColour>(() => {
-    const v = load().colour; return v === 'transparent' || v === 'white' || v === 'gold' ? v : 'black';
+  const [format, setFormat] = useState<ClockFormat>(() => normalizeClockFormat(load().format));
+  // Rim colour override; null = the style's natural rim colour. A colour
+  // chosen before the restart (black/white/gold/transparent) carries over.
+  const [rimColour, setRimColour] = useState<string | null>(() => {
+    const v = load();
+    if (typeof v.rimColour === 'string' && /^#[0-9a-f]{6}$/i.test(v.rimColour)) return v.rimColour;
+    if (v.rimColour === null && 'rimColour' in v) return null;
+    return typeof v.colour === 'string' ? LEGACY_CLOCK_RIM[v.colour] ?? null : null;
   });
+  const [faceDark, setFaceDark] = useState<boolean>(() => load().faceDark === true);
   const [showSettings, setShowSettings] = useState(false);
   const [pattern, setPattern] = useState<WidgetPattern>(() => { const v = load(); return WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none'; });
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
   const persp = useWidgetPerspective('clock', roomId);
   const saveStyle = (patch: WidgetStyle) => {
     try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({
-      format, colour, pattern, patternColour, __persp: persp.saved, ...patch })); } catch { /* ignore */ }
+      format, rimColour, faceDark, pattern, patternColour, __persp: persp.saved, ...patch })); } catch { /* ignore */ }
   };
   const pickPattern = (pat: WidgetPattern) => { setPattern(pat); saveStyle({ pattern: pat }); };
   const pickPatternColour = (c: string) => { setPatternColour(c); saveStyle({ patternColour: c }); };
   const applyStyle = (v: WidgetStyle) => {
-    const f = (CLOCK_CYCLE as string[]).includes(v.format as string) ? v.format as ClockFormat : 'square-text';
-    const c: ClockColour = v.colour === 'transparent' || v.colour === 'white' || v.colour === 'gold' ? v.colour : 'black';
+    const f = normalizeClockFormat(v.format);
+    const rc = typeof v.rimColour === 'string' && /^#[0-9a-f]{6}$/i.test(v.rimColour) ? v.rimColour
+      : typeof v.colour === 'string' ? LEGACY_CLOCK_RIM[v.colour] ?? null : null;
+    const fd = v.faceDark === true;
     const pat = WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none';
     const pc = /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0';
-    setFormat(f); setColour(c); setPattern(pat); setPatternColour(pc);
+    setFormat(f); setRimColour(rc); setFaceDark(fd); setPattern(pat); setPatternColour(pc);
     const pp = v.__persp as { pov?: WidgetPov; depth?: number; rotX?: number; rotY?: number } | undefined;
     if (pp && WIDGET_POVS.includes(pp.pov as WidgetPov)) persp.apply(pp.pov as WidgetPov, typeof pp.depth === 'number' ? pp.depth : 55, pp.rotX, pp.rotY);
-    try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({ format: f, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
+    try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({ format: f, rimColour: rc, faceDark: fd, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const [prefs, setPrefs] = useState<ClockAlarmPrefs>(loadClockAlarmPrefs);
   const [showMenu, setShowMenu] = useState(false);
@@ -588,6 +612,40 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   const offset = prayerOffsetMinutes();
   const nowMinutes = time.getHours() * 60 + time.getMinutes();
   const activePrayer = slots.find(sl => ((sl.minutes + offset) % 1440 + 1440) % 1440 === nowMinutes);
+  // Prayer hourglass: sand runs from the previous prayer to the next one.
+  // Top sand = time still left, bottom sand = time already passed (half
+  // way between Maghrib and Isha both bulbs hold the same amount). At the
+  // prayer itself the existing alert above fires (movement + adhan if on)
+  // and the glass flips over for the next interval.
+  const hourglass = (() => {
+    if (!slots.length) return null;
+    const adj = slots.map(sl => ({ name: sl.name, sec: (((sl.minutes + offset) % 1440 + 1440) % 1440) * 60 }))
+      .sort((a, b) => a.sec - b.sec);
+    const nowSec = time.getHours() * 3600 + time.getMinutes() * 60 + time.getSeconds();
+    let prev = { name: adj[adj.length - 1].name, sec: adj[adj.length - 1].sec - 86400 };
+    let next = { name: adj[0].name, sec: adj[0].sec + 86400 };
+    for (const sl of adj) {
+      if (sl.sec <= nowSec) prev = sl;
+      if (sl.sec > nowSec) { next = sl; break; }
+    }
+    const total = Math.max(1, next.sec - prev.sec);
+    const elapsed = Math.min(1, Math.max(0, (nowSec - prev.sec) / total));
+    return { prevName: prev.name, nextName: next.name, elapsed, remainingSec: Math.max(0, next.sec - nowSec), key: `${next.name}-${next.sec}` };
+  })();
+  const [flipping, setFlipping] = useState(false);
+  const hourglassKeyRef = useRef<string>('');
+  useEffect(() => {
+    if (!hourglass) return;
+    if (hourglassKeyRef.current && hourglassKeyRef.current !== hourglass.key) {
+      // A prayer just arrived: flip the glass for the next interval
+      setFlipping(true);
+      const id = window.setTimeout(() => setFlipping(false), 1250);
+      hourglassKeyRef.current = hourglass.key;
+      return () => window.clearTimeout(id);
+    }
+    hourglassKeyRef.current = hourglass.key;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hourglass?.key]);
   // Test preview forces the movement so people can see it even before
   // turning movement on; the adhan only plays in the test if alarm is on.
   const moving = (prayerAlert && prefs.movement) || testing;
@@ -732,70 +790,207 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   };
   const nextFormat = CLOCK_CYCLE[(CLOCK_CYCLE.indexOf(format) + 1) % CLOCK_CYCLE.length];
   const pickFormat = (f: ClockFormat) => { setFormat(f); saveStyle({ format: f }); };
-  const pickColour = (c: ClockColour) => { setColour(c); saveStyle({ colour: c }); };
+  const pickRimColour = (c: string | null) => { setRimColour(c); saveStyle({ rimColour: c }); };
+  const pickFaceDark = (v: boolean) => { setFaceDark(v); saveStyle({ faceDark: v }); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
-  const style = CLOCK_STYLES[colour];
+  const rim = rimColour ?? CLOCK_RIM_NATURAL[format];
   const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
   const sec = time.getSeconds(), min = time.getMinutes() + sec / 60, hr = (time.getHours() % 12) + min / 60;
-  const hand = (angle: number, len: number, width: number, opacity = 1) => {
-    const rad = (angle - 90) * Math.PI / 180;
-    return <line x1="50" y1="50" x2={50 + len * Math.cos(rad)} y2={50 + len * Math.sin(rad)} stroke={style.fg} strokeWidth={width} strokeLinecap="round" opacity={opacity} />;
+  const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const clockPatId = `clock-pat-${uid}`;
+  const faceBg = faceDark ? '#101014' : '#fff8ec';
+  const faceFg = faceDark ? '#f5ecd7' : '#26221c';
+  const timeLabel = time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false });
+  // One clock face: rim ring (colour + pattern live ONLY here) around the
+  // white/black circle, ticks/numerals and hands inside it.
+  const face = (cx: number, cy: number, r: number, numerals: 'full' | 'roman' | 'quarters' | 'none' = 'full') => {
+    const handLine = (angle: number, len: number, width: number, opacity = 1) => {
+      const rad = (angle - 90) * Math.PI / 180;
+      return <line x1={cx} y1={cy} x2={cx + len * Math.cos(rad)} y2={cy + len * Math.sin(rad)}
+        stroke={faceFg} strokeWidth={width} strokeLinecap="round" opacity={opacity} />;
+    };
+    const roman = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={r} fill={rim} />
+        <circle cx={cx} cy={cy} r={r} fill={pattern === 'none' ? 'none' : `url(#${clockPatId})`} />
+        <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth={Math.max(1, r * 0.03)} />
+        <circle cx={cx} cy={cy} r={r * 0.84} fill={faceBg} stroke="rgba(0,0,0,0.25)" strokeWidth={Math.max(0.8, r * 0.02)} />
+        {Array.from({ length: 12 }, (_, i) => {
+          const rad = i * 30 * Math.PI / 180, big = i % 3 === 0;
+          return <line key={i}
+            x1={cx + r * (big ? 0.72 : 0.76) * Math.sin(rad)} y1={cy - r * (big ? 0.72 : 0.76) * Math.cos(rad)}
+            x2={cx + r * 0.81 * Math.sin(rad)} y2={cy - r * 0.81 * Math.cos(rad)}
+            stroke={faceFg} strokeWidth={big ? r * 0.045 : r * 0.025} opacity="0.85" />;
+        })}
+        {numerals !== 'none' && Array.from({ length: 12 }, (_, i) => {
+          if (numerals === 'quarters' && i % 3 !== 0) return null;
+          const rad = i * 30 * Math.PI / 180;
+          return <text key={i} x={cx + r * 0.62 * Math.sin(rad)} y={cy - r * 0.62 * Math.cos(rad)}
+            textAnchor="middle" dominantBaseline="central" fill={faceFg}
+            fontSize={r * (numerals === 'roman' ? 0.2 : 0.26)} fontWeight="700" fontFamily="Georgia, serif">
+            {numerals === 'roman' ? roman[i] : i === 0 ? 12 : i}
+          </text>;
+        })}
+        {handLine(hr * 30, r * 0.46, r * 0.085)}
+        {handLine(min * 6, r * 0.68, r * 0.055)}
+        {handLine(sec * 6, r * 0.74, r * 0.022, 0.65)}
+        <circle cx={cx} cy={cy} r={r * 0.055} fill={faceFg} />
+      </g>
+    );
   };
+  const pendulum = (cx: number, topY: number, len: number, bobR: number, bobFill = '#c9a227') => (
+    <g>
+      <animateTransform attributeName="transform" type="rotate"
+        values={`-9 ${cx} ${topY};9 ${cx} ${topY};-9 ${cx} ${topY}`} dur="2s" repeatCount="indefinite" />
+      <line x1={cx} y1={topY} x2={cx} y2={topY + len} stroke="#8a6d2f" strokeWidth="2" />
+      <circle cx={cx} cy={topY + len + bobR * 0.6} r={bobR} fill={bobFill} stroke="rgba(0,0,0,0.35)" strokeWidth="1" />
+    </g>
+  );
+  const wood = '#5d3a1a', woodDark = '#412712', woodLight = '#7a4a21';
+  const hgElapsed = hourglass ? hourglass.elapsed : 0.5;
+  const hgRemaining = 1 - hgElapsed;
+  const hgLeft = hourglass ? hourglass.remainingSec : 0;
+  const hgLeftLabel = `${Math.floor(hgLeft / 3600)}:${String(Math.floor(hgLeft / 60) % 60).padStart(2, '0')}:${String(hgLeft % 60).padStart(2, '0')}`;
+  // Sand surfaces: top bulb drains to the neck, bottom pile grows.
+  const hgTopY = 78 - hgRemaining * 46;           // surface of top sand
+  const hgTopHalf = 6 + hgRemaining * 24;          // half-width at surface
+  const hgPileY = 128 - hgElapsed * 40;            // apex of bottom pile
+  const hgPileHalf = 8 + hgElapsed * 24;
   const iconArt = (
-    format === 'round-analog' ? (
-    <svg viewBox="0 0 100 100" className="w-[110px] h-[110px] sm:w-[140px] sm:h-[140px]" role="img"
-      aria-label={time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}>
-      <circle cx="50" cy="50" r="48" fill={colour === 'gold' ? 'url(#clockGold)' : style.bg} stroke={style.border} strokeWidth="1.5" />
-      <defs><linearGradient id="clockGold" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stopColor="#f6d365" /><stop offset="55%" stopColor="#d4af37" /><stop offset="100%" stopColor="#b8860b" />
-      </linearGradient></defs>
-      {Array.from({ length: 12 }, (_, i) => {
-        const rad = i * 30 * Math.PI / 180, big = i % 3 === 0;
-        return <line key={i} x1={50 + (big ? 40 : 43) * Math.sin(rad)} y1={50 - (big ? 40 : 43) * Math.cos(rad)}
-          x2={50 + 46 * Math.sin(rad)} y2={50 - 46 * Math.cos(rad)} stroke={style.fg} strokeWidth={big ? 2.4 : 1.2} opacity="0.85" />;
-      })}
-      {hand(hr * 30, 26, 4.5)}
-      {hand(min * 6, 38, 3)}
-      {hand(sec * 6, 42, 1.2, 0.7)}
-      <circle cx="50" cy="50" r="3" fill={style.fg} />
+    <svg viewBox={format === 'grandfather' ? '0 0 84 168' : format === 'cuckoo' ? '0 0 112 156'
+        : format === 'wrist' ? '0 0 84 156' : format === 'pocket' ? '0 0 156 124'
+        : format === 'mantel' ? '0 0 156 100' : format === 'digital' ? '0 0 148 92'
+        : format === 'hourglass' ? '0 0 100 156' : format === 'alarm' ? '0 0 124 128' : '0 0 124 124'}
+      className={format === 'grandfather' ? 'h-[168px] w-[84px]' : format === 'cuckoo' ? 'h-[156px] w-[112px]'
+        : format === 'wrist' ? 'h-[156px] w-[84px]' : format === 'pocket' ? 'h-[124px] w-[156px]'
+        : format === 'mantel' ? 'h-[100px] w-[156px]' : format === 'digital' ? 'h-[92px] w-[148px]'
+        : format === 'hourglass' ? 'h-[156px] w-[100px]' : format === 'alarm' ? 'h-[128px] w-[124px]' : 'h-[124px] w-[124px]'}
+      role="img" aria-label={format === 'hourglass' && hourglass
+        ? `${hourglass.nextName} ${hgLeftLabel}` : timeLabel}>
+      <defs>
+        <SoundPatternDef id={clockPatId} pattern={pattern} colour={patternColour} />
+        <linearGradient id={`clockGlass-${uid}`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.35" />
+          <stop offset="35%" stopColor="#ffffff" stopOpacity="0.05" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.22" />
+        </linearGradient>
+      </defs>
+      {format === 'round' && face(62, 62, 58)}
+      {format === 'digital' && (<>
+        <line x1="26" y1="14" x2="26" y2="2" stroke="#26262b" strokeWidth="4" strokeLinecap="round" />
+        <rect x="4" y="14" width="140" height="72" rx="14" fill="#26262b" />
+        <rect x="12" y="22" width="124" height="56" rx="9" fill={rim} />
+        <rect x="12" y="22" width="124" height="56" rx="9" fill={pattern === 'none' ? 'none' : `url(#${clockPatId})`} />
+        <rect x="19" y="28" width="110" height="44" rx="6" fill={faceDark ? '#050807' : '#101613'} />
+        <text x="74" y="58" textAnchor="middle" dominantBaseline="central" fill="#7ee787"
+          fontSize="34" fontWeight="700" fontFamily="'Courier New', monospace" letterSpacing="2">{timeLabel}</text>
+        <text x="122" y="68" textAnchor="end" fill="#7ee787" opacity="0.75"
+          fontSize="11" fontFamily="'Courier New', monospace">{String(sec).padStart(2, '0')}</text>
+      </>)}
+      {format === 'pocket' && (<>
+        {Array.from({ length: 9 }, (_, i) => (
+          <circle key={i} cx={86 + i * 8} cy={16 + Math.sin(i * 0.9) * 5 + i * 1.6} r="4.6"
+            fill="none" stroke="#c9a227" strokeWidth="2.4" />
+        ))}
+        <circle cx="62" cy="14" r="9" fill="none" stroke="#c9a227" strokeWidth="3.4" />
+        <rect x="54" y="21" width="16" height="10" rx="3" fill="#c9a227" stroke="rgba(0,0,0,0.3)" />
+        {face(62, 76, 46)}
+        <circle cx="62" cy="102" r="10" fill={faceBg} stroke={faceFg} strokeWidth="1" opacity="0.95" />
+        <line x1="62" y1="102" x2={62 + 8 * Math.sin(sec * 6 * Math.PI / 180)}
+          y2={102 - 8 * Math.cos(sec * 6 * Math.PI / 180)} stroke={faceFg} strokeWidth="1.4" strokeLinecap="round" />
+      </>)}
+      {format === 'wrist' && (<>
+        <path d="M28 2 h28 l-3 44 h-22 Z" fill="#6b4226" />
+        <path d="M31 110 h22 l3 44 h-28 Z" fill="#6b4226" />
+        {[14, 26, 38].map(y => <circle key={y} cx="42" cy={y} r="2.4" fill="#412712" />)}
+        <rect x="76" y="70" width="7" height="14" rx="2.5" fill="#c9a227" stroke="rgba(0,0,0,0.3)" />
+        {face(42, 78, 38, 'quarters')}
+      </>)}
+      {format === 'alarm' && (<>
+        <path d="M34 34 Q62 6 90 34" fill="none" stroke="#9aa0a6" strokeWidth="4" strokeLinecap="round" />
+        <path d="M14 40 a17 13 0 0 1 30 -8 l-4 12 a17 13 0 0 1 -26 -4 Z" fill="#c0c6cc" stroke="rgba(0,0,0,0.3)" />
+        <path d="M110 40 a17 13 0 0 0 -30 -8 l4 12 a17 13 0 0 0 26 -4 Z" fill="#c0c6cc" stroke="rgba(0,0,0,0.3)" />
+        <line x1="36" y1="112" x2="28" y2="126" stroke="#9aa0a6" strokeWidth="4.4" strokeLinecap="round" />
+        <line x1="88" y1="112" x2="96" y2="126" stroke="#9aa0a6" strokeWidth="4.4" strokeLinecap="round" />
+        {face(62, 74, 46)}
+      </>)}
+      {format === 'mantel' && (<>
+        <path d="M8 88 L20 44 Q30 14 78 12 Q126 14 136 44 L148 88 Z" fill={wood} stroke={woodDark} strokeWidth="2" />
+        <rect x="4" y="86" width="148" height="9" rx="3" fill={woodDark} />
+        <circle cx="78" cy="14" r="5" fill="#c9a227" />
+        {face(78, 54, 34, 'roman')}
+      </>)}
+      {format === 'grandfather' && (<>
+        <path d="M10 26 Q42 2 74 26 L74 40 L10 40 Z" fill={woodDark} />
+        <circle cx="42" cy="10" r="4.6" fill="#c9a227" />
+        <rect x="12" y="38" width="60" height="52" fill={wood} stroke={woodDark} strokeWidth="2" />
+        {face(42, 64, 25, 'roman')}
+        <rect x="18" y="92" width="48" height="56" fill="#2c1c0e" stroke={woodDark} strokeWidth="2" />
+        <rect x="22" y="96" width="40" height="48" fill="rgba(190,220,235,0.14)" />
+        {pendulum(42, 96, 34, 7)}
+        <line x1="28" y1="96" x2="28" y2="126" stroke="#8a6d2f" strokeWidth="1.6" />
+        <rect x="24.5" y="126" width="7" height="14" rx="3" fill="#c9a227" />
+        <line x1="56" y1="96" x2="56" y2="120" stroke="#8a6d2f" strokeWidth="1.6" />
+        <rect x="52.5" y="120" width="7" height="14" rx="3" fill="#c9a227" />
+        <rect x="10" y="148" width="64" height="16" fill={wood} stroke={woodDark} strokeWidth="2" />
+      </>)}
+      {format === 'cuckoo' && (<>
+        <path d="M6 44 L56 6 L106 44 L96 44 L56 16 L16 44 Z" fill={woodDark} />
+        <path d="M18 42 h76 v52 h-76 Z" fill={wood} stroke={woodDark} strokeWidth="2" />
+        <rect x="46" y="24" width="20" height="18" rx="8" fill={woodDark} stroke="#c9a227" strokeWidth="1.6" />
+        {face(56, 68, 24, 'roman')}
+        <line x1="34" y1="94" x2="34" y2="124" stroke="#8a6d2f" strokeWidth="1.8" />
+        <path d="M28 124 h12 l-3 18 h-6 Z" fill={woodLight} stroke={woodDark} />
+        <line x1="78" y1="94" x2="78" y2="118" stroke="#8a6d2f" strokeWidth="1.8" />
+        <path d="M72 118 h12 l-3 18 h-6 Z" fill={woodLight} stroke={woodDark} />
+        {pendulum(56, 94, 38, 6, woodLight)}
+      </>)}
+      {format === 'hourglass' && (
+        <g className={flipping ? 'hourglass-flip' : undefined} style={{ transformOrigin: '50px 78px' }}>
+          <rect x="12" y="8" width="76" height="12" rx="4" fill={rim} />
+          <rect x="12" y="8" width="76" height="12" rx="4" fill={pattern === 'none' ? 'none' : `url(#${clockPatId})`} />
+          <rect x="12" y="136" width="76" height="12" rx="4" fill={rim} />
+          <rect x="12" y="136" width="76" height="12" rx="4" fill={pattern === 'none' ? 'none' : `url(#${clockPatId})`} />
+          <line x1="18" y1="20" x2="18" y2="136" stroke={woodDark} strokeWidth="4" strokeLinecap="round" />
+          <line x1="82" y1="20" x2="82" y2="136" stroke={woodDark} strokeWidth="4" strokeLinecap="round" />
+          {/* glass bulbs */}
+          <path d="M26 22 Q26 62 46 74 Q50 76.5 54 74 Q74 62 74 22 Z" fill="rgba(200,228,240,0.18)" stroke="rgba(120,150,165,0.65)" strokeWidth="1.6" />
+          <path d="M26 134 Q26 94 46 82 Q50 79.5 54 82 Q74 94 74 134 Z" fill="rgba(200,228,240,0.18)" stroke="rgba(120,150,165,0.65)" strokeWidth="1.6" />
+          {/* top sand: what is left until the next prayer */}
+          {hgRemaining > 0.003 && (
+            <path d={`M${50 - hgTopHalf} ${hgTopY} Q50 ${hgTopY + 5} ${50 + hgTopHalf} ${hgTopY} L53 75 L47 75 Z`}
+              fill="#e3a008" />
+          )}
+          {/* falling stream + grains, one drip per second */}
+          {hgRemaining > 0.003 && (<>
+            <line x1="50" y1="76" x2="50" y2={hgPileY} stroke="#e3a008" strokeWidth="1.7" strokeDasharray="3 3" />
+            {[0, 1, 2].map(i => (
+              <circle key={i} cx="50" r="1.5" fill="#f2b01e">
+                <animate attributeName="cy" values={`78;${Math.max(80, hgPileY)}`}
+                  dur="1s" begin={`${i * 0.33}s`} repeatCount="indefinite" />
+                <animate attributeName="opacity" values="1;1;0" dur="1s" begin={`${i * 0.33}s`} repeatCount="indefinite" />
+              </circle>
+            ))}
+          </>)}
+          {/* bottom sand: time already passed in this interval */}
+          {hgElapsed > 0.003 && (
+            <path d={`M${50 - hgPileHalf} 133 Q50 ${hgPileY - 4} ${50 + hgPileHalf} 133 Z`} fill="#e3a008" />
+          )}
+          <path d="M26 22 Q26 62 46 74 Q50 76.5 54 74 Q74 62 74 22 Z" fill={`url(#clockGlass-${uid})`} />
+          <path d="M26 134 Q26 94 46 82 Q50 79.5 54 82 Q74 94 74 134 Z" fill={`url(#clockGlass-${uid})`} />
+        </g>
+      )}
+      {format === 'hourglass' && hourglass && (
+        <text x="50" y="153" textAnchor="middle" fill="#ffffff" fontSize="10.5" fontWeight="700"
+          style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
+          {hourglass.nextName} {hgLeftLabel}
+        </text>
+      )}
     </svg>
-  ) : format === 'round-digital' ? (
-    <div className="backdrop-blur-sm rounded-full border w-[110px] h-[110px] sm:w-[140px] sm:h-[140px] flex items-center justify-center"
-      style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
-      <div className="text-xl sm:text-3xl font-mono font-bold leading-none">
-        {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
-      </div>
-    </div>
-  ) : format === 'square-digital' ? (
-    <div className="backdrop-blur-sm rounded-xl border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
-      style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
-      <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
-        {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
-      </div>
-    </div>
-  ) : (
-    <div className="backdrop-blur-sm rounded-xl border px-2 py-2 sm:px-4 sm:py-3 min-w-[100px] sm:min-w-[140px]"
-      style={{ background: style.bg, color: style.fg, borderColor: style.border, textShadow: colour === 'transparent' ? '0 1px 4px rgba(0,0,0,0.8)' : undefined }}>
-      <div className="text-lg sm:text-2xl font-mono font-bold text-center leading-none">
-        {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
-      </div>
-      <div className="text-[9px] sm:text-[11px] text-center mt-1 font-mono font-bold" style={{ color: style.sub }}>
-        {time.toLocaleTimeString('en-US', { second: '2-digit' }).slice(-2)}s
-      </div>
-      <div className="text-[11px] sm:text-sm text-center mt-1 font-semibold" style={{ color: style.sub }}>
-        {time.toLocaleDateString(language, { weekday: 'short', day: 'numeric', month: 'short' })}
-      </div>
-    </div>
-    )
   );
-  const icon = (
-    <div className="relative inline-block">
-      {iconArt}
-      <PatternOverlay pattern={pattern} colour={patternColour}
-        borderRadius={format.startsWith('round') ? '50%' : '12px'} />
-    </div>
-  );
+  const icon = <div className="relative inline-block">{iconArt}</div>;
   return (
    <>
     <div data-info-label={t('info.adhaan')}
@@ -814,7 +1009,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
      <div className={`relative ${moving ? 'clock-prayer-moving' : ''}`} style={{ transform: `rotate(${rotation}deg)`, transformOrigin: 'center center' }}>
       <button type="button" aria-label={t(`clock.format.${nextFormat}`)}
         className={`${btn} -top-2 -left-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); cycleFormat(); }}>
-        {nextFormat.startsWith('round') ? <Circle className="w-3 h-3" /> : <Square className="w-3 h-3" />}
+        <Clock3 className="w-3 h-3" />
       </button>
       <button type="button" aria-label={t('widget.settings')}
         className={`${btn} -top-2 -right-2`} onMouseDown={stop} onTouchStart={touchStop} onClick={(e) => { stop(e); blurIfMouse(e); setShowSettings(true); }}>
@@ -828,25 +1023,28 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
     <WidgetSettingsDialog open={showSettings} onOpenChange={setShowSettings}
       example={<PerspectiveWrap persp={persp}>{icon}</PerspectiveWrap>}
       caption={`${t(`clock.format.${format}`)}\n${t(`widget.pattern.${pattern}`)}${persp.pov !== 'above' ? `\n${t(`mat.pov.${persp.pov}`)} · ${persp.depth}%` : ''}`}
-      preset={{ iconId: 'clock', roomId, applyStyle, getStyle: () => ({ format, colour, pattern, patternColour, __persp: persp.saved }) }}
+      preset={{ iconId: 'clock', roomId, applyStyle, getStyle: () => ({ format, rimColour, faceDark, pattern, patternColour, __persp: persp.saved }) }}
       sections={[
         { kind: 'patterns', children: (
-          <PatternOptions value={pattern} baseColour={colour === 'transparent' ? '#334155' : colour === 'gold' ? '#d4af37' : colour === 'white' ? '#f5f5f4' : '#111111'}
+          <PatternOptions value={pattern} baseColour={rim}
             patternColour={patternColour} onPick={pickPattern} />
         ) },
         { kind: 'colors', children: (
           <div className="space-y-5">
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(CLOCK_STYLES) as ClockColour[]).map(c => (
-              <button key={c} type="button" aria-pressed={colour === c} onClick={() => pickColour(c)}
-                className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-sm text-white ${colour === c ? 'border-white bg-white/15 font-semibold ring-1 ring-white' : 'border-white/30 bg-white/5'}`}>
-                <span className="h-6 w-6 rounded-full border border-white/40"
-                  style={{ background: c === 'transparent' ? 'repeating-conic-gradient(#999 0% 25%, #fff 0% 50%) 50% / 8px 8px' : CLOCK_STYLES[c].bg }} />
-                {t(`clock.colour.${c}`)}
-              </button>
-            ))}
-          </div>
+          <ColourSwatches label={t('clock.colour.rim')} value={rim} onPick={c => pickRimColour(c)} />
+          {rimColour !== null && (
+            <button type="button" onClick={() => pickRimColour(null)}
+              className="min-h-11 rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm text-white">
+              {t('clock.colour.original')}
+            </button>
+          )}
           <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} onPick={pickPatternColour} />
+          <div onClick={() => pickFaceDark(!faceDark)}
+            className="flex w-full items-center justify-between rounded-lg border border-white/30 bg-white/5 px-3 py-2.5 text-sm font-medium text-white cursor-pointer">
+            <span>🌙 {t('clock.face.dark')}</span>
+            <Switch checked={faceDark} onClick={e => e.stopPropagation()}
+              onCheckedChange={pickFaceDark} aria-label={t('clock.face.dark')} />
+          </div>
           </div>
         ) },
         { kind: 'styles', children: (
@@ -901,7 +1099,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
           <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-3">
             <div aria-hidden="true"
               className={`shrink-0 rounded-lg border px-2.5 py-1.5 font-mono text-base font-bold leading-none ${testing ? 'clock-prayer-moving' : ''}`}
-              style={{ background: colour === 'transparent' ? 'rgba(0,0,0,0.85)' : style.bg, color: style.fg, borderColor: style.border }}>
+              style={{ background: faceDark ? '#101014' : '#fff8ec', color: faceDark ? '#f5ecd7' : '#26221c', borderColor: rim }}>
               {time.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hour12: false })}
             </div>
             <div className="min-w-0 flex-1">
