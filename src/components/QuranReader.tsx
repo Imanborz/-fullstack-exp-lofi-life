@@ -17,6 +17,7 @@ import { fetchVerseWords, RECITERS, VerseWords, WORD_GLOSS_LANGUAGES } from "@/l
 import { LanguageSelector } from "./LanguageSelector";
 import { BookNightModeToggle, BookOptionsDrawer, BookTextSizeControl, BookUiSizeControl, BookWindow, BookWindowToggleButton, loadBookFontScale } from "./BookWindow";
 import { getLanguage, isRtlLanguage } from "@/lib/languages";
+import { useDhikrPoints } from "@/lib/dhikrPoints";
 import { ArrowLeft, Loader2, Pause, Play, Repeat, Search, SkipBack, SkipForward, Star, X } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 
@@ -181,6 +182,7 @@ const rowNormCache = new WeakMap<object, string[]>();
 
 export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
   const { t, language } = useTranslation();
+  const dhikrPoints = useDhikrPoints();
   const quranAudio = useQuranAudio();
 
   // Local UI state for surah selection and display
@@ -964,6 +966,12 @@ export default function QuranReader({ onClose, isVisible }: QuranReaderProps) {
               className="quran-round-btn quran-loop-btn">
               <Repeat />
             </Button>
+            {/* Total dhikr points, between loop and close: +2 per
+                verse listened to, +1 per dhikr counted. */}
+            <span aria-label={t('game.sirat.dhikr.total')} title={t('game.sirat.dhikr.total')}
+              className="flex items-center justify-center text-sm font-black tabular-nums">
+              {dhikrPoints}
+            </span>
             <Button variant="outline" size="icon" onClick={onClose}
               aria-label={t('quran.close')} title={t('quran.close')}
               className="quran-round-btn">

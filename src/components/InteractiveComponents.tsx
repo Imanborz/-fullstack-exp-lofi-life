@@ -2,6 +2,7 @@ import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useTranslation } from '@/contexts/TranslationContext';
 import { Book, BookOpen, Circle, Clock3, Layers, Lock, Move3d, PanelLeft, PanelRight, Play, SlidersHorizontal, Square } from 'lucide-react';
 import { isBlue, isBrown, isGreen, patternsUnlocked, stylesUnlocked, useGameShop } from '@/lib/gameShop';
+import { addDhikrPoints } from '@/lib/dhikrPoints';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
 import { HADITH_BOOKS, type HadithBookId } from '@/lib/hadithBooks';
@@ -2926,6 +2927,9 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   const increment = () => {
     const n = count + 1, r = Math.max(record, n);
     setCount(n); setRecord(r); saveCount(n, r);
+    // Every dhikr counted also earns 1 point in the total dhikr
+    // bank (spent on game checkpoints, e.g. Sirat).
+    addDhikrPoints(1);
   };
   const reset = () => { setCount(0); saveCount(0, record); };
   const getStyle = (): WidgetStyle => ({

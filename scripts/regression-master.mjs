@@ -11,11 +11,15 @@ const roomTsx = readFileSync(new URL('../src/components/Room.tsx', import.meta.u
 const gameRoom = readFileSync(new URL('../src/components/GameRoom.tsx', import.meta.url), 'utf8');
 const gameShop = readFileSync(new URL('../src/lib/gameShop.ts', import.meta.url), 'utf8');
 const dialogTsx = readFileSync(new URL('../src/components/ui/dialog.tsx', import.meta.url), 'utf8');
+const sirat = readFileSync(new URL('../src/components/SiratGame.tsx', import.meta.url), 'utf8');
+const dhikrPts = readFileSync(new URL('../src/lib/dhikrPoints.ts', import.meta.url), 'utf8');
+const quranAudio = readFileSync(new URL('../src/contexts/QuranAudioContext.tsx', import.meta.url), 'utf8');
+const quranReader = readFileSync(new URL('../src/components/QuranReader.tsx', import.meta.url), 'utf8');
 // Gaming Room translation guard (Iman, 2026-12-31): every text in the
 // Gaming Room — including any NEW text added later — must go through
 // t() and exist in all hand-written dictionaries (en/ru/nl/fr/de);
 // other languages machine-translate game.* first (rank 0 below).
-const gameKeys = new Set([...gameRoom.matchAll(/t\('([^']+)'\)/g)].map(m => m[1]).filter(k => k.includes('.')));
+const gameKeys = new Set([...(gameRoom + sirat).matchAll(/t\('([^']+)'\)/g)].map(m => m[1]).filter(k => k.includes('.')));
 for (const m of gameRoom.matchAll(/nameKey: '([^']+)'/g)) gameKeys.add(m[1]);
 for (const m of gameShop.matchAll(/\{ id: '([^']+)'/g)) gameKeys.add(`game.shop.${m[1]}`);
 for (const k of ['game.locked', 'filter.games', 'room.game-room.name', 'common.close']) gameKeys.add(k);
@@ -63,6 +67,11 @@ const checks = [
   ['gaming room texts always translated, incl. new texts', gameKeysAllDicts && !/>[ \t]*[A-Za-z][^<{\n]*</.test(gameRoom) && !/(aria-label|title|placeholder)="[A-Za-z]/.test(gameRoom) && i18n.includes("key.startsWith('common.') || key.startsWith('game.')") && dialogTsx.includes("t('common.close')") && gameRoom.includes('Intl.NumberFormat(language)') && gameRoom.includes('Intl.DisplayNames([language]')],
   ['records choose country, ranking by players then points', gameRoom.includes('setRepresentedCountry') && gameRoom.includes('b.players - a.players || b.points - a.points') && gameRoom.includes('.slice(0, 50)')],
   ['records countries include Ingushetia, Chechnya, Dagestan, Georgia', ['RU-IN', 'RU-CE', 'RU-DA'].every(c => gameRoom.includes(`code: '${c}'`)) && gameRoom.includes("codes.includes('GE')") && ['en', 'ru', 'nl', 'fr', 'de'].every(l => (i18n.split(`\n  ${l}: {`)[1] ?? '').includes("'game.records.country.ingushetia'") || (i18n.split(`\n  ${l}: {`)[1] ?? '').includes('"game.records.country.ingushetia"'))],
+  ['sirat game: football, pins day/night, speed, dark at 50, video at 100', sirat.includes("const dark = s.score >= 50") && sirat.includes("dark ? '#facc15' : '#16a34a'") && sirat.includes("dark ? '#2563eb' : '#dc2626'") && sirat.includes('Math.floor(score / 10) * 32') && sirat.includes("s.score === 100") && sirat.includes('/video/sirat-100.mp4') && sirat.includes('markSiratVideo100Seen')],
+  ['sirat death: explode + fire, dhikr checkpoint / main page / restart, countdown', sirat.includes("setPhase('dying')") && sirat.includes('fireplace-1.mp3') && sirat.includes('spendDhikrPoints(score)') && sirat.includes("t('game.sirat.use.checkpoint')") && sirat.includes("t('game.sirat.main.page')") && sirat.includes('setCountdown(3)')],
+  ['sirat pause Ctrl, auto-pause on leave, R restart 0, popup persists', sirat.includes("e.key === 'Control'") && sirat.includes("setSiratRun(s.score, 'paused')") && sirat.includes("setSiratRun(s.score, 'dead')") && sirat.includes('setSiratRun(0, \'idle\')') && gameRoom.includes('<SiratGame')],
+  ['dhikr bank: +1 counter, +2 verse, shown between loop and close', dhikrPts.includes('spendDhikrPoints') && ic.includes('addDhikrPoints(1)') && (quranAudio.match(/addDhikrPoints\(2\)/g) || []).length >= 3 && quranReader.indexOf('quran-loop-btn') < quranReader.indexOf('dhikrPoints}') && quranReader.indexOf('dhikrPoints}') < quranReader.indexOf("aria-label={t('quran.close')}", quranReader.indexOf('dhikrPoints}'))],
+  ['sirat currency/records: new checkpoint once, +300 at 100, per-game records', gameShop.includes('recordSiratCheckpoint') && gameShop.includes('gained += 300') && gameShop.includes('sirat.recordPoints') && gameRoom.includes('shop.sirat.recordPoints')],
   ['icon shop locks with free defaults', ic.includes('CLOCK_FREE_FORMATS') && ic.includes("form !== 'flat'") && ic.includes("design !== 'quilted'") && ic.includes('SOUND_FREE') && ic.includes('dhikrStylesFree') && ic.includes('calPatternsFree') && ic.includes("t('game.locked')")],
 ];
 let fail = 0;

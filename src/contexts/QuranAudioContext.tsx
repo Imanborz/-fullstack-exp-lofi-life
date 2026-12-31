@@ -21,6 +21,7 @@ import {
   SURAH_ENGLISH_NAMES,
 } from "@/lib/quranRecitation";
 import { perceptualGain } from '@/lib/volumeCurve';
+import { addDhikrPoints } from '@/lib/dhikrPoints';
 import {
   createContext,
   useCallback,
@@ -342,6 +343,8 @@ export const QuranAudioProvider = ({
             loopTimerRef.current = null;
           }
           loopSeekRef.current = true;
+          // The looped verse was listened to in full: +2 dhikr points.
+          addDhikrPoints(2);
           // Mute first, then pause and seek: any next-verse audio
           // already queued in the phone's output buffer is silenced
           // even if the pause lands late. Volume is restored once
@@ -377,6 +380,14 @@ export const QuranAudioProvider = ({
       nowMs
     );
     if (verseIndex !== stateRef.current.currentVerse) {
+      // +2 dhikr points per verse listened to: only a natural
+      // advance while playing (small forward step, next verse),
+      // never a seek/jump.
+      if (!audio.paused
+        && verseIndex === stateRef.current.currentVerse + 1
+        && nowMs > lastMs && nowMs - lastMs < 3000) {
+        addDhikrPoints(2);
+      }
       setCurrentVerse(verseIndex);
     }
     if (wordPosition !== stateRef.current.currentWord) {
@@ -415,6 +426,8 @@ export const QuranAudioProvider = ({
         audio.play().catch(() => setIsPlaying(false));
         return;
       }
+      // Last verse of the surah listened to in full: +2 dhikr points.
+      addDhikrPoints(2);
       endedRef.current = true;
       pendingResumeRef.current = false;
       setIsPlaying(false);

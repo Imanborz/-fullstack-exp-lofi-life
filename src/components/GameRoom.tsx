@@ -3,6 +3,7 @@ import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Gamep
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslation } from '@/contexts/TranslationContext';
 import { SHOP_ITEMS, buyShopItem, setRepresentedCountry, useGameShop, type ShopCategory } from '@/lib/gameShop';
+import { SiratGame } from './SiratGame';
 
 // Gaming Room overlay (Iman, 2026-12-31): no room icons in here, only
 // the top settings toolbar. Title in the green-marked area, 8 equal
@@ -37,13 +38,14 @@ const EXTRA_COUNTRIES = [
   { code: 'RU-DA', nameKey: 'game.records.country.dagestan' },
 ];
 
-export const GameRoomOverlay = () => {
+export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const { t, language } = useTranslation();
   const shop = useGameShop();
   const [showShop, setShowShop] = useState(false);
   const [shopPage, setShopPage] = useState(0);
   const [showRecords, setShowRecords] = useState(false);
   const [changingCountry, setChangingCountry] = useState(false);
+  const [showSirat, setShowSirat] = useState(false);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   // Numbers follow the chosen language too (digits/grouping).
@@ -74,8 +76,11 @@ export const GameRoomOverlay = () => {
   // Ranking: most players first (501 France vs 502 Spain -> Spain on
   // top), then points. Until the games + shared backend exist this is
   // this player's own entry; the sort is the real rule.
+  // Records are per game: Sirat points are its own recordPoints
+  // (1 per new checkpoint, +300 once at 100), players = people who
+  // played it for this country (local player until a backend exists).
   const ranking = shop.country
-    ? [{ code: shop.country, players: 1, points: shop.earned }]
+    ? [{ code: shop.country, players: shop.sirat.best > 0 ? 1 : 0, points: shop.sirat.recordPoints }]
       .sort((a, b) => b.players - a.players || b.points - a.points).slice(0, 50)
     : [];
   const pageItems = SHOP_ITEMS.slice(shopPage * 6, shopPage * 6 + 6);
@@ -94,7 +99,24 @@ export const GameRoomOverlay = () => {
       {/* 8 equal game windows: 4 on top, 4 under, same size/height and
           the same distances between them and to the trees. */}
       <div className="absolute bottom-[15%] left-[16%] right-[16%] top-[max(16rem,29%)] sm:left-[13%] sm:right-[13%] lg:top-[29%] grid grid-cols-4 grid-rows-2 gap-[2.2%]">
-        {Array.from({ length: 8 }, (_, i) => (
+        {Array.from({ length: 8 }, (_, i) => i === 0 ? (
+          <button key={i} type="button" aria-label={t('game.sirat.name')}
+            onClick={() => setShowSirat(true)}
+            className="pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 bg-gradient-to-b from-sky-200 to-amber-100 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer">
+            <span aria-hidden className="relative block h-10 w-10 rounded-full border-2 border-black/60 bg-white sm:h-14 sm:w-14">
+              <span className="absolute left-1/2 top-1/2 h-[38%] w-[38%] -translate-x-1/2 -translate-y-1/2 bg-neutral-900 [clip-path:polygon(50%_0,100%_38%,81%_100%,19%_100%,0_38%)]" />
+              <span className="absolute left-[6%] top-[16%] h-[30%] w-[30%] bg-neutral-900 [clip-path:polygon(50%_0,100%_38%,81%_100%,19%_100%,0_38%)]" />
+              <span className="absolute right-[6%] top-[16%] h-[30%] w-[30%] bg-neutral-900 [clip-path:polygon(50%_0,100%_38%,81%_100%,19%_100%,0_38%)]" />
+            </span>
+            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-800" />
+            <span className="text-sm font-black text-neutral-900 sm:text-lg">{t('game.sirat.name')}</span>
+            {shop.sirat.best > 0 && (
+              <span className="text-xs font-bold text-neutral-700">
+                {t('game.sirat.best')}: {fmt.format(shop.sirat.best)}
+              </span>
+            )}
+          </button>
+        ) : (
           <div key={i} aria-label={`${t('game.window')} ${fmt.format(i + 1)}`}
             className="pointer-events-auto flex items-center justify-center rounded-xl border-4 border-white/80 bg-black/30 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)]">
             <Gamepad2 className="h-8 w-8 text-white/50 sm:h-12 sm:w-12" aria-hidden />
@@ -196,6 +218,7 @@ export const GameRoomOverlay = () => {
             </div>
           ) : (
             <div className="space-y-3">
+              <p className="text-center text-base font-black">{t('game.sirat.name')}</p>
               <div className="overflow-hidden rounded-xl border border-white/25">
                 {ranking.map((r, i) => (
                   <div key={r.code} className="flex items-center gap-2 border-b border-white/10 bg-white/5 px-3 py-2.5 text-base last:border-b-0">
@@ -211,6 +234,23 @@ export const GameRoomOverlay = () => {
                 {t('game.records.change')}: {countryName(shop.country)}
               </button>
             </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Sirat, game 1. Closing it auto-pauses; a death popup is
+          still there when you come back. */}
+      <Dialog open={showSirat} onOpenChange={setShowSirat}>
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-4xl max-h-[92dvh] overflow-y-auto bg-neutral-900 p-3 gap-2 text-white border-white/20"
+          onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-black">{t('game.sirat.name')}</DialogTitle>
+          </DialogHeader>
+          {showSirat && (
+            <SiratGame
+              onClose={() => setShowSirat(false)}
+              onMainPage={() => { setShowSirat(false); onMainPage(); }}
+            />
           )}
         </DialogContent>
       </Dialog>

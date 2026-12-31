@@ -24,7 +24,28 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'clocks-patterns', category: 'clocks', kind: 'patterns', price: 100 },
   { id: 'calendars-patterns', category: 'calendars', kind: 'patterns', price: 100 },
 ];
-export interface GameShopState { points: number; earned: number; owned: ShopItemId[]; country: string }
+export type SiratRunState = 'idle' | 'paused' | 'dead';
+export interface SiratState {
+  // Highest checkpoint ever reached; each new checkpoint is earned
+  // once per player (restarting never re-earns old checkpoints).
+  best: number;
+  // Records points from this game: 1 per new checkpoint, +300 once
+  // for reaching checkpoint 100 (also paid as shop currency).
+  recordPoints: number;
+  bonus100: boolean;
+  // Current run, so leaving/pausing/dying survives navigation.
+  runScore: number;
+  runState: SiratRunState;
+  video100Seen: boolean;
+}
+export const SIRAT_DEFAULT: SiratState = {
+  best: 0, recordPoints: 0, bonus100: false,
+  runScore: 0, runState: 'idle', video100Seen: false,
+};
+export interface GameShopState {
+  points: number; earned: number; owned: ShopItemId[]; country: string;
+  sirat: SiratState;
+}
 // v2 = after the test run. Any v1 state was test state (1000 free
 // points, whatever was bought with them, and the records country
 // chosen while testing), so it is discarded completely: points reset
@@ -40,17 +61,26 @@ export const loadGameShop = (): GameShopState => {
     if (raw !== null) {
       const v = JSON.parse(raw);
       if (v && typeof v.points === 'number') {
+        const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.floor(x)) : 0;
+        const sr = (v.sirat && typeof v.sirat === 'object') ? v.sirat : {};
         return { points: Math.max(0, Math.floor(v.points)),
           earned: typeof v.earned === 'number' ? Math.max(0, Math.floor(v.earned)) : Math.max(0, Math.floor(v.points)),
           owned: Array.isArray(v.owned) ? v.owned.filter((id: string) => SHOP_ITEMS.some(i => i.id === id)) : [],
-          country: typeof v.country === 'string' ? v.country : '' };
+          country: typeof v.country === 'string' ? v.country : '',
+          sirat: {
+            best: num(sr.best), recordPoints: num(sr.recordPoints),
+            bonus100: sr.bonus100 === true,
+            runScore: num(sr.runScore),
+            runState: sr.runState === 'paused' || sr.runState === 'dead' ? sr.runState : 'idle',
+            video100Seen: sr.video100Seen === true,
+          } };
       }
-      return { points: 0, earned: 0, owned: [], country: '' };
+      return { points: 0, earned: 0, owned: [], country: '', sirat: { ...SIRAT_DEFAULT } };
     }
     // No v2 state yet: fresh start (any v1 test state is ignored).
-    return { points: 0, earned: 0, owned: [], country: '' };
+    return { points: 0, earned: 0, owned: [], country: '', sirat: { ...SIRAT_DEFAULT } };
   } catch { /* ignore */ }
-  return { points: 0, earned: 0, owned: [], country: '' };
+  return { points: 0, earned: 0, owned: [], country: '', sirat: { ...SIRAT_DEFAULT } };
 };
 const saveGameShop = (s: GameShopState) => {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }
@@ -97,4 +127,39 @@ export const isGreen = (hex: string) => {
 export const isBrown = (hex: string) => {
   const n = parseInt(hex.slice(1), 16); const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
   return r > g && g > b && r < 190;
+};
+
+// Sirat checkpoint reached: a checkpoint only pays the first time
+// this player ever reaches it. 1 shop point + 1 records point per
+// new checkpoint, plus a one-time +300 (both) at checkpoint 100.
+export const recordSiratCheckpoint = (score: number): { gained: number; bonus: boolean } => {
+  const s = loadGameShop();
+  const sirat = { ...s.sirat, runScore: Math.max(s.sirat.runScore, Math.floor(score)) };
+  let gained = 0;
+  let bonus = false;
+  if (score > sirat.best) {
+    gained = Math.floor(score) - sirat.best;
+    sirat.best = Math.floor(score);
+    if (sirat.best >= 100 && !sirat.bonus100) {
+      sirat.bonus100 = true;
+      gained += 300;
+      bonus = true;
+    }
+    sirat.recordPoints += gained;
+  }
+  saveGameShop({
+    ...s,
+    points: s.points + gained,
+    earned: s.earned + gained,
+    sirat,
+  });
+  return { gained, bonus };
+};
+export const setSiratRun = (runScore: number, runState: SiratRunState) => {
+  const s = loadGameShop();
+  saveGameShop({ ...s, sirat: { ...s.sirat, runScore: Math.max(0, Math.floor(runScore)), runState } });
+};
+export const markSiratVideo100Seen = () => {
+  const s = loadGameShop();
+  saveGameShop({ ...s, sirat: { ...s.sirat, video100Seen: true } });
 };

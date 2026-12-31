@@ -349,7 +349,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
       {/* Gaming Room: no room icons (books, calendar, clock, mat,
           dhikr, sound) — only the top settings toolbar, the title,
           8 game windows, store and trophy/records. */}
-      {roomId === 'game-room' && <GameRoomOverlay />}
+      {roomId === 'game-room' && <GameRoomOverlay onMainPage={handleBack} />}
 
       {/* Toolbar at the top; on small screens it fills the whole top
           width in two spread-out rows with big buttons (index.css),
