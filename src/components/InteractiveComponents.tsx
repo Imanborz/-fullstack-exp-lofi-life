@@ -603,9 +603,9 @@ const LEGACY_CLOCK_RIM: Record<string, string> = {
 };
 
 const ADHAN_OPTIONS = [
-  { id: 'madinah', label: 'Madinah (Prophet’s Mosque)', src: '/sounds/adhan-madinah.mp3' },
+  { id: 'madinah', labelKey: 'clock.adhan.madinah', src: '/sounds/adhan-madinah.mp3' },
   { id: 'azeez', label: 'Aaqib Azeez', src: '/sounds/adhan-azeez.mp3' },
-  { id: 'beautiful', label: 'Beautiful adhan', src: '/sounds/adhan-beautiful.mp3' },
+  { id: 'beautiful', labelKey: 'clock.adhan.beautiful', src: '/sounds/adhan-beautiful.mp3' },
 ] as const;
 type AdhanId = typeof ADHAN_OPTIONS[number]['id'];
 interface ClockAlarmPrefs { alarm: boolean; movement: boolean; adhan: AdhanId }
@@ -1285,9 +1285,9 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
             <div key={o.id} className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 ${prefs.adhan === o.id ? 'border-primary bg-primary/5' : 'border-gray-200 bg-white'}`}>
               <button type="button" onClick={() => updatePrefs({ adhan: o.id })}
                 className={`flex-1 py-1.5 text-left text-base text-gray-900 cursor-pointer ${prefs.adhan === o.id ? 'font-bold' : 'font-medium'}`}>
-                {prefs.adhan === o.id ? '✓ ' : ''}{o.label}
+                {prefs.adhan === o.id ? '✓ ' : ''}{'labelKey' in o && o.labelKey ? t(o.labelKey) : o.label}
               </button>
-              <button type="button" aria-label={`▶ ${o.label}`} onClick={() => previewAdhan(o.id)}
+              <button type="button" aria-label={`▶ ${'labelKey' in o && o.labelKey ? t(o.labelKey) : o.label}`} onClick={() => previewAdhan(o.id)}
                 className="min-w-11 rounded-lg px-3 py-2 text-base text-gray-900 hover:bg-primary/10 cursor-pointer">▶</button>
             </div>
           ))}
@@ -3569,9 +3569,9 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         <path d={bodyPath} fill={colour} stroke={extraColour} strokeWidth="2.5" />
         <path d={innerPath} fill="#1c1917" />
         {gems}
-        <text x="40" y="17" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">TALLY COUNTER</text>
+        <text x="40" y="17" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">{t('dhikr.art.tally').toUpperCase()}</text>
         {lcd(19, 20, 42, 19, 15)}
-        <text x="40" y="49" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">COUNT&nbsp;&nbsp;RESET</text>
+        <text x="40" y="49" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">{`${t('dhikr.art.count')}  ${t('dhikr.art.reset')}`.toUpperCase()}</text>
         <circle cx="40" cy="66" r="12" fill="none" stroke={extraColour} strokeWidth="2" strokeDasharray="3 2.4" />
         <circle cx="40" cy="66" r="8" fill={extraColour} stroke="#fff7d6" strokeWidth="1.5" />
         <circle cx="58" cy="57" r="4" fill="#e5e7eb" stroke={extraColour} />
@@ -3586,9 +3586,9 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         <g transform="translate(0 16)">
           <path d={bodyPath} fill={colour} stroke={deep} strokeWidth="2" />
           <path d={innerPath} fill={mix(colour, 0, 0.72)} />
-          <text x="40" y="17" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">TALLY COUNTER</text>
+          <text x="40" y="17" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">{t('dhikr.art.tally').toUpperCase()}</text>
           {lcd(19, 20, 42, 19, 15)}
-          <text x="40" y="49" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">COUNT&nbsp;&nbsp;RESET</text>
+          <text x="40" y="49" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">{`${t('dhikr.art.count')}  ${t('dhikr.art.reset')}`.toUpperCase()}</text>
           <circle cx="40" cy="67" r="11" fill={extraColour} stroke={mix(extraColour, 255, 0.55)} strokeWidth="2" />
           <ellipse cx="36" cy="62" rx="4" ry="2.4" fill="#fff" opacity="0.75" transform="rotate(-25 36 62)" />
           <circle cx="59" cy="58" r="4.4" fill={extraColour} stroke={mix(extraColour, 255, 0.55)} />
@@ -3772,13 +3772,13 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         <path d={bodyPath} fill={colour} stroke={deep} strokeWidth="2" />
         <path d={innerPath} fill="#111" />
         {lcd(18, 18, 44, 20, 16)}
-        <text x="25" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">RESET</text>
-        <text x="55" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">LED</text>
+        <text x="25" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">{t('dhikr.art.reset').toUpperCase()}</text>
+        <text x="55" y="48" textAnchor="middle" fontSize="6" fontWeight="bold" fill="#fff">{t('dhikr.art.led').toUpperCase()}</text>
         <circle cx="25" cy="56" r="4.5" fill={extraColour} stroke={mix(extraColour, 255, 0.5)} />
         <circle cx="55" cy="56" r="4.5" fill={extraColour} stroke={mix(extraColour, 255, 0.5)} />
         <circle cx="40" cy="68" r="10.5" fill={extraColour} stroke={mix(extraColour, 255, 0.55)} strokeWidth="1.6" />
         <ellipse cx="36" cy="63" rx="3.6" ry="2.1" fill="#fff" opacity="0.8" transform="rotate(-25 36 63)" />
-        <text x="40" y="87" textAnchor="middle" fontSize="7" fontWeight="bold" fill="#fff">COUNT</text>
+        <text x="40" y="87" textAnchor="middle" fontSize="7" fontWeight="bold" fill="#fff">{t('dhikr.art.count').toUpperCase()}</text>
       </>);
     }
     // Phone and rings draw their own side/top faces above; the other

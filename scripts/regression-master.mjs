@@ -6,6 +6,7 @@ const rope = readFileSync(new URL('../src/components/ropePhysics.ts', import.met
 const ambient = readFileSync(new URL('../src/lib/ambientPlayer.ts', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const roomsTs = readFileSync(new URL('../src/lib/rooms.ts', import.meta.url), 'utf8');
+const i18n = readFileSync(new URL('../src/contexts/TranslationContext.tsx', import.meta.url), 'utf8');
 // Book stacking: render order extras < Muslim < Bukhari < Qur'an (Qur'an frontmost)
 const bookOrder = ['{EXTRA_BOOKS.map(b => extraBooks[b.widgetId]?.visible', 'bookId="muslim" name=', 'bookId="bukhari" name=', 'bookId="quran" name='].map(s => ic.indexOf(s));
 const checks = [
@@ -38,6 +39,7 @@ const checks = [
   ['icon hover effect stays 2s after mouse leaves', ic.includes('revealControls(e.currentTarget as HTMLElement, 2000)') && (ic.match(/onMouseLeave=\{holdControlsAfterHover\}/g) || []).length === 6 && css.includes('transition: opacity .15s ease 2s')],
   ['book stacking hierarchy Qur\u2019an > Bukhari > Muslim > others', bookOrder.every(i => i > -1) && bookOrder[0] < bookOrder[1] && bookOrder[1] < bookOrder[2] && bookOrder[2] < bookOrder[3]],
   ['game room first in All, pixel games category', roomsTs.indexOf('"id": "game-room"') > -1 && roomsTs.indexOf('"id": "game-room"') < roomsTs.indexOf('"id": "autumn-leaves-room"') && roomsTs.includes("{id:'games',label:'Games'}")],
+  ['icon settings fully translated: ru/nl/fr/de dict + MT priority + no hard-coded labels', !ic.includes('TALLY COUNTER') && !ic.includes("label: 'Beautiful adhan'") && ic.includes("t('dhikr.art.tally')") && ic.includes('labelKey') && ['ru','nl','fr','de'].every(l => i18n.split(`\n  ${l}: {`)[1].includes("'mat.pattern.arch.mosque'") && i18n.split(`\n  ${l}: {`)[1].includes("'clock.options'")) && i18n.includes("key.startsWith('widget.') || key.startsWith('mat.')")],
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }
