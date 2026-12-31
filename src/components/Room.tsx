@@ -332,6 +332,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
           width: "max(100vw, 177.78vh)", height: "max(100vh, 56.25vw)",
           backgroundImage: `url(${room.image})`,
           backgroundSize: "100% 100%",
+          imageRendering: room.category === "games" ? "pixelated" : undefined,
           transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px)) scale(1.15)`,
           transition: "filter 0.6s ease",
           cursor: panning ? "grabbing" : "grab",

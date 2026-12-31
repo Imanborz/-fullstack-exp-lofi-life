@@ -1,12 +1,30 @@
 // Generated room catalog (147+ approved lofi rooms). Images in public/rooms.
-export type RoomCategory = 'chilling'|'sports'|'mechanics'|'transport'|'outside'|'cities'|'worlds'|'fantasy';
+export type RoomCategory = 'chilling'|'sports'|'mechanics'|'transport'|'outside'|'cities'|'worlds'|'fantasy'|'games';
 export type EffectTag = 'rain'|'snow'|'wind'|'fog'|'aurora'|'fireplace'|'steam'|'twinkle'|'lightning'|'waves';
 export interface RoomDef { id:string; name:string; category:RoomCategory; region:string|null; image:string; thumb:string; effects:EffectTag[]; sounds:string[]; }
 export const ROOM_CATEGORIES: {id:RoomCategory; label:string}[] = [
  {id:'chilling',label:'Chilling'},{id:'sports',label:'Sports'},{id:'mechanics',label:'Mechanics'},
  {id:'transport',label:'Transport'},
- {id:'outside',label:'Outside'},{id:'cities',label:'Cities'},{id:'worlds',label:'Worlds'},{id:'fantasy',label:'Fantasy'}];
+ {id:'outside',label:'Outside'},{id:'cities',label:'Cities'},{id:'worlds',label:'Worlds'},{id:'fantasy',label:'Fantasy'},{id:'games',label:'Games'}];
 export const ROOMS: RoomDef[] = [
+ {
+  "id": "game-room",
+  "name": "Game Room",
+  "category": "games",
+  "region": null,
+  "image": "/rooms/games/game-room.webp",
+  "thumb": "/rooms/games/thumbs/game-room.webp",
+  "effects": [
+   "twinkle"
+  ],
+  "sounds": [
+   "wind",
+   "mumbling",
+   "birds",
+   "cats",
+   "crickets"
+  ]
+ },
  {
   "id": "autumn-leaves-room",
   "name": "Autumn Leaves Room",

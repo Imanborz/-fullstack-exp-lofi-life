@@ -174,7 +174,7 @@ const translations = {
     'filter.mechanics': 'Mechanics', 'filter.transport': 'Transport',
     'filter.outside': 'Outside',
     'filter.cities': 'Cities',
-    'filter.worlds': 'Worlds', 'filter.fantasy': 'Fantasy',
+    'filter.worlds': 'Worlds', 'filter.fantasy': 'Fantasy', 'filter.games': 'Games', 'room.game-room.name': 'Game Room',
     'filter.fantasy.empty': 'Fantasy rooms coming soon — inspired by movies, cartoons, shows and anime.',
     'filter.search.rooms': 'Search rooms...',
     'sound.quran': "Qur'an recitation",
@@ -517,7 +517,7 @@ const translations = {
     'book.text.size': 'Размер текста', 'book.ui.size': 'Размер интерфейса',
     'room.chechnya.name': 'Чечня', 'room.dagestan.name': 'Дагестан', 'room.egypt.name': 'Египет', 'room.georgia.name': 'Грузия', 'room.ingushetia.name': 'Ингушетия',
     'filter.chilling': 'Отдых', 'filter.mechanics': 'Механика', 'filter.transport': 'Транспорт', 'filter.outside': 'На улице',
-    'filter.cities': 'Города', 'filter.worlds': 'Миры', 'filter.fantasy': 'Фэнтези', 'filter.fantasy.empty': 'Комнаты фэнтези скоро появятся — по мотивам фильмов, мультфильмов, сериалов и аниме.', 'filter.search.rooms': 'Поиск комнат...',
+    'filter.cities': 'Города', 'filter.worlds': 'Миры', 'filter.fantasy': 'Фэнтези', 'filter.games': 'Игры', 'room.game-room.name': 'Игровая комната', 'filter.fantasy.empty': 'Комнаты фэнтези скоро появятся — по мотивам фильмов, мультфильмов, сериалов и аниме.', 'filter.search.rooms': 'Поиск комнат...',
     'region.all': 'Все регионы', 'region.europe': 'Европа', 'region.asia': 'Азия',
     'region.africa': 'Африка', 'region.americas.oceania': 'Америка и Океания',
     // Navigation & General
@@ -776,7 +776,7 @@ const translations = {
     'alive.sheep': 'Schapen', 'alive.snakes': 'Slangen', 'alive.toad': 'Pad',
     'alive.whales': 'Walvissen', 'alive.wolves': 'Wolven',
     'filter.mechanics': 'Mechanica', 'filter.transport': 'Vervoer', 'filter.outside': 'Buiten', 'filter.cities': 'Steden',
-    'filter.worlds': 'Werelden', 'filter.fantasy': 'Fantasie', 'filter.fantasy.empty': 'Fantasiekamers komen binnenkort — geïnspireerd door films, tekenfilms, series en anime.', 'filter.search.rooms': 'Zoek kamers...',
+    'filter.worlds': 'Werelden', 'filter.fantasy': 'Fantasie', 'filter.games': 'Games', 'room.game-room.name': 'Gamekamer', 'filter.fantasy.empty': 'Fantasiekamers komen binnenkort — geïnspireerd door films, tekenfilms, series en anime.', 'filter.search.rooms': 'Zoek kamers...',
     'region.all': 'Alle regio\'s', 'region.europe': 'Europa', 'region.asia': 'Azië',
     'region.africa': 'Afrika', 'region.americas.oceania': 'Amerika & Oceanië',
     // Navigation & General
@@ -924,7 +924,7 @@ const translations = {
     'alive.sheep': 'Moutons', 'alive.snakes': 'Serpents', 'alive.toad': 'Crapaud',
     'alive.whales': 'Baleines', 'alive.wolves': 'Loups',
     'filter.mechanics': 'Mécanique', 'filter.transport': 'Transport', 'filter.outside': 'Extérieur', 'filter.cities': 'Villes',
-    'filter.worlds': 'Mondes', 'filter.fantasy': 'Fantaisie', 'filter.fantasy.empty': 'Les salles fantastiques arrivent bientôt — inspirées de films, dessins animés, séries et anime.', 'filter.search.rooms': 'Rechercher des salles...',
+    'filter.worlds': 'Mondes', 'filter.fantasy': 'Fantaisie', 'filter.games': 'Jeux', 'room.game-room.name': 'Salle de jeux', 'filter.fantasy.empty': 'Les salles fantastiques arrivent bientôt — inspirées de films, dessins animés, séries et anime.', 'filter.search.rooms': 'Rechercher des salles...',
     'region.all': 'Toutes les régions', 'region.europe': 'Europe', 'region.asia': 'Asie',
     'region.africa': 'Afrique', 'region.americas.oceania': 'Amériques & Océanie',
     // Navigation & General
@@ -1036,7 +1036,7 @@ const translations = {
     'alive.sheep': 'Schafe', 'alive.snakes': 'Schlangen', 'alive.toad': 'Kröte',
     'alive.whales': 'Wale', 'alive.wolves': 'Wölfe',
     'filter.mechanics': 'Mechanik', 'filter.transport': 'Transport', 'filter.outside': 'Draußen', 'filter.cities': 'Städte',
-    'filter.worlds': 'Welten', 'filter.fantasy': 'Fantasy', 'filter.fantasy.empty': 'Fantasy-Räume kommen bald — inspiriert von Filmen, Cartoons, Serien und Anime.', 'filter.search.rooms': 'Räume suchen...',
+    'filter.worlds': 'Welten', 'filter.fantasy': 'Fantasy', 'filter.games': 'Spiele', 'room.game-room.name': 'Spielzimmer', 'filter.fantasy.empty': 'Fantasy-Räume kommen bald — inspiriert von Filmen, Cartoons, Serien und Anime.', 'filter.search.rooms': 'Räume suchen...',
     'region.all': 'Alle Regionen', 'region.europe': 'Europa', 'region.asia': 'Asien',
     'region.africa': 'Afrika', 'region.americas.oceania': 'Amerika & Ozeanien',
     // All German translations including theme selector

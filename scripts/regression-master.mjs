@@ -5,6 +5,7 @@ const ic = readFileSync(new URL('../src/components/InteractiveComponents.tsx', i
 const rope = readFileSync(new URL('../src/components/ropePhysics.ts', import.meta.url), 'utf8');
 const ambient = readFileSync(new URL('../src/lib/ambientPlayer.ts', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+const roomsTs = readFileSync(new URL('../src/lib/rooms.ts', import.meta.url), 'utf8');
 // Book stacking: render order extras < Muslim < Bukhari < Qur'an (Qur'an frontmost)
 const bookOrder = ['{EXTRA_BOOKS.map(b => extraBooks[b.widgetId]?.visible', 'bookId="muslim" name=', 'bookId="bukhari" name=', 'bookId="quran" name='].map(s => ic.indexOf(s));
 const checks = [
@@ -36,6 +37,7 @@ const checks = [
   ['hourglass no visible time label under sand', !ic.includes('<text x="50" y="153"') && !ic.includes('{hourglass.nextName} {hgLeftLabel}\n        </text>')],
   ['icon hover effect stays 2s after mouse leaves', ic.includes('revealControls(e.currentTarget as HTMLElement, 2000)') && (ic.match(/onMouseLeave=\{holdControlsAfterHover\}/g) || []).length === 6 && css.includes('transition: opacity .15s ease 2s')],
   ['book stacking hierarchy Qur\u2019an > Bukhari > Muslim > others', bookOrder.every(i => i > -1) && bookOrder[0] < bookOrder[1] && bookOrder[1] < bookOrder[2] && bookOrder[2] < bookOrder[3]],
+  ['game room first in All, pixel games category', roomsTs.indexOf('"id": "game-room"') > -1 && roomsTs.indexOf('"id": "game-room"') < roomsTs.indexOf('"id": "autumn-leaves-room"') && roomsTs.includes("{id:'games',label:'Games'}")],
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }
