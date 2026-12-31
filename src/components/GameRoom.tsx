@@ -6,6 +6,7 @@ import { GAME_TEST_MODE, SHOP_ITEMS, buyShopItem, setGameMode, setRepresentedCou
 import { SiratGame } from './SiratGame';
 import { ScalesGame } from './ScalesGame';
 import { GraveGame } from './GraveGame';
+import { HeartGame } from './HeartGame';
 
 // Gaming Room overlay (Iman, 2026-12-31): no room icons in here, only
 // the top settings toolbar. Title in the green-marked area, 8 equal
@@ -130,6 +131,23 @@ const GraveIcon = () => (
   </svg>
 );
 
+// Red heart for the Heart thumbnail (game 4, Iman 2026-12-31),
+// glossy like the reference heart.
+const HeartIcon = () => (
+  <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-16">
+    <defs>
+      <radialGradient id="heart-red" cx="35%" cy="28%" r="85%">
+        <stop offset="0%" stopColor="#f87171" />
+        <stop offset="55%" stopColor="#dc2626" />
+        <stop offset="100%" stopColor="#991b1b" />
+      </radialGradient>
+    </defs>
+    <path d="M50 88 C18 62 8 44 8 30 C8 16 18 8 30 8 C40 8 47 14 50 22 C53 14 60 8 70 8 C82 8 92 16 92 30 C92 44 82 62 50 88 Z"
+      fill="url(#heart-red)" stroke="rgba(127,29,29,0.8)" strokeWidth="2" />
+    <ellipse cx="32" cy="26" rx="11" ry="6" fill="#ffffff" opacity="0.4" transform="rotate(-28 32 26)" />
+  </svg>
+);
+
 // Game windows + gallery squares (Iman, 2026-12-31): every window
 // colour is white, and in dark mode they are dark like the Grave
 // window was. Gaming Room and gallery view only — the games
@@ -146,6 +164,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const [showSirat, setShowSirat] = useState(false);
   const [showScales, setShowScales] = useState(false);
   const [showGrave, setShowGrave] = useState(false);
+  const [showHeart, setShowHeart] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
   const [galleryVideo, setGalleryVideo] = useState<number | null>(null);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -188,6 +207,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const ranking = rankingFor(shop.sirat.best, shop.sirat.recordPoints);
   const scalesRanking = rankingFor(shop.scales.best, shop.scales.recordPoints);
   const graveRanking = rankingFor(shop.grave.best, shop.grave.recordPoints);
+  const heartRanking = rankingFor(shop.heart.best, shop.heart.recordPoints);
   const pageItems = SHOP_ITEMS.slice(shopPage * 6, shopPage * 6 + 6);
   // Gallery (Iman, 2026-12-31): one square per game window. A
   // game's end video unlocks forever once that game is finished
@@ -300,6 +320,19 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
             {shop.sirat.best > 0 && (
               <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
                 {t('game.sirat.best')}: {fmt.format(shop.sirat.best)}
+              </span>
+            )}
+          </button>
+        ) : i === 3 ? (
+          <button key={i} type="button" aria-label={t('game.heart.name')}
+            onClick={() => setShowHeart(true)}
+            className={`pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 ${GAME_WINDOW_CLASS} shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer`}>
+            <HeartIcon />
+            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-800 dark:bg-neutral-300" />
+            <span className="text-sm font-black sm:text-lg">{t('game.heart.name')}</span>
+            {shop.heart.best > 0 && (
+              <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                {t('game.sirat.best')}: {fmt.format(shop.heart.best)}
               </span>
             )}
           </button>
@@ -496,6 +529,17 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
                   </div>
                 ))}
               </div>
+              <p className="text-center text-base font-black">{t('game.heart.name')}</p>
+              <div className="overflow-hidden rounded-xl border border-white/25">
+                {heartRanking.map((r, i) => (
+                  <div key={r.code} className="flex items-center gap-2 border-b border-white/10 bg-white/5 px-3 py-2.5 text-base last:border-b-0">
+                    <span className="w-10 font-black">{fmt.format(i + 1)}.</span>
+                    <span className="min-w-0 flex-1 truncate font-bold">{countryName(r.code)}</span>
+                    <span className="font-semibold">| {fmt.format(r.points)} {t('game.pts')} |</span>
+                    <span>{fmt.format(r.players)} {t('game.records.players')}</span>
+                  </div>
+                ))}
+              </div>
               <button type="button" onClick={() => setChangingCountry(true)}
                 className="min-h-11 w-full rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm font-medium cursor-pointer hover:bg-white/15">
                 {t('game.records.change')}: {countryName(shop.country)}
@@ -554,6 +598,24 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
               mode={shop.mode}
               onClose={() => setShowGrave(false)}
               onMainPage={() => { setShowGrave(false); onMainPage(); }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Heart, game 4. Same big window as the other games. Closing
+          it auto-pauses; a death popup is still there on return. */}
+      <Dialog open={showHeart} onOpenChange={setShowHeart}>
+        <DialogContent className="w-[calc(100vw-0.5rem)] max-w-[110rem] max-h-[97dvh] overflow-y-auto bg-neutral-900 p-2 sm:p-3 gap-2 text-white border-white/20"
+          onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-black">{t('game.heart.name')} · {t(`game.mode.${shop.mode}`)}</DialogTitle>
+          </DialogHeader>
+          {showHeart && (
+            <HeartGame
+              mode={shop.mode}
+              onClose={() => setShowHeart(false)}
+              onMainPage={() => { setShowHeart(false); onMainPage(); }}
             />
           )}
         </DialogContent>

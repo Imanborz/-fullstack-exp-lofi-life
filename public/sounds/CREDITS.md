@@ -150,3 +150,12 @@ no audible cut.
 | `sport-table-tennis.mp3` | Ping Pong | https://freesound.org/people/lazlozoid/sounds/235225/ | CC0 1.0 | Iman pick #2; loop |
 | `tennis.mp3` | tennis.wav | https://freesound.org/people/Kreaton/sounds/61290/ | CC0 1.0 | Iman pick #2; loop |
 | `sport-volleyball.mp3` | volleyball players training in big gym running around shoe movement and ball bounces bg.flac | https://freesound.org/people/kyles/sounds/637932/ | CC0 1.0 | Iman pick #3; loop |
+
+Heart game sounds (game 4, Iman's auditioned picks 2026-12-31,
+each trimmed to the segment he specified; no music in the game).
+
+| File | Recording | Source | License | Edit / playback |
+|---|---|---|---|---|
+| `heart-bounce.mp3` | basket_ball_02_bounce — andre.nascimento | https://freesound.org/people/andre.nascimento/sounds/51461/ | see source page | pick #3; 0 to ~1s, spot bounces |
+| `heart-pop.mp3` | Pop-Low-Loud — tsa05 | https://freesound.org/people/tsa05/sounds/634359/ | CC0 1.0 | pick #1; 0 to 1s, arrow hits a spot |
+| `heart-blop.mp3` | Blop sound — helloIJustWantSomeSounds | https://freesound.org/people/helloIJustWantSomeSounds/sounds/609207/ | see source page | pick #2; 0 to 1s, spot hits the heart |

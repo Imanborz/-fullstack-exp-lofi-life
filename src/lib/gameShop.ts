@@ -94,6 +94,26 @@ export const GRAVE_DEFAULT: GraveState = {
   best: 0, recordPoints: 0, bonus100: false, video100Seen: false, solved: [],
   runQueue: [], runIndex: 0, runState: 'idle', deadReason: '',
 };
+// Heart (game 4): Bubble-Trouble-style black spots. Best/records/
+// bonus are SHARED between easy and hard (each checkpoint pays once
+// per game across modes, like Scales); the current run (score +
+// wave) is per mode. The checkpoint-100 video is still to be made
+// and approved by Iman, so video100Seen is ready for when it lands.
+export type HeartRunState = 'idle' | 'paused' | 'dead' | 'won';
+export interface HeartRun { score: number; wave: number; state: HeartRunState }
+export interface HeartState {
+  best: number;
+  recordPoints: number;
+  bonus100: boolean;
+  video100Seen: boolean;
+  runEasy: HeartRun;
+  runHard: HeartRun;
+}
+export const HEART_DEFAULT: HeartState = {
+  best: 0, recordPoints: 0, bonus100: false, video100Seen: false,
+  runEasy: { score: 0, wave: 1, state: 'idle' },
+  runHard: { score: 0, wave: 1, state: 'idle' },
+};
 export interface GameShopState {
   points: number; earned: number; owned: ShopItemId[]; country: string;
   // Easy = the games as built; hard = same games, double speed and
@@ -102,12 +122,14 @@ export interface GameShopState {
   sirat: SiratState;
   scales: ScalesState;
   grave: GraveState;
+  heart: HeartState;
 }
 const freshGameShop = (): GameShopState => ({
   points: 0, earned: 0, owned: [], country: '', mode: 'easy',
   sirat: { ...SIRAT_DEFAULT },
   scales: { ...SCALES_DEFAULT, runEasy: { ...SCALES_DEFAULT.runEasy }, runHard: { ...SCALES_DEFAULT.runHard } },
   grave: { ...GRAVE_DEFAULT, solved: [], runQueue: [] },
+  heart: { ...HEART_DEFAULT, runEasy: { ...HEART_DEFAULT.runEasy }, runHard: { ...HEART_DEFAULT.runHard } },
 });
 // State is stored per epoch. During the test epoch the previous
 // v2 state is carried over so testing continues where it left off;
@@ -124,10 +146,16 @@ const parseGameShop = (raw: string | null): GameShopState | null => {
     const sr = (v.sirat && typeof v.sirat === 'object') ? v.sirat : {};
     const sc = (v.scales && typeof v.scales === 'object') ? v.scales : {};
     const gr = (v.grave && typeof v.grave === 'object') ? v.grave : {};
+    const ht = (v.heart && typeof v.heart === 'object') ? v.heart : {};
     const qids = (x: unknown): number[] => Array.isArray(x)
       ? [...new Set(x.filter((n: unknown): n is number =>
         typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 10))]
       : [];
+    const heartRun = (r: unknown): HeartRun => {
+      const o = (r && typeof r === 'object') ? r as Record<string, unknown> : {};
+      return { score: num(o.score), wave: Math.max(1, num(o.wave)),
+        state: o.state === 'paused' || o.state === 'dead' || o.state === 'won' ? o.state : 'idle' };
+    };
     const run = (r: unknown): ScalesRun => {
       const o = (r && typeof r === 'object') ? r as Record<string, unknown> : {};
       return { score: num(o.score), bad: Math.min(10, num(o.bad)),
@@ -161,6 +189,12 @@ const parseGameShop = (raw: string | null): GameShopState | null => {
         runState: gr.runState === 'paused' || gr.runState === 'dead' || gr.runState === 'won'
           ? gr.runState : 'idle',
         deadReason: gr.deadReason === 'wrong' || gr.deadReason === 'time' ? gr.deadReason : '',
+      },
+      heart: {
+        best: num(ht.best), recordPoints: num(ht.recordPoints),
+        bonus100: ht.bonus100 === true,
+        video100Seen: ht.video100Seen === true,
+        runEasy: heartRun(ht.runEasy), runHard: heartRun(ht.runHard),
       } };
   } catch { return null; }
 };
@@ -340,4 +374,44 @@ export const setGraveRun = (
 export const markGraveVideo100Seen = () => {
   const s = loadGameShop();
   saveGameShop({ ...s, grave: { ...s.grave, video100Seen: true } });
+};
+
+// Heart checkpoint reached: pays only checkpoints never reached
+// before in EITHER mode (shared best); +300 once for first
+// reaching 100, then +1 per new checkpoint after that.
+export const recordHeartCheckpoint = (score: number): { gained: number; bonus: boolean } => {
+  const s = loadGameShop();
+  const heart = { ...s.heart };
+  let gained = 0;
+  let bonus = false;
+  if (score > heart.best) {
+    gained = Math.floor(score) - heart.best;
+    heart.best = Math.floor(score);
+    if (heart.best >= 100 && !heart.bonus100) {
+      heart.bonus100 = true;
+      gained += 300;
+      bonus = true;
+    }
+    heart.recordPoints += gained;
+  }
+  saveGameShop({ ...s, points: s.points + gained, earned: s.earned + gained, heart });
+  return { gained, bonus };
+};
+export const setHeartRun = (mode: GameMode, score: number, wave: number, state: HeartRunState) => {
+  const s = loadGameShop();
+  const run: HeartRun = {
+    score: Math.max(0, Math.floor(score)),
+    wave: Math.max(1, Math.floor(wave)),
+    state,
+  };
+  saveGameShop({
+    ...s,
+    heart: mode === 'hard'
+      ? { ...s.heart, runHard: run }
+      : { ...s.heart, runEasy: run },
+  });
+};
+export const markHeartVideo100Seen = () => {
+  const s = loadGameShop();
+  saveGameShop({ ...s, heart: { ...s.heart, video100Seen: true } });
 };
