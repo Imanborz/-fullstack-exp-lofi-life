@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 
 // Gaming Room shop / points / records (Iman, 2026-12-31).
-// The 1000-point test run is over: everyone starts at 0 points with
-// everything locked again, and points are earned by playing. Purchases
-// are permanent (no refund/undo), an item you cannot afford does
+// TEST MODE (Iman, 2026-12-31): nothing that happens now counts.
+// When Iman says "publish real version", set GAME_TEST_MODE to false
+// and bump GAME_EPOCH (e.g. 'real-1') and deploy: every visitor's
+// test state is then ignored, so points, checkpoints, records,
+// bought items and finished games restart fresh for everyone.
+// Purchases are permanent (no refund/undo), an item you cannot afford does
 // nothing, and owned items get a green check. Points + purchases +
 // represented country live in localStorage; games add points through
 // addGamePoints().
@@ -24,6 +27,9 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'clocks-patterns', category: 'clocks', kind: 'patterns', price: 100 },
   { id: 'calendars-patterns', category: 'calendars', kind: 'patterns', price: 100 },
 ];
+export type GameMode = 'easy' | 'hard';
+export const GAME_TEST_MODE = true;
+export const GAME_EPOCH = 'test-1';
 export type SiratRunState = 'idle' | 'paused' | 'dead';
 export interface SiratState {
   // Highest checkpoint ever reached; each new checkpoint is earned
@@ -44,43 +50,52 @@ export const SIRAT_DEFAULT: SiratState = {
 };
 export interface GameShopState {
   points: number; earned: number; owned: ShopItemId[]; country: string;
+  // Easy = the games as built; hard = same games, double speed and
+  // double jump allowed. Progress (checkpoints/records) is shared.
+  mode: GameMode;
   sirat: SiratState;
 }
-// v2 = after the test run. Any v1 state was test state (1000 free
-// points, whatever was bought with them, and the records country
-// chosen while testing), so it is discarded completely: points reset
-// to 0, every shop item locked again, and no represented country in
-// records. Once anything is saved under v2 (earning points, buying,
-// choosing a country) it takes over for good, so real progress is
-// never reset twice.
-const KEY = 'game-shop-v2';
+const freshGameShop = (): GameShopState => ({
+  points: 0, earned: 0, owned: [], country: '', mode: 'easy',
+  sirat: { ...SIRAT_DEFAULT },
+});
+// State is stored per epoch. During the test epoch the previous
+// v2 state is carried over so testing continues where it left off;
+// a real epoch never reads any test key, which is what makes the
+// publish reset work for everyone at once.
+const KEY = `game-shop-${GAME_EPOCH}`;
 export const GAME_SHOP_EVENT = 'game-shop-changed';
+const parseGameShop = (raw: string | null): GameShopState | null => {
+  if (raw === null) return null;
+  try {
+    const v = JSON.parse(raw);
+    if (!v || typeof v.points !== 'number') return null;
+    const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.floor(x)) : 0;
+    const sr = (v.sirat && typeof v.sirat === 'object') ? v.sirat : {};
+    return { points: Math.max(0, Math.floor(v.points)),
+      earned: typeof v.earned === 'number' ? Math.max(0, Math.floor(v.earned)) : Math.max(0, Math.floor(v.points)),
+      owned: Array.isArray(v.owned) ? v.owned.filter((id: string) => SHOP_ITEMS.some(i => i.id === id)) : [],
+      country: typeof v.country === 'string' ? v.country : '',
+      mode: v.mode === 'hard' ? 'hard' : 'easy',
+      sirat: {
+        best: num(sr.best), recordPoints: num(sr.recordPoints),
+        bonus100: sr.bonus100 === true,
+        runScore: num(sr.runScore),
+        runState: sr.runState === 'paused' || sr.runState === 'dead' ? sr.runState : 'idle',
+        video100Seen: sr.video100Seen === true,
+      } };
+  } catch { return null; }
+};
 export const loadGameShop = (): GameShopState => {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw !== null) {
-      const v = JSON.parse(raw);
-      if (v && typeof v.points === 'number') {
-        const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.floor(x)) : 0;
-        const sr = (v.sirat && typeof v.sirat === 'object') ? v.sirat : {};
-        return { points: Math.max(0, Math.floor(v.points)),
-          earned: typeof v.earned === 'number' ? Math.max(0, Math.floor(v.earned)) : Math.max(0, Math.floor(v.points)),
-          owned: Array.isArray(v.owned) ? v.owned.filter((id: string) => SHOP_ITEMS.some(i => i.id === id)) : [],
-          country: typeof v.country === 'string' ? v.country : '',
-          sirat: {
-            best: num(sr.best), recordPoints: num(sr.recordPoints),
-            bonus100: sr.bonus100 === true,
-            runScore: num(sr.runScore),
-            runState: sr.runState === 'paused' || sr.runState === 'dead' ? sr.runState : 'idle',
-            video100Seen: sr.video100Seen === true,
-          } };
-      }
-      return { points: 0, earned: 0, owned: [], country: '', sirat: { ...SIRAT_DEFAULT } };
+    const current = parseGameShop(localStorage.getItem(KEY));
+    if (current) return current;
+    if (GAME_TEST_MODE) {
+      const legacy = parseGameShop(localStorage.getItem('game-shop-v2'));
+      if (legacy) return legacy;
     }
-    // No v2 state yet: fresh start (any v1 test state is ignored).
-    return { points: 0, earned: 0, owned: [], country: '', sirat: { ...SIRAT_DEFAULT } };
   } catch { /* ignore */ }
-  return { points: 0, earned: 0, owned: [], country: '', sirat: { ...SIRAT_DEFAULT } };
+  return freshGameShop();
 };
 const saveGameShop = (s: GameShopState) => {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }
@@ -94,6 +109,7 @@ export const buyShopItem = (id: ShopItemId): boolean => {
   return true;
 };
 export const setRepresentedCountry = (country: string) => saveGameShop({ ...loadGameShop(), country });
+export const setGameMode = (mode: GameMode) => saveGameShop({ ...loadGameShop(), mode });
 export const addGamePoints = (n: number) => {
   const s = loadGameShop();
   saveGameShop({ ...s, points: Math.max(0, s.points + Math.floor(n)), earned: Math.max(0, s.earned + Math.floor(n)) });

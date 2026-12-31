@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Gamepad2, Headphones, Layers, Palette, Store, Trophy } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { SHOP_ITEMS, buyShopItem, setRepresentedCountry, useGameShop, type ShopCategory } from '@/lib/gameShop';
+import { GAME_TEST_MODE, SHOP_ITEMS, buyShopItem, setGameMode, setRepresentedCountry, useGameShop, type GameMode, type ShopCategory } from '@/lib/gameShop';
 import { SiratGame } from './SiratGame';
 
 // Gaming Room overlay (Iman, 2026-12-31): no room icons in here, only
@@ -91,14 +91,33 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
       <div className="absolute left-1/2 top-[max(8.75rem,7.5%)] lg:top-[7.5%] -translate-x-1/2 rounded-md border-2 border-black/70 bg-white px-4 py-1 text-base font-black text-black shadow sm:text-xl">
         {fmt.format(shop.points)} {t('game.pts')}
       </div>
-      {/* Title (green-marked area) */}
-      <h1 className="absolute left-1/2 top-[max(11.5rem,15%)] lg:top-[15%] w-[min(62vw,44rem)] -translate-x-1/2 text-center text-3xl font-black uppercase tracking-wide text-yellow-300 drop-shadow-[0_3px_0_rgba(0,0,0,0.65)] sm:text-5xl lg:text-6xl"
-        style={{ fontFamily: 'ui-monospace, monospace' }}>
-        {t('game.title')}
-      </h1>
+      {/* Title (green-marked area), easy/hard mode under it. Hard is
+          the same games at double speed with double jump allowed. */}
+      <div className="absolute left-1/2 top-[max(11.5rem,15%)] lg:top-[15%] flex w-[min(92vw,44rem)] -translate-x-1/2 flex-col items-center gap-1.5 sm:gap-2">
+        <h1 className="text-center text-3xl font-black uppercase tracking-wide text-yellow-300 drop-shadow-[0_3px_0_rgba(0,0,0,0.65)] sm:text-5xl lg:text-6xl"
+          style={{ fontFamily: 'ui-monospace, monospace' }}>
+          {t('game.title')}
+        </h1>
+        <div className="pointer-events-auto flex overflow-hidden rounded-full border-2 border-white/80 bg-black/45 shadow" role="group" aria-label={t('game.mode.easy')}>
+          {(['easy', 'hard'] as GameMode[]).map(m => (
+            <button key={m} type="button" aria-pressed={shop.mode === m}
+              onClick={() => setGameMode(m)}
+              className={`min-h-10 px-4 py-1.5 text-sm font-black lowercase cursor-pointer sm:min-h-11 sm:px-6 sm:text-lg ${shop.mode === m
+                ? m === 'hard' ? 'bg-red-600 text-white' : 'bg-emerald-500 text-white'
+                : 'text-white/85 hover:bg-white/15'}`}>
+              {t(`game.mode.${m}`)}
+            </button>
+          ))}
+        </div>
+        {GAME_TEST_MODE && (
+          <span className="rounded-full bg-black/55 px-3 py-0.5 text-xs font-bold text-amber-200 sm:text-sm">
+            {t('game.test.mode')}
+          </span>
+        )}
+      </div>
       {/* 8 equal game windows: 4 on top, 4 under, same size/height and
           the same distances between them and to the trees. */}
-      <div className="absolute bottom-[15%] left-[16%] right-[16%] top-[max(16rem,29%)] sm:left-[13%] sm:right-[13%] lg:top-[29%] grid grid-cols-4 grid-rows-2 gap-[2.2%]">
+      <div className="absolute bottom-[15%] left-[16%] right-[16%] top-[max(18.5rem,31%)] sm:left-[13%] sm:right-[13%] lg:top-[31%] grid grid-cols-4 grid-rows-2 gap-[2.2%]">
         {Array.from({ length: 8 }, (_, i) => i === 0 ? (
           <button key={i} type="button" aria-label={t('game.sirat.name')}
             onClick={() => setShowSirat(true)}
@@ -244,10 +263,11 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
         <DialogContent className="w-[calc(100vw-0.5rem)] max-w-[110rem] max-h-[97dvh] overflow-y-auto bg-neutral-900 p-2 sm:p-3 gap-2 text-white border-white/20"
           onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
           <DialogHeader>
-            <DialogTitle className="text-center text-xl font-black">{t('game.sirat.name')}</DialogTitle>
+            <DialogTitle className="text-center text-xl font-black">{t('game.sirat.name')} · {t(`game.mode.${shop.mode}`)}</DialogTitle>
           </DialogHeader>
           {showSirat && (
             <SiratGame
+              mode={shop.mode}
               onClose={() => setShowSirat(false)}
               onMainPage={() => { setShowSirat(false); onMainPage(); }}
             />

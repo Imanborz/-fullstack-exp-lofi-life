@@ -3,6 +3,7 @@ import { Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useTranslation } from '@/contexts/TranslationContext';
 import {
   loadGameShop, markSiratVideo100Seen, recordSiratCheckpoint, setSiratRun,
+  useGameShop, type GameMode,
 } from '@/lib/gameShop';
 import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 
@@ -30,12 +31,16 @@ type Phase = 'ready' | 'countdown' | 'playing' | 'paused' | 'dying' | 'dead' | '
 interface Pin { x: number; air: boolean; counted: boolean }
 interface Particle { x: number; y: number; vx: number; vy: number; r: number; dark: boolean }
 
-const speedFor = (score: number) => Math.min(760, 380 + Math.floor(score / 10) * 32);
+// Hard mode: exactly double the easy speed (and double jump below).
+const speedFor = (score: number, mode: GameMode = 'easy') =>
+  Math.min(760, 380 + Math.floor(score / 10) * 32) * (mode === 'hard' ? 2 : 1);
 
-export const SiratGame = ({ onClose, onMainPage }: {
+export const SiratGame = ({ mode, onClose, onMainPage }: {
+  mode: GameMode;
   onClose: () => void;
   onMainPage: () => void;
 }) => {
+  const shop = useGameShop();
   const { t, language } = useTranslation();
   const dhikr = useDhikrPoints();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -55,6 +60,7 @@ export const SiratGame = ({ onClose, onMainPage }: {
     score: initial.current.runScore,
     ballY: GROUND - BALL_R,
     vy: 0,
+    jumps: 0,
     rot: 0,
     pins: [] as Pin[],
     particles: [] as Particle[],
@@ -113,8 +119,8 @@ export const SiratGame = ({ onClose, onMainPage }: {
     const a = audioRef.current;
     if (!a) return;
     a.rollGain.gain.setTargetAtTime(on ? 0.16 : 0, a.ctx.currentTime, 0.08);
-    try { a.rollRate.playbackRate.setTargetAtTime(0.7 + speedFor(scoreNow) / 900, a.ctx.currentTime, 0.1); } catch { /* not started yet */ }
-  }, []);
+    try { a.rollRate.playbackRate.setTargetAtTime(0.7 + speedFor(scoreNow, mode) / 900, a.ctx.currentTime, 0.1); } catch { /* not started yet */ }
+  }, [mode]);
   const bounceSound = useCallback((vol = 0.5) => {
     const el = new Audio('/sounds/ball-kick.mp3');
     el.volume = vol;
@@ -140,6 +146,7 @@ export const SiratGame = ({ onClose, onMainPage }: {
     g.current.particles = [];
     g.current.ballY = GROUND - BALL_R;
     g.current.vy = 0;
+    g.current.jumps = 0;
     g.current.spawnIn = 620;
     g.current.groundPins = 0;
     g.current.ballX = BALL_X;
@@ -161,6 +168,7 @@ export const SiratGame = ({ onClose, onMainPage }: {
     s.particles = [];
     s.ballY = GROUND - BALL_R;
     s.vy = 0;
+    s.jumps = 0;
     s.spawnIn = 1000;
     s.bridge = true; // endless brown bridge from here on
     setScore(s.score);
@@ -192,9 +200,16 @@ export const SiratGame = ({ onClose, onMainPage }: {
     if (g.current.phase !== 'playing') return;
     if (g.current.ballY >= GROUND - BALL_R - 1) {
       g.current.vy = -650;
+      g.current.jumps = 1;
       bounceSound(0.35);
+    } else if (mode === 'hard' && g.current.jumps < 2) {
+      // Hard mode double jump: a second jump in mid-air, high enough
+      // to clear a pin flying at the ball too.
+      g.current.vy = -650;
+      g.current.jumps = 2;
+      bounceSound(0.45);
     }
-  }, [bounceSound, ensureAudio, startCountdown]);
+  }, [bounceSound, ensureAudio, mode, startCountdown]);
 
   // Countdown 3 -> 2 -> 1 -> 0, then play.
   useEffect(() => {
@@ -355,7 +370,8 @@ export const SiratGame = ({ onClose, onMainPage }: {
       const dt = Math.min(0.033, (now - s.last) / 1000);
       s.last = now;
       const dark = s.score >= 50;
-      const speed = speedFor(s.score);
+      const speed = speedFor(s.score, mode);
+      const baseSpeed = speedFor(s.score);
 
       if (s.phase === 'playing') {
         // Ball physics.
@@ -365,6 +381,7 @@ export const SiratGame = ({ onClose, onMainPage }: {
         if (s.ballY >= GROUND - BALL_R) {
           if (wasAir && s.vy > 300) bounceSound(0.3);
           s.vy = 0;
+          s.jumps = 0;
         }
         s.rot += (speed * dt) / BALL_R;
         setRolling(s.ballY >= GROUND - BALL_R - 1, s.score);
@@ -425,10 +442,10 @@ export const SiratGame = ({ onClose, onMainPage }: {
       } else if (s.phase === 'arriving') {
         const t01 = Math.min(1, (now - s.arriveAt) / 1700);
         const ease = 1 - Math.pow(1 - t01, 3);
-        s.scroll += speed * dt;
-        s.rot += (speed * dt) / BALL_R;
+        s.scroll += baseSpeed * dt;
+        s.rot += (baseSpeed * dt) / BALL_R;
         setRolling(t01 < 0.35, s.score);
-        for (const pin of s.pins) pin.x -= speed * dt;
+        for (const pin of s.pins) pin.x -= baseSpeed * dt;
         s.pins = s.pins.filter(pn => pn.x > -80);
         s.endCliff = (W + 60) + ((W - 300) - (W + 60)) * ease;
         s.ballX = BALL_X + ((W - 190) - BALL_X) * ease;
@@ -487,17 +504,13 @@ export const SiratGame = ({ onClose, onMainPage }: {
           ctx.beginPath(); ctx.moveTo(x + 6, GROUND + 35); ctx.lineTo(x + 78, H - 6); ctx.stroke();
         }
       } else {
+        // One long thread line only — nothing under it.
         ctx.strokeStyle = dark ? '#e5e7eb' : '#333333';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(s.startCliff ?? 0, GROUND);
         ctx.lineTo(s.endCliff ?? W, GROUND);
         ctx.stroke();
-        // Marks under the thread streaming left show the ground moving.
-        ctx.strokeStyle = dark ? 'rgba(229,231,235,0.45)' : 'rgba(51,51,51,0.4)';
-        for (let x = -(s.scroll % 36); x < W; x += 36) {
-          ctx.beginPath(); ctx.moveTo(x, GROUND + 7); ctx.lineTo(x + 14, GROUND + 7); ctx.stroke();
-        }
       }
       // Start cliff: ball begins on its right edge; it slides left away.
       ctx.fillStyle = dark ? '#1f2937' : '#2b2b2b';
@@ -560,14 +573,20 @@ export const SiratGame = ({ onClose, onMainPage }: {
         drawBall(s.ballX, s.ballY, s.rot);
       }
 
-      // "Checkpoint N" top-right (translated).
-      ctx.fillStyle = dark ? '#e5e7eb' : '#444444';
+      // "Checkpoint N" in the middle top, big on a pill so it is
+      // clearly visible while playing.
+      ctx.font = 'bold 30px ui-monospace, monospace';
+      const cpLabel = `${t('game.sirat.checkpoint')} ${s.score}`;
+      const cpW = ctx.measureText(cpLabel).width + 36;
+      ctx.fillStyle = dark ? 'rgba(255,255,255,0.92)' : 'rgba(20,20,20,0.88)';
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - cpW / 2, 10, cpW, 44, 22);
+      ctx.fill();
+      ctx.fillStyle = dark ? '#111827' : '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(cpLabel, W / 2, 42);
       ctx.font = 'bold 24px ui-monospace, monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(
-        `${t('game.sirat.checkpoint')} ${s.score}`,
-        W - 18, 40,
-      );
+      ctx.fillStyle = dark ? '#e5e7eb' : '#444444';
       ctx.textAlign = 'left';
       ctx.fillText(t('game.sirat.name'), 18, 40);
 
@@ -576,7 +595,7 @@ export const SiratGame = ({ onClose, onMainPage }: {
     s.raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(s.raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bounceSound, continueAfterCliff, die, setRolling, t]);
+  }, [bounceSound, continueAfterCliff, die, mode, setRolling, t]);
 
   const useCheckpoint = () => {
     // Not enough dhikr points: nothing happens.
@@ -631,6 +650,11 @@ export const SiratGame = ({ onClose, onMainPage }: {
           <p className="max-w-md px-4 text-sm font-semibold text-neutral-700 sm:text-base">
             {t('game.sirat.how')}
           </p>
+          {mode === 'hard' && (
+            <p className="max-w-md px-4 text-sm font-black text-red-700 sm:text-base">
+              {t('game.sirat.hard.how')}
+            </p>
+          )}
           <p className="text-base font-black text-neutral-800">{t('game.sirat.start')}</p>
         </div>
       )}
@@ -679,6 +703,9 @@ export const SiratGame = ({ onClose, onMainPage }: {
         <div className="absolute inset-0 flex items-center justify-center bg-black/45 p-3">
           <div className="w-full max-w-lg rounded-2xl bg-neutral-900 p-4 text-center text-white shadow-xl">
             <p className="text-xl font-black">{t('game.sirat.dead')}</p>
+            <p className="mt-1 text-lg font-black text-amber-300">
+              {t('game.sirat.highscore')}: {fmt.format(Math.max(shop.sirat.best, score))}
+            </p>
             <p className="mt-1 text-base font-semibold">
               {t('game.sirat.checkpoint')}: {fmt.format(score)}
             </p>
