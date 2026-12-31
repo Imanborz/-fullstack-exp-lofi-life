@@ -429,7 +429,8 @@
   .fx-rain, .fx-snow, .fx-mote, .fx-lightning, .fx-fire-video { display: none !important; }
 }
 
-/* Widget corner buttons + resize handles: hidden until hover/focus/touch */
+/* Widget corner buttons + resize handles: hidden until hover/focus/touch;
+   after mouse hover they stay 2s (data-controls set on mouse-leave) */
 .widget-ctl { opacity: 0; pointer-events: none; transition: opacity .22s ease; }
 .group:hover .widget-ctl,
 .group:focus-within .widget-ctl,
@@ -466,7 +467,7 @@
   background: rgba(0,0,0,.85); color: #fff; font-size: 13px; font-weight: 600;
   line-height: 1.2; padding: 5px 10px; border-radius: 999px;
   border: 1px solid rgba(255,255,255,.25); box-shadow: 0 4px 14px rgba(0,0,0,.4);
-  opacity: 0; visibility: hidden; transition: opacity .15s ease, transform .15s ease, visibility .15s;
+  opacity: 0; visibility: hidden; transition: opacity .15s ease 2s, transform .15s ease 2s, visibility 0s linear 2.15s;
 }
 .view-info-on [data-info-label][data-info-align="start"]::after { left: 0; transform: translateY(-2px); }
 .view-info-on [data-info-label][data-info-align="end"]::after { left: auto; right: 0; transform: translateY(-2px); }
@@ -476,13 +477,14 @@
 .view-info-on [data-info-label]:hover::after,
 .view-info-on [data-info-label]:focus-visible::after {
   opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0);
+  transition-delay: 0s;
 }
 .view-info-on [data-info-label][data-info-align="start"]:hover::after,
 .view-info-on [data-info-label][data-info-align="start"]:focus-visible::after,
 .view-info-on [data-info-label][data-info-align="end"]:hover::after,
 .view-info-on [data-info-label][data-info-align="end"]:focus-visible::after { transform: translateY(0); }
 .view-info-on .room-widget[data-info-label]:hover::after { transform: translateX(-50%) translateY(0); }
-@media (prefers-reduced-motion: reduce) { .view-info-on [data-info-label]::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .view-info-on [data-info-label]::after { transition: opacity 0s linear 2s, visibility 0s linear 2s; } .view-info-on [data-info-label]:hover::after, .view-info-on [data-info-label]:focus-visible::after { transition-delay: 0s; } }
 
 @media (prefers-reduced-motion: reduce) { .room-toolbar { transition: none; } }
 /* Top toolbar buttons/icons grow as the screen shrinks (phones and

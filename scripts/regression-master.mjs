@@ -34,6 +34,7 @@ const checks = [
   ['clock face dark mode', ic.includes("const faceBg = faceDark ? '#101014' : '#fff8ec'")],
   ['prayer hourglass sand + flip at prayer', ic.includes('hourglass.elapsed') && ic.includes('hourglass-flip') && css.includes('@keyframes hourglass-flip')],
   ['hourglass no visible time label under sand', !ic.includes('<text x="50" y="153"') && !ic.includes('{hourglass.nextName} {hgLeftLabel}\n        </text>')],
+  ['icon hover effect stays 2s after mouse leaves', ic.includes('revealControls(e.currentTarget as HTMLElement, 2000)') && (ic.match(/onMouseLeave=\{holdControlsAfterHover\}/g) || []).length === 6 && css.includes('transition: opacity .15s ease 2s')],
   ['book stacking hierarchy Qur\u2019an > Bukhari > Muslim > others', bookOrder.every(i => i > -1) && bookOrder[0] < bookOrder[1] && bookOrder[1] < bookOrder[2] && bookOrder[2] < bookOrder[3]],
 ];
 let fail = 0;

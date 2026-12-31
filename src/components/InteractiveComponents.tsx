@@ -14,14 +14,17 @@ import { fetchTodayPrayers, prayerOffsetMinutes, type PrayerSlot } from '@/lib/p
 import { ROOMS } from '@/lib/rooms';
 import { makeRopeStrands, makeTassel, type RopeStrands, type RopeBounds, type SphereCollider, type Vec3 } from './ropePhysics';
 
-// Reveal widget corner controls on touch (no hover): show ~4s, reset on each touch
-const revealControls = (el: HTMLElement | null) => {
+// Reveal widget corner controls on touch (no hover): show ~4s, reset on each touch.
+// On mouse hover the controls stay for 2s after the mouse leaves the
+// icon (Iman, 2026-12-31) instead of fading away immediately.
+const revealControls = (el: HTMLElement | null, ms = 4000) => {
   const root = el?.closest('.group') as (HTMLElement & { _ctlTimer?: number }) | null;
   if (!root) return;
   root.dataset.controls = 'show';
   window.clearTimeout(root._ctlTimer);
-  root._ctlTimer = window.setTimeout(() => { delete root.dataset.controls; }, 4000);
+  root._ctlTimer = window.setTimeout(() => { delete root.dataset.controls; }, ms);
 };
+const holdControlsAfterHover = (e: React.MouseEvent) => revealControls(e.currentTarget as HTMLElement, 2000);
 // Mouse click focus would keep controls visible via :focus-within after mouse leaves
 const blurIfMouse = (e: React.MouseEvent) => { if (e.detail > 0) (e.currentTarget as HTMLElement).blur(); };
 
@@ -1150,7 +1153,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   return (
    <>
     <div data-info-label={t('info.adhaan')}
-      className="room-widget group absolute cursor-move z-30 select-none"
+      className="room-widget group absolute cursor-move z-30 select-none" onMouseLeave={holdControlsAfterHover}
       style={{ left: position.x, top: position.y, transform: `scale(${scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={(e) => { downPosRef.current = { x: e.clientX, y: e.clientY }; onMouseDown(e); }}
       onTouchStart={(e) => { const t0 = e.touches[0]; downPosRef.current = t0 ? { x: t0.clientX, y: t0.clientY } : null; revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }}
@@ -1548,7 +1551,7 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
   );
   return (
    <>
-    <div data-info-label={tooltip} className="room-widget group absolute cursor-move z-30 select-none"
+    <div data-info-label={tooltip} className="room-widget group absolute cursor-move z-30 select-none" onMouseLeave={holdControlsAfterHover}
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
@@ -1715,7 +1718,7 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
   );
   return (
    <>
-    <div data-info-label={t('component.calendar.tooltip')} className="room-widget group absolute cursor-move z-30 select-none"
+    <div data-info-label={t('component.calendar.tooltip')} className="room-widget group absolute cursor-move z-30 select-none" onMouseLeave={holdControlsAfterHover}
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
@@ -2310,7 +2313,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
 
   return (
    <>
-    <div data-info-label={tooltip} className="room-widget group absolute cursor-move z-30 select-none"
+    <div data-info-label={tooltip} className="room-widget group absolute cursor-move z-30 select-none" onMouseLeave={holdControlsAfterHover}
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
@@ -3859,7 +3862,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
 
   return (
     <>
-    <div data-info-label={t('dhikr.title')} className="room-widget group absolute cursor-move z-30 select-none"
+    <div data-info-label={t('dhikr.title')} className="room-widget group absolute cursor-move z-30 select-none" onMouseLeave={holdControlsAfterHover}
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
@@ -4408,7 +4411,7 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
   const icon = iconArt;
   return (
    <>
-    <div data-info-label={t('component.sound.tooltip')} className="room-widget group absolute cursor-move z-30 select-none"
+    <div data-info-label={t('component.sound.tooltip')} className="room-widget group absolute cursor-move z-30 select-none" onMouseLeave={holdControlsAfterHover}
       style={{ left: state.position.x, top: state.position.y, transform: `scale(${state.scale * (isDragging ? 1.05 : 1)})`, transformOrigin: 'top left', touchAction: 'none' }}
       onMouseDown={onMouseDown}
       onTouchStart={(e) => { revealControls(e.currentTarget as HTMLElement); onTouchStart(e); }} onClick={onOpen}>
