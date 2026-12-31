@@ -19,6 +19,7 @@ const checks = [
   ['beads pose drag editor only, not room', ic.includes("poseSvg('room', false)") && ic.includes('const draggable = editor;') && !ic.includes('roomExtras')],
   ['no faint surface square around room beads', ic.includes("{editor && persp.pov !== 'above' && (")],
   ['golf hits 1s noise, 10s silence, repeat', ambient.includes("case 'golf': return [{ file: 'sport-golf', kind: 'interval', firstDelayMs: 1000, intervalMs: 11000 }];")],
+  ['speaker styles: pill LED + studio + party', ic.includes("'speaker' | 'studio' | 'party'") && ic.includes('skLed') && ic.includes('stCone') && ic.includes('ptLed') && !ic.includes('auronic')],
   ['sound pattern on hard parts, no ellipse surroundings', ic.includes('SoundPatternDef') && ic.includes("const sndPatId = `snd-pat-${design}`") && !ic.includes('ellipse(49% 49%')],
 ];
 let fail = 0;

@@ -3649,9 +3649,9 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
 };
 
 // --- Sound controls widget: headphones / earbuds / sport earbuds / speaker / wired ---
-type SoundDesign = 'headphones' | 'earbuds' | 'sport' | 'speaker' | 'wired';
-const SOUND_CYCLE: SoundDesign[] = ['headphones', 'earbuds', 'sport', 'speaker', 'wired'];
-const SOUND_DEFAULTS: Record<SoundDesign, string> = { headphones: '#2b3440', earbuds: '#f2f2f2', sport: '#171a21', speaker: '#26282c', wired: '#f2f2f2' };
+type SoundDesign = 'headphones' | 'earbuds' | 'sport' | 'speaker' | 'studio' | 'party' | 'wired';
+const SOUND_CYCLE: SoundDesign[] = ['headphones', 'earbuds', 'sport', 'speaker', 'studio', 'party', 'wired'];
+const SOUND_DEFAULTS: Record<SoundDesign, string> = { headphones: '#2b3440', earbuds: '#f2f2f2', sport: '#171a21', speaker: '#26282c', studio: '#17181a', party: '#101116', wired: '#f2f2f2' };
 
 const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchStart, onResizeMouseDown, onResizeTouchStart }: {
   roomId: string; state: ComponentState; isDragging: boolean;
@@ -3829,44 +3829,139 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
       <ellipse cx="72" cy="71" rx="10" ry="5" fill="#fff" opacity="0.42" transform="rotate(-28 72 71)" filter="url(#spBlur)" />
     </svg>
   ) : design === 'speaker' ? (
-    <svg viewBox="0 0 140 96" className="w-24 h-16 sm:w-32 sm:h-[86px]" role="img" aria-label={label} style={{ filter: '(0 10px 10px rgba(0,0,0,.45))' }}>
+    // Reference: long pill Bluetooth speaker, front mesh face wrapped by a
+    // blue-to-green LED ring, buttons along the top, cord loop on the end.
+    // No brand logo (blank centre plate).
+    <svg viewBox="0 0 164 100" className="w-28 h-[68px] sm:w-36 sm:h-[88px]" role="img" aria-label={label}>
       <defs>
-        <linearGradient id="skBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={light} /><stop offset="26%" stopColor={colour} /><stop offset="72%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
-        <linearGradient id="skTop" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={darker} /><stop offset="45%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
-        <radialGradient id="skCone" cx="0.42" cy="0.38" r="0.85"><stop offset="0%" stopColor={light} /><stop offset="55%" stopColor={shade} /><stop offset="100%" stopColor="#05070a" /></radialGradient>
-        <linearGradient id="skRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#f0abfc" /><stop offset="30%" stopColor="#a855f7" /><stop offset="58%" stopColor="#2563eb" /><stop offset="82%" stopColor="#22d3ee" /><stop offset="100%" stopColor="#4ade80" /></linearGradient>
-        <pattern id="skMesh" width="4.4" height="4.4" patternUnits="userSpaceOnUse"><path d="M0 4.4 L4.4 0 M-1.1 1.1 L1.1 -1.1 M3.3 5.5 L5.5 3.3" stroke="#000" strokeWidth="1.05" opacity="0.42" /><path d="M0 0 L4.4 4.4 M-1.1 3.3 L1.1 5.5 M3.3 -1.1 L5.5 1.1" stroke="#fff" strokeWidth="0.65" opacity="0.2" /></pattern>
-        <clipPath id="skClip"><rect x="16" y="13" width="116" height="66" rx="30" /></clipPath>
+        <linearGradient id="skBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={light} /><stop offset="30%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <linearGradient id="skSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <linearGradient id="skLed" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#2563eb" /><stop offset="38%" stopColor="#06b6d4" /><stop offset="72%" stopColor="#22d3ee" /><stop offset="100%" stopColor="#4ade80" /></linearGradient>
+        <radialGradient id="skFace" cx="0.42" cy="0.4" r="0.9"><stop offset="0%" stopColor={shade} /><stop offset="65%" stopColor={darker} /><stop offset="100%" stopColor="#05070a" /></radialGradient>
+        <pattern id="skMesh" width="3.4" height="3.4" patternUnits="userSpaceOnUse"><circle cx="1.7" cy="1.7" r="0.72" fill="#000" opacity="0.55" /><circle cx="0.6" cy="0.6" r="0.35" fill="#fff" opacity="0.2" /></pattern>
+        <clipPath id="skClip"><rect x="8" y="24" width="124" height="62" rx="31" /></clipPath>
         {sndPatDef}
         <filter id="skBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.8" /></filter>
       </defs>
-      <rect x="16" y="13" width="116" height="66" rx="30" fill="url(#skBody)" />
+      {/* cord loop on the right end */}
+      <path d="M138 58 Q160 52 158 70 Q156 86 137 78" fill="none" stroke={darker} strokeWidth="5" strokeLinecap="round" />
+      <path d="M138 58 Q160 52 158 70 Q156 86 137 78" fill="none" stroke={shade} strokeWidth="2.6" strokeLinecap="round" strokeDasharray="2.4 1.8" />
+      {/* right end depth + top surface with buttons */}
+      <path d="M104 24 Q132 14 140 34 Q146 55 140 74 Q134 88 116 86 L104 86 Z" fill="url(#skSide)" />
+      {hasPat && <path d="M104 24 Q132 14 140 34 Q146 55 140 74 Q134 88 116 86 L104 86 Z" fill={sndPat} opacity="0.7" />}
+      <path d="M24 27 Q58 10 112 16 Q136 19 139 33 Q140 42 124 41 L38 38 Q20 37 24 27 Z" fill={shade} />
+      <path d="M24 27 Q58 10 112 16 Q136 19 139 33 Q140 42 124 41 L38 38 Q20 37 24 27 Z" fill="none" stroke={darker} strokeWidth="1.2" opacity="0.7" />
+      {/* front pill face */}
+      <rect x="8" y="24" width="124" height="62" rx="31" fill="url(#skBody)" />
       <g clipPath="url(#skClip)">
-        {/* Pattern on the speaker/music-box body itself (JBL/Marshall style fabric shell) */}
-        {hasPat && <rect x="16" y="13" width="116" height="66" rx="30" fill={sndPat} opacity="0.85" />}
-        <rect x="16" y="13" width="116" height="66" rx="30" fill="url(#skMesh)" />
-        <ellipse cx="74" cy="19" rx="52" ry="8" fill="#fff" opacity="0.2" filter="url(#skBlur)" />
-        <ellipse cx="74" cy="75" rx="54" ry="9" fill="#000" opacity="0.42" filter="url(#skBlur)" />
-        <path d="M118 18 Q132 30 132 46 Q132 62 118 74 Q126 46 118 18 Z" fill="#000" opacity="0.3" filter="url(#skBlur)" />
-        <path d="M34 20 Q78 12 122 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.35" filter="url(#skBlur)" />
+        <rect x="14" y="29" width="112" height="52" rx="26" fill="url(#skFace)" />
+        {hasPat && <rect x="14" y="29" width="112" height="52" rx="26" fill={sndPat} opacity="0.55" />}
+        <rect x="14" y="29" width="112" height="52" rx="26" fill="url(#skMesh)" />
+        <ellipse cx="66" cy="34" rx="48" ry="7" fill="#fff" opacity="0.16" filter="url(#skBlur)" />
+        <ellipse cx="66" cy="80" rx="50" ry="8" fill="#000" opacity="0.45" filter="url(#skBlur)" />
       </g>
-      <rect x="16" y="13" width="116" height="66" rx="30" fill="none" stroke={darker} strokeWidth="1.5" opacity="0.85" />
-      <ellipse cx="19" cy="46" rx="11" ry="29" fill={darker} />
-      {hasPat && <ellipse cx="19" cy="46" rx="11" ry="29" fill={sndPat} opacity="0.85" />}
-      <ellipse cx="19" cy="46" rx="8.6" ry="24.5" fill="none" stroke="url(#skRing)" strokeWidth="3.4" />
-      <ellipse cx="19" cy="46" rx="5.2" ry="17" fill="url(#skCone)" />
-      <path d="M14.5 28 Q12 46 15 63" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity="0.5" filter="url(#skBlur)" />
-      <path d="M43 17 Q82 11 116 19 Q121 20 119 25 Q117 30 108 29 L52 27 Q40 26 39 22 Q39 18 43 17 Z" fill="url(#skTop)" />
-      <circle cx="52" cy="22.5" r="4" fill="none" stroke={pale} strokeWidth="1.3" />
-      <path d="M52 19.6 L52 23" stroke={pale} strokeWidth="1.3" strokeLinecap="round" />
-      <path d="M66 19 L66 26 M62.5 22.5 L69.5 22.5 M64 20 L68 25 M68 20 L64 25" stroke={pale} strokeWidth="1.15" strokeLinecap="round" />
-      <path d="M79 19.4 L86 22.8 L79 26.2 Z" fill={pale} />
-      <path d="M94 19.8 L94 25.8 M91 22.8 L97 22.8" stroke={pale} strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M104 22.8 L110 22.8" stroke={pale} strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="115" cy="21" r="1.15" fill="#60a5fa" />
-      <circle cx="119" cy="21.6" r="0.95" fill={pale} opacity="0.8" /><circle cx="122.5" cy="22.2" r="0.95" fill={pale} opacity="0.65" />
-      <rect x="42" y="78" width="10" height="4" rx="2" fill={darker} />
-      <rect x="100" y="78" width="10" height="4" rx="2" fill={darker} />
+      <rect x="11.5" y="27.5" width="117" height="55" rx="27.5" fill="none" stroke="url(#skLed)" strokeWidth="4.6" />
+      <rect x="11.5" y="27.5" width="117" height="55" rx="27.5" fill="none" stroke="#fff" strokeWidth="1" opacity="0.45" />
+      {/* blank centre plate (no brand) */}
+      <rect x="56" y="50" width="28" height="11" rx="2" fill="#0b0d10" stroke="#ffffff33" strokeWidth="0.8" />
+      {/* top buttons: power, +, play, -, mode, light */}
+      <g fill={darker} stroke="#ffffff2e" strokeWidth="0.7">
+        <ellipse cx="42" cy="24" rx="7" ry="3.6" /><ellipse cx="60" cy="21.5" rx="7" ry="3.6" />
+        <ellipse cx="78" cy="20.5" rx="7" ry="3.6" /><ellipse cx="96" cy="21" rx="7" ry="3.6" />
+        <ellipse cx="112" cy="23" rx="6.4" ry="3.3" /><ellipse cx="126" cy="26" rx="6" ry="3.1" />
+      </g>
+      <g stroke={pale} strokeWidth="1.25" strokeLinecap="round" fill="none">
+        <path d="M39.8 23.4 Q42 26 44.2 23.4 M42 20.8 L42 23.4" />
+        <path d="M57.8 21.5 L62.2 21.5 M60 19.8 L60 23.2" />
+        <path d="M93.8 21 L98.2 21" />
+      </g>
+      <path d="M76 18.8 L81 20.5 L76 22.2 Z" fill={pale} />
+      <path d="M109.5 24.2 L112 21.8 L114.5 24.2 M110.4 24.2 L110.4 25.4 L113.6 25.4 L113.6 24.2" fill="none" stroke={pale} strokeWidth="1" />
+      <circle cx="126" cy="26" r="1.5" fill="none" stroke={pale} strokeWidth="1" />
+      <rect x="34" y="85" width="12" height="4" rx="2" fill={darker} />
+      <rect x="96" y="85" width="12" height="4" rx="2" fill={darker} />
+    </svg>
+  ) : design === 'studio' ? (
+    // Reference: studio monitor — boxy cabinet, top face + side depth,
+    // recessed tweeter waveguide above a big woofer. No brand text.
+    <svg viewBox="0 0 112 132" className="w-[72px] h-[86px] sm:w-[88px] sm:h-[104px]" role="img" aria-label={label}>
+      <defs>
+        <linearGradient id="stFront" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={light} /><stop offset="45%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <linearGradient id="stSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <radialGradient id="stCone" cx="0.42" cy="0.38" r="0.88"><stop offset="0%" stopColor={light} /><stop offset="48%" stopColor={shade} /><stop offset="100%" stopColor="#05070a" /></radialGradient>
+        <radialGradient id="stDust" cx="0.38" cy="0.32" r="0.9"><stop offset="0%" stopColor={pale} /><stop offset="55%" stopColor={shade} /><stop offset="100%" stopColor="#05070a" /></radialGradient>
+        <pattern id="stMesh" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><circle cx="1.6" cy="1.6" r="0.62" fill="#000" opacity="0.5" /><circle cx="0.6" cy="0.6" r="0.3" fill="#fff" opacity="0.18" /></pattern>
+        {sndPatDef}
+        <filter id="stBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
+      </defs>
+      <path d="M18 22 L42 8 L98 8 L76 22 Z" fill={shade} />
+      {hasPat && <path d="M18 22 L42 8 L98 8 L76 22 Z" fill={sndPat} opacity="0.7" />}
+      <path d="M76 22 L98 8 L98 108 L76 124 Z" fill="url(#stSide)" />
+      {hasPat && <path d="M76 22 L98 8 L98 108 L76 124 Z" fill={sndPat} opacity="0.7" />}
+      <rect x="16" y="20" width="62" height="106" rx="5" fill="url(#stFront)" stroke={darker} strokeWidth="1.4" />
+      {hasPat && <rect x="16" y="20" width="62" height="106" rx="5" fill={sndPat} opacity="0.45" />}
+      <path d="M23 30 L71 30 L71 116 Q58 104 47 104 Q34 104 23 116 Z" fill={darker} opacity="0.88" />
+      <path d="M23 30 L71 30 L71 116 Q58 104 47 104 Q34 104 23 116 Z" fill="none" stroke="#ffffff22" strokeWidth="1" />
+      {/* tweeter waveguide */}
+      <path d="M30 38 Q47 31 64 38 Q60 55 47 57 Q34 55 30 38 Z" fill={shade} />
+      <circle cx="47" cy="45" r="7.5" fill="url(#stCone)" stroke="#000" strokeWidth="1" />
+      <circle cx="47" cy="45" r="3.6" fill="url(#stDust)" />
+      <ellipse cx="44.5" cy="42.5" rx="2.4" ry="1.4" fill="#fff" opacity="0.55" filter="url(#stBlur)" />
+      <circle cx="47" cy="62" r="1.3" fill="#4ade80" />
+      {/* woofer */}
+      <circle cx="47" cy="90" r="21" fill="#05070a" />
+      <circle cx="47" cy="90" r="18.5" fill="url(#stCone)" />
+      <circle cx="47" cy="90" r="18.5" fill="url(#stMesh)" />
+      <circle cx="47" cy="90" r="9" fill="url(#stDust)" />
+      <path d="M32 78 Q47 70 62 78" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity="0.3" filter="url(#stBlur)" />
+      <rect x="36" y="118" width="22" height="4" rx="1.5" fill="#000" opacity="0.45" />
+    </svg>
+  ) : design === 'party' ? (
+    // Reference: tall party speaker — carry handle, front mesh, two big
+    // woofers with rainbow LED rings, side depth + side buttons. No brand.
+    <svg viewBox="0 0 112 142" className="w-[72px] h-[92px] sm:w-[88px] sm:h-[112px]" role="img" aria-label={label}>
+      <defs>
+        <linearGradient id="ptFront" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={light} /><stop offset="42%" stopColor={colour} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <linearGradient id="ptSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={shade} /><stop offset="100%" stopColor={darker} /></linearGradient>
+        <linearGradient id="ptLed" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#4ade80" /><stop offset="38%" stopColor="#22d3ee" /><stop offset="72%" stopColor="#2563eb" /><stop offset="100%" stopColor="#a855f7" /></linearGradient>
+        <radialGradient id="ptCone" cx="0.42" cy="0.38" r="0.88"><stop offset="0%" stopColor={shade} /><stop offset="60%" stopColor={darker} /><stop offset="100%" stopColor="#05070a" /></radialGradient>
+        <pattern id="ptMesh" width="3.4" height="3.4" patternUnits="userSpaceOnUse"><circle cx="1.7" cy="1.7" r="0.7" fill="#000" opacity="0.55" /><circle cx="0.6" cy="0.6" r="0.34" fill="#fff" opacity="0.18" /></pattern>
+        <clipPath id="ptClip"><rect x="18" y="30" width="58" height="104" rx="10" /></clipPath>
+        {sndPatDef}
+        <filter id="ptBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.6" /></filter>
+      </defs>
+      {/* carry handle */}
+      <path d="M28 34 Q30 8 58 7 Q88 8 90 34" fill="none" stroke={darker} strokeWidth="9" strokeLinecap="round" />
+      <path d="M28 34 Q30 8 58 7 Q88 8 90 34" fill="none" stroke={shade} strokeWidth="6" strokeLinecap="round" />
+      {hasPat && <path d="M28 34 Q30 8 58 7 Q88 8 90 34" fill="none" stroke={sndPat} strokeWidth="6" strokeLinecap="round" opacity="0.8" />}
+      {/* side depth */}
+      <path d="M76 34 L96 25 L96 124 L76 134 Z" fill="url(#ptSide)" />
+      {hasPat && <path d="M76 34 L96 25 L96 124 L76 134 Z" fill={sndPat} opacity="0.7" />}
+      <rect x="84" y="48" width="6" height="16" rx="2" fill={darker} stroke="#ffffff2e" strokeWidth="0.7" />
+      <rect x="84" y="96" width="6" height="16" rx="2" fill={darker} stroke="#ffffff2e" strokeWidth="0.7" />
+      <circle cx="90" cy="34" r="4" fill={darker} stroke="#ffffff33" strokeWidth="0.8" />
+      {/* front cabinet */}
+      <rect x="18" y="30" width="58" height="104" rx="10" fill="url(#ptFront)" stroke={darker} strokeWidth="1.4" />
+      <g clipPath="url(#ptClip)">
+        {hasPat && <rect x="18" y="30" width="58" height="104" fill={sndPat} opacity="0.5" />}
+        <rect x="18" y="30" width="58" height="104" fill="url(#ptMesh)" />
+        <ellipse cx="47" cy="38" rx="24" ry="6" fill="#fff" opacity="0.14" filter="url(#ptBlur)" />
+        <ellipse cx="47" cy="128" rx="25" ry="7" fill="#000" opacity="0.45" filter="url(#ptBlur)" />
+      </g>
+      {[58, 106].map((cy) => (
+        <g key={cy}>
+          <circle cx="47" cy={cy} r="20" fill="#05070a" />
+          <circle cx="47" cy={cy} r="18.6" fill="none" stroke="url(#ptLed)" strokeWidth="3.6" />
+          <circle cx="47" cy={cy} r="15.5" fill="url(#ptCone)" />
+          <circle cx="47" cy={cy} r="15.5" fill="url(#ptMesh)" />
+          <circle cx="47" cy={cy} r="7" fill={darker} />
+          <ellipse cx="42" cy={cy - 5} rx="4.5" ry="2.4" fill="#fff" opacity="0.28" filter="url(#ptBlur)" />
+        </g>
+      ))}
+      {/* blank centre plate (no brand) */}
+      <rect x="36" y="79" width="22" height="8" rx="1.6" fill="#0b0d10" stroke="#ffffff33" strokeWidth="0.8" />
+      <rect x="26" y="133" width="10" height="4" rx="2" fill={darker} />
+      <rect x="58" y="133" width="10" height="4" rx="2" fill={darker} />
     </svg>
   ) : (
     <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24" role="img" aria-label={label} style={{ filter: '(0 10px 10px rgba(0,0,0,.4))' }}>
