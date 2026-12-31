@@ -1,6 +1,7 @@
 import { useQuranAudio } from '@/contexts/QuranAudioContext';
 import { useTranslation } from '@/contexts/TranslationContext';
-import { Book, BookOpen, Circle, Clock3, Layers, Move3d, PanelLeft, PanelRight, Play, SlidersHorizontal, Square } from 'lucide-react';
+import { Book, BookOpen, Circle, Clock3, Layers, Lock, Move3d, PanelLeft, PanelRight, Play, SlidersHorizontal, Square } from 'lucide-react';
+import { isBlue, isBrown, isGreen, patternsUnlocked, stylesUnlocked, useGameShop } from '@/lib/gameShop';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HadithReader } from './HadithReader';
 import { HADITH_BOOKS, type HadithBookId } from '@/lib/hadithBooks';
@@ -239,8 +240,9 @@ const WidgetSettingsDialog = ({ open, onOpenChange, example, caption, sections, 
 };
 
 // Preset swatches + any-colour picker, shared by the colour sections
-const ColourSwatches = ({ label, value, onPick }: {
+const ColourSwatches = ({ label, value, onPick, allowed }: {
   label: string; value: string; onPick: (c: string) => void;
+  allowed?: (c: string) => boolean;
 }) => {
   const { t } = useTranslation();
   return (
@@ -249,15 +251,21 @@ const ColourSwatches = ({ label, value, onPick }: {
         {label} <span className="ml-1 font-mono text-xs font-normal text-white/60">{value}</span>
       </div>
       <div className="flex flex-wrap gap-2">
-        {BOOK_PRESETS.map(c => (
-          <button key={c} type="button" aria-label={`${label} ${c}`} aria-pressed={value.toLowerCase() === c}
-            onClick={() => onPick(c)}
-            className={`h-10 w-10 rounded-full border ${value.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'}`}
-            style={{ background: c }} />
-        ))}
+        {BOOK_PRESETS.map(c => {
+          const locked = !!allowed && !allowed(c);
+          return (
+          <button key={c} type="button" disabled={locked} aria-label={`${label} ${c}`} aria-pressed={value.toLowerCase() === c}
+            title={locked ? t('game.locked') : undefined}
+            onClick={() => { if (!locked) onPick(c); }}
+            className={`relative flex h-10 w-10 items-center justify-center rounded-full border ${value.toLowerCase() === c ? 'ring-2 ring-white' : 'border-white/40'} ${locked ? 'cursor-not-allowed opacity-50' : ''}`}
+            style={{ background: c }}>
+            {locked && <Lock className="h-4 w-4 text-white" aria-hidden />}
+          </button>
+          );
+        })}
         <label className="relative h-10 w-10 cursor-pointer overflow-hidden rounded-full border border-white/40"
           style={{ background: 'conic-gradient(red,orange,yellow,green,blue,purple,red)' }}>
-          <input type="color" value={value} onChange={e => onPick(e.target.value)}
+          <input type="color" value={value} onChange={e => { if (!allowed || allowed(e.target.value)) onPick(e.target.value); }}
             className="absolute inset-0 cursor-pointer opacity-0" aria-label={`${label} ${t('book.colour.custom')}`} />
         </label>
       </div>
@@ -267,17 +275,23 @@ const ColourSwatches = ({ label, value, onPick }: {
 
 // Direct style/shape choices (the top-left button still cycles them)
 const StyleOptions = ({ options }: {
-  options: { id: string; label: string; selected: boolean; onPick: () => void }[];
-}) => (
+  options: { id: string; label: string; selected: boolean; onPick: () => void; locked?: boolean }[];
+}) => {
+  const { t } = useTranslation();
+  return (
   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
     {options.map(o => (
-      <button key={o.id} type="button" aria-pressed={o.selected} onClick={o.onPick}
-        className={`min-h-11 rounded-lg border px-2 py-2 text-sm leading-tight text-white ${o.selected ? 'border-white bg-white/15 font-semibold ring-1 ring-white' : 'border-white/30 bg-white/5'}`}>
+      <button key={o.id} type="button" disabled={o.locked} aria-pressed={o.selected}
+        title={o.locked ? t('game.locked') : undefined}
+        onClick={() => { if (!o.locked) o.onPick(); }}
+        className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm leading-tight text-white ${o.selected ? 'border-white bg-white/15 font-semibold ring-1 ring-white' : 'border-white/30 bg-white/5'} ${o.locked ? 'cursor-not-allowed opacity-55' : ''}`}>
+        {o.locked && <Lock className="h-4 w-4 shrink-0" aria-hidden />}
         {o.label}
       </button>
     ))}
   </div>
-);
+  );
+};
 
 
 // --- Shared pattern + perspective controls for every room icon ---
@@ -302,20 +316,25 @@ const patternCss = (pattern: WidgetPattern, colour: string): React.CSSProperties
     default: return {};
   }
 };
-const PatternOptions = ({ value, baseColour, patternColour, onPick }: {
+const PatternOptions = ({ value, baseColour, patternColour, onPick, allowed }: {
   value: WidgetPattern; baseColour: string; patternColour: string; onPick: (p: WidgetPattern) => void;
+  allowed?: WidgetPattern[];
 }) => {
   const { t } = useTranslation();
   return (
     <div className="grid grid-cols-4 gap-2">
-      {WIDGET_PATTERNS.map(id => (
-        <button key={id} type="button" aria-label={t(`widget.pattern.${id}`)} title={t(`widget.pattern.${id}`)}
-          aria-pressed={value === id} onClick={() => onPick(id)}
-          className={`flex h-16 flex-col overflow-hidden rounded-md border ${value === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
+      {WIDGET_PATTERNS.map(id => {
+        const locked = !!allowed && !allowed.includes(id);
+        return (
+        <button key={id} type="button" disabled={locked} aria-label={t(`widget.pattern.${id}`)} title={locked ? t('game.locked') : t(`widget.pattern.${id}`)}
+          aria-pressed={value === id} onClick={() => { if (!locked) onPick(id); }}
+          className={`relative flex h-16 flex-col overflow-hidden rounded-md border ${value === id ? 'ring-2 ring-white border-white' : 'border-white/40'} ${locked ? 'cursor-not-allowed opacity-55' : ''}`}>
+          {locked && <Lock className="absolute left-1/2 top-1/2 z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 text-white" aria-hidden />}
           <span className="block min-h-0 w-full flex-1" style={{ backgroundColor: baseColour, ...patternCss(id, patternColour) }} />
           <span className="w-full truncate bg-black/40 px-0.5 py-0.5 text-[10px] leading-tight text-white">{t(`widget.pattern.${id}`)}</span>
         </button>
-      ))}
+        );
+      })}
     </div>
   );
 };
@@ -663,14 +682,34 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   const [showSettings, setShowSettings] = useState(false);
   const [pattern, setPattern] = useState<WidgetPattern>(() => { const v = load(); return WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none'; });
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
+  const shop = useGameShop();
+  const clockStylesFree = stylesUnlocked(shop, 'clocks');
+  const clockPatternsFree = patternsUnlocked(shop, 'clocks');
+  // Shop defaults: every clock style except hourglass / alarm /
+  // digital, no pattern, brown for every colour setting.
+  const CLOCK_FREE_FORMATS: ClockFormat[] = ['round', 'pocket', 'wrist', 'grandfather', 'cuckoo'];
+  useEffect(() => {
+    if (!clockStylesFree && !CLOCK_FREE_FORMATS.includes(format)) setFormat('round');
+    if (!clockPatternsFree) {
+      if (pattern !== 'none') setPattern('none');
+      if (material !== 'none') setMaterial('none');
+      if (!rimColour || !isBrown(rimColour)) setRimColour('#7c4a21');
+      if (!bodyColour || !isBrown(bodyColour)) setBodyColour('#7c4a21');
+      if (!accentColour || !isBrown(accentColour)) setAccentColour('#7c4a21');
+      if (!digitColour || !isBrown(digitColour)) setDigitColour('#7c4a21');
+      if (!isBrown(patternColour)) setPatternColour('#7c4a21');
+      if (faceDark) setFaceDark(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clockStylesFree, clockPatternsFree, format, pattern, material, rimColour, bodyColour, accentColour, digitColour, patternColour, faceDark]);
   const persp = useWidgetPerspective('clock', roomId);
   const saveStyle = (patch: WidgetStyle) => {
     try { localStorage.setItem(widgetStyleKey('clock', roomId), JSON.stringify({
       format, rimColour, faceDark, pattern, patternColour,
       bodyColour, accentColour, digitColour, material, __persp: persp.saved, ...patch })); } catch { /* ignore */ }
   };
-  const pickPattern = (pat: WidgetPattern) => { setPattern(pat); saveStyle({ pattern: pat }); };
-  const pickPatternColour = (c: string) => { setPatternColour(c); saveStyle({ patternColour: c }); };
+  const pickPattern = (pat: WidgetPattern) => { if (!clockPatternsFree && pat !== 'none') return; setPattern(pat); saveStyle({ pattern: pat }); };
+  const pickPatternColour = (c: string) => { if (!clockPatternsFree && !isBrown(c)) return; setPatternColour(c); saveStyle({ patternColour: c }); };
   const applyStyle = (v: WidgetStyle) => {
     const f = normalizeClockFormat(v.format);
     const rc = typeof v.rimColour === 'string' && /^#[0-9a-f]{6}$/i.test(v.rimColour) ? v.rimColour
@@ -883,18 +922,20 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
     const timer = setInterval(() => setTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
+  const clockCycle = clockStylesFree ? CLOCK_CYCLE : CLOCK_FREE_FORMATS;
   const cycleFormat = () => {
-    const next = CLOCK_CYCLE[(CLOCK_CYCLE.indexOf(format) + 1) % CLOCK_CYCLE.length];
+    const next = clockCycle[(clockCycle.indexOf(format) + 1) % clockCycle.length] ?? 'round';
     setFormat(next); saveStyle({ format: next });
   };
-  const nextFormat = CLOCK_CYCLE[(CLOCK_CYCLE.indexOf(format) + 1) % CLOCK_CYCLE.length];
-  const pickFormat = (f: ClockFormat) => { setFormat(f); saveStyle({ format: f }); };
-  const pickRimColour = (c: string | null) => { setRimColour(c); saveStyle({ rimColour: c }); };
-  const pickFaceDark = (v: boolean) => { setFaceDark(v); saveStyle({ faceDark: v }); };
-  const pickBodyColour = (c: string | null) => { setBodyColour(c); saveStyle({ bodyColour: c }); };
-  const pickAccentColour = (c: string | null) => { setAccentColour(c); saveStyle({ accentColour: c }); };
-  const pickDigitColour = (c: string | null) => { setDigitColour(c); saveStyle({ digitColour: c }); };
-  const pickMaterial = (m: ClockMaterial) => { setMaterial(m); saveStyle({ material: m }); };
+  const nextFormat = clockCycle[(clockCycle.indexOf(format) + 1) % clockCycle.length] ?? 'round';
+  const pickFormat = (f: ClockFormat) => { if (!clockStylesFree && !CLOCK_FREE_FORMATS.includes(f)) return; setFormat(f); saveStyle({ format: f }); };
+  const brownOnly = (c: string | null) => clockPatternsFree || (c !== null && isBrown(c));
+  const pickRimColour = (c: string | null) => { if (!brownOnly(c)) return; setRimColour(c); saveStyle({ rimColour: c }); };
+  const pickFaceDark = (v: boolean) => { if (!clockPatternsFree && v) return; setFaceDark(v); saveStyle({ faceDark: v }); };
+  const pickBodyColour = (c: string | null) => { if (!brownOnly(c)) return; setBodyColour(c); saveStyle({ bodyColour: c }); };
+  const pickAccentColour = (c: string | null) => { if (!brownOnly(c)) return; setAccentColour(c); saveStyle({ accentColour: c }); };
+  const pickDigitColour = (c: string | null) => { if (!brownOnly(c)) return; setDigitColour(c); saveStyle({ digitColour: c }); };
+  const pickMaterial = (m: ClockMaterial) => { if (!clockPatternsFree && m !== 'none') return; setMaterial(m); saveStyle({ material: m }); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const rim = rimColour ?? CLOCK_RIM_NATURAL[format];
@@ -1186,34 +1227,38 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
       sections={[
         { kind: 'patterns', children: (
           <div className="space-y-4">
-            <PatternOptions value={pattern} baseColour={rim}
+            <PatternOptions value={pattern} baseColour={rim} allowed={clockPatternsFree ? undefined : ['none']}
               patternColour={patternColour} onPick={pickPattern} />
             <div>
               <div className="mb-2 text-sm font-medium text-white">{t('clock.material')}</div>
               <div className="grid grid-cols-4 gap-2">
-                {CLOCK_MATERIALS.map(m => (
-                  <button key={m} type="button" aria-label={t(`clock.material.${m}`)} title={t(`clock.material.${m}`)}
+                {CLOCK_MATERIALS.map(m => {
+                  const locked = !clockPatternsFree && m !== 'none';
+                  return (
+                  <button key={m} type="button" disabled={locked} aria-label={t(`clock.material.${m}`)} title={locked ? t('game.locked') : t(`clock.material.${m}`)}
                     aria-pressed={material === m} onClick={() => pickMaterial(m)}
-                    className={`flex h-16 flex-col overflow-hidden rounded-md border ${material === m ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
+                    className={`relative flex h-16 flex-col overflow-hidden rounded-md border ${material === m ? 'ring-2 ring-white border-white' : 'border-white/40'} ${locked ? 'cursor-not-allowed opacity-55' : ''}`}>
+                    {locked && <Lock className="absolute left-1/2 top-1/2 z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 text-white" aria-hidden />}
                     <span className="block min-h-0 w-full flex-1" style={{ backgroundColor: body, ...clockMaterialCss(m) }} />
                     <span className="w-full truncate bg-black/40 px-0.5 py-0.5 text-[10px] leading-tight text-white">{t(`clock.material.${m}`)}</span>
                   </button>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
         ) },
         { kind: 'colors', children: (
           <div className="space-y-5">
-          <ColourSwatches label={t('clock.colour.rim')} value={rim} onPick={c => pickRimColour(c)} />
+          <ColourSwatches label={t('clock.colour.rim')} value={rim} allowed={clockPatternsFree ? undefined : isBrown} onPick={c => pickRimColour(c)} />
           {rimColour !== null && (
             <button type="button" onClick={() => pickRimColour(null)}
               className="min-h-11 rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm text-white">
               {t('clock.colour.original')}
             </button>
           )}
-          <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} onPick={pickPatternColour} />
-          <ColourSwatches label={t('clock.colour.body')} value={body} onPick={c => pickBodyColour(c)} />
+          <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} allowed={clockPatternsFree ? undefined : isBrown} onPick={pickPatternColour} />
+          <ColourSwatches label={t('clock.colour.body')} value={body} allowed={clockPatternsFree ? undefined : isBrown} onPick={c => pickBodyColour(c)} />
           {bodyColour !== null && (
             <button type="button" onClick={() => pickBodyColour(null)}
               className="min-h-11 rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm text-white">
@@ -1221,7 +1266,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
             </button>
           )}
           {format !== 'digital' && format !== 'hourglass' && (<>
-            <ColourSwatches label={t('clock.colour.accent')} value={accent} onPick={c => pickAccentColour(c)} />
+            <ColourSwatches label={t('clock.colour.accent')} value={accent} allowed={clockPatternsFree ? undefined : isBrown} onPick={c => pickAccentColour(c)} />
             {accentColour !== null && (
               <button type="button" onClick={() => pickAccentColour(null)}
                 className="min-h-11 rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm text-white">
@@ -1230,7 +1275,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
             )}
           </>)}
           {format === 'digital' && (<>
-            <ColourSwatches label={t('clock.colour.digits')} value={digits} onPick={c => pickDigitColour(c)} />
+            <ColourSwatches label={t('clock.colour.digits')} value={digits} allowed={clockPatternsFree ? undefined : isBrown} onPick={c => pickDigitColour(c)} />
             {digitColour !== null && (
               <button type="button" onClick={() => pickDigitColour(null)}
                 className="min-h-11 rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm text-white">
@@ -1250,6 +1295,7 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
           <div className="space-y-5">
             <StyleOptions options={CLOCK_CYCLE.map(f => ({
               id: f, label: t(`clock.format.${f}`), selected: format === f, onPick: () => pickFormat(f),
+              locked: !clockStylesFree && !CLOCK_FREE_FORMATS.includes(f),
             }))} />
             <PerspectiveControls persp={persp} idPrefix="clock" />
           </div>
@@ -1419,6 +1465,17 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
     try { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; } catch { return '#f0dfc0'; }
   });
   const [showSettings, setShowSettings] = useState(false);
+  const shop = useGameShop();
+  const bookStylesFree = stylesUnlocked(shop, 'books');
+  const bookPatternsFree = patternsUnlocked(shop, 'books');
+  useEffect(() => {
+    if (!bookStylesFree && form !== 'flat') setForm('flat');
+    if (!bookPatternsFree) {
+      if (pattern !== 'none') setPattern('none');
+      if (colour.toLowerCase() !== defaultColour.toLowerCase()) setColour(defaultColour);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookStylesFree, bookPatternsFree, form, pattern, colour, defaultColour]);
   const persp = useWidgetPerspective(`book-${bookId}`, roomId);
   const save = (f: BookForm, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: persp.saved })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
@@ -1432,13 +1489,14 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
     try { localStorage.setItem(key, JSON.stringify({ form: f, colour: c, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const cycleForm = () => {
+    if (!bookStylesFree) return;
     const next: BookForm = form === 'original' ? 'flat' : form === 'flat' ? 'standing' : 'original';
     setForm(next); save(next, colour);
   };
-  const pickColour = (c: string) => { setColour(c); save(form, c); };
-  const pickForm = (f: BookForm) => { setForm(f); save(f, colour); };
-  const pickPattern = (pat: WidgetPattern) => { setPattern(pat); save(form, colour, pat, patternColour); };
-  const pickPatternColour = (c: string) => { setPatternColour(c); save(form, colour, pattern, c); };
+  const pickColour = (c: string) => { if (!bookPatternsFree && c.toLowerCase() !== defaultColour.toLowerCase()) return; setColour(c); save(form, c); };
+  const pickForm = (f: BookForm) => { if (!bookStylesFree && f !== 'flat') return; setForm(f); save(f, colour); };
+  const pickPattern = (pat: WidgetPattern) => { if (!bookPatternsFree && pat !== 'none') return; setPattern(pat); save(form, colour, pat, patternColour); };
+  const pickPatternColour = (c: string) => { if (!bookPatternsFree) return; setPatternColour(c); save(form, colour, pattern, c); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const dark = luminance(colour) < 0.55;
@@ -1575,18 +1633,19 @@ const BookWidget = ({ roomId, bookId, name, tooltip, defaultColour, state, isDra
       preset={{ iconId: `book-${bookId}`, roomId, applyStyle, getStyle: () => ({ form, colour, pattern, patternColour, __persp: persp.saved }) }}
       sections={[
         { kind: 'patterns', children: (
-          <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
+          <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} allowed={bookPatternsFree ? undefined : ['none']} onPick={pickPattern} />
         ) },
         { kind: 'colors', children: (
           <div className="space-y-5">
-            <ColourSwatches label={t('book.colour')} value={colour} onPick={pickColour} />
-            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} onPick={pickPatternColour} />
+            <ColourSwatches label={t('book.colour')} value={colour} allowed={bookPatternsFree ? undefined : (c) => c.toLowerCase() === defaultColour.toLowerCase()} onPick={pickColour} />
+            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} allowed={bookPatternsFree ? undefined : () => false} onPick={pickPatternColour} />
           </div>
         ) },
         { kind: 'styles', children: (
           <div className="space-y-5">
             <StyleOptions options={(['original', 'flat', 'standing'] as BookForm[]).map(f => ({
               id: f, label: t(`book.form.name.${f}`), selected: form === f, onPick: () => pickForm(f),
+              locked: !bookStylesFree && f !== 'flat',
             }))} />
             <PerspectiveControls persp={persp} idPrefix={`book-${bookId}`} />
           </div>
@@ -1616,6 +1675,15 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
   const [pattern, setPattern] = useState<WidgetPattern>(() => { const v = load(); return WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none'; });
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
   const [showSettings, setShowSettings] = useState(false);
+  const shop = useGameShop();
+  const calPatternsFree = patternsUnlocked(shop, 'calendars');
+  useEffect(() => {
+    if (!calPatternsFree) {
+      if (pattern !== 'none') setPattern('none');
+      if (colour.toLowerCase() !== '#b91c1c') setColour('#b91c1c');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calPatternsFree, pattern, colour]);
   const persp = useWidgetPerspective('calendar', roomId);
   const save = (sh: CalendarShape, c: string, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ shape: sh, colour: c, pattern: pat, patternColour: pc, __persp: persp.saved })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
@@ -1632,10 +1700,10 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
     const next = CALENDAR_CYCLE[(CALENDAR_CYCLE.indexOf(shape) + 1) % CALENDAR_CYCLE.length];
     setShape(next); save(next, colour);
   };
-  const pickColour = (c: string) => { setColour(c); save(shape, c); };
+  const pickColour = (c: string) => { if (!calPatternsFree && c.toLowerCase() !== '#b91c1c') return; setColour(c); save(shape, c); };
   const pickShape = (sh: CalendarShape) => { setShape(sh); save(sh, colour); };
-  const pickPattern = (pat: WidgetPattern) => { setPattern(pat); save(shape, colour, pat, patternColour); };
-  const pickPatternColour = (c: string) => { setPatternColour(c); save(shape, colour, pattern, c); };
+  const pickPattern = (pat: WidgetPattern) => { if (!calPatternsFree && pat !== 'none') return; setPattern(pat); save(shape, colour, pat, patternColour); };
+  const pickPatternColour = (c: string) => { if (!calPatternsFree) return; setPatternColour(c); save(shape, colour, pattern, c); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const dark = luminance(colour) < 0.55;
@@ -1742,12 +1810,12 @@ const CalendarWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouc
       preset={{ iconId: 'calendar', roomId, applyStyle, getStyle: () => ({ shape, colour, pattern, patternColour, __persp: persp.saved }) }}
       sections={[
         { kind: 'patterns', children: (
-          <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
+          <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} allowed={calPatternsFree ? undefined : ['none']} onPick={pickPattern} />
         ) },
         { kind: 'colors', children: (
           <div className="space-y-5">
-            <ColourSwatches label={t('calendar.colour')} value={colour} onPick={pickColour} />
-            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} onPick={pickPatternColour} />
+            <ColourSwatches label={t('calendar.colour')} value={colour} allowed={calPatternsFree ? undefined : (c) => c.toLowerCase() === '#b91c1c'} onPick={pickColour} />
+            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} allowed={calPatternsFree ? undefined : () => false} onPick={pickPatternColour} />
           </div>
         ) },
         { kind: 'styles', children: (
@@ -1832,6 +1900,19 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
   const [matPov, setMatPov] = useState<MatPov>(() => { const v = load(); return MAT_POVS.includes(v.matPov as MatPov) ? v.matPov as MatPov : 'above'; });
   const [matDepth, setMatDepth] = useState<number>(() => { const v = load(); return typeof v.matDepth === 'number' && Number.isFinite(v.matDepth) ? Math.min(100, Math.max(0, Math.round(v.matDepth as number))) : 55; });
   const [showSettings, setShowSettings] = useState(false);
+  const shop = useGameShop();
+  const matStylesFree = stylesUnlocked(shop, 'mats');
+  const matPatternsFree = patternsUnlocked(shop, 'mats');
+  useEffect(() => {
+    if (!matStylesFree && design !== 'quilted') setDesign('quilted');
+    if (!matPatternsFree) {
+      if (!isBrown(colour)) setColour('#7c4a21');
+      if (archPattern !== 'plain') setArchPattern('plain');
+      if (rectPattern !== 'plain') setRectPattern('plain');
+      if (rolledPattern !== 'none') setRolledPattern('none');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matStylesFree, matPatternsFree, design, colour, archPattern, rectPattern, rolledPattern]);
   const save = (d: MatDesign, c: string, cu: boolean, pc: string, pcu: boolean, rp: RolledPattern = rolledPattern, rect: RectPattern = rectPattern, arch: ArchPattern = archPattern, pov: MatPov = matPov, depth: number = matDepth) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, patternColour: pc, patternCustom: pcu, rolledPattern: rp, rectPattern: rect, archPattern: arch, matPov: pov, matDepth: depth })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
     const d = MAT_CYCLE.includes(v.design as MatDesign) ? v.design as MatDesign : 'ornate';
@@ -1847,16 +1928,17 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     save(d, c, v.custom === true, pc, v.patternCustom === true, rp, rect, arch, pov, depth);
   };
   const pickDesign = (next: MatDesign) => {
-    const c = custom ? colour : MAT_DEFAULTS[next];
+    if (!matStylesFree && next !== 'quilted') return;
+    const c = !matPatternsFree ? '#7c4a21' : custom ? colour : MAT_DEFAULTS[next];
     const pc = patternCustom ? patternColour : MAT_PATTERN_DEFAULTS[next];
     setDesign(next); setColour(c); setPatternColour(pc); save(next, c, custom, pc, patternCustom);
   };
-  const cycleDesign = () => pickDesign(MAT_CYCLE[(MAT_CYCLE.indexOf(design) + 1) % MAT_CYCLE.length]);
-  const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true, patternColour, patternCustom); };
-  const pickPatternColour = (c: string) => { setPatternColour(c); setPatternCustom(true); save(design, colour, custom, c, true); };
-  const pickRolledPattern = (rp: RolledPattern) => { setRolledPattern(rp); save(design, colour, custom, patternColour, patternCustom, rp); };
-  const pickRectPattern = (rp: RectPattern) => { setRectPattern(rp); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rp); };
-  const pickArchPattern = (ap: ArchPattern) => { setArchPattern(ap); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, ap); };
+  const cycleDesign = () => { if (matStylesFree) pickDesign(MAT_CYCLE[(MAT_CYCLE.indexOf(design) + 1) % MAT_CYCLE.length]); };
+  const pickColour = (c: string) => { if (!matPatternsFree && !isBrown(c)) return; setColour(c); setCustom(true); save(design, c, true, patternColour, patternCustom); };
+  const pickPatternColour = (c: string) => { if (!matPatternsFree && !isBrown(c)) return; setPatternColour(c); setPatternCustom(true); save(design, colour, custom, c, true); };
+  const pickRolledPattern = (rp: RolledPattern) => { if (!matPatternsFree && rp !== 'none') return; setRolledPattern(rp); save(design, colour, custom, patternColour, patternCustom, rp); };
+  const pickRectPattern = (rp: RectPattern) => { if (!matPatternsFree && rp !== 'plain') return; setRectPattern(rp); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rp); };
+  const pickArchPattern = (ap: ArchPattern) => { if (!matPatternsFree && ap !== 'plain') return; setArchPattern(ap); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, ap); };
   const pickPov = (pov: MatPov) => { setMatPov(pov); save(design, colour, custom, patternColour, patternCustom, rolledPattern, rectPattern, archPattern, pov, matDepth); };
   const pickDepth = (depth: number, pov: MatPov = matPov) => {
     const d = Math.min(100, Math.max(0, Math.round(depth)));
@@ -2351,8 +2433,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     design === 'rolled' ? (
       <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
         {ROLLED_PATTERNS.map(id => (
-          <button key={id} type="button" aria-label={t(`mat.pattern.${id}`)} title={t(`mat.pattern.${id}`)}
-            aria-pressed={rolledPattern === id} onClick={() => pickRolledPattern(id)}
+          <button key={id} type="button" aria-label={t(`mat.pattern.${id}`)} aria-pressed={rolledPattern === id} disabled={!matPatternsFree && id !== 'none'} title={!matPatternsFree && id !== 'none' ? t('game.locked') : undefined} onClick={() => pickRolledPattern(id)}
             className={`flex h-14 flex-col overflow-hidden rounded-md border ${rolledPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
             <span className="block min-h-0 w-full flex-1">{rolledPatternPreview(id)}</span>
             <span className="w-full truncate px-0.5 pb-0.5 text-[10px] leading-tight text-white">{t(`mat.pattern.${id}`)}</span>
@@ -2362,8 +2443,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     ) : design === 'ornate' ? (
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {RECT_PATTERNS.map(id => (
-          <button key={id} type="button" aria-label={t(`mat.pattern.rect.${id}`)} title={t(`mat.pattern.rect.${id}`)}
-            aria-pressed={rectPattern === id} onClick={() => pickRectPattern(id)}
+          <button key={id} type="button" aria-label={t(`mat.pattern.rect.${id}`)} aria-pressed={rectPattern === id} disabled={!matPatternsFree && id !== 'plain'} title={!matPatternsFree && id !== 'plain' ? t('game.locked') : undefined} onClick={() => pickRectPattern(id)}
             className={`flex h-28 flex-col items-center gap-1 overflow-hidden rounded-md border bg-white/5 p-1 ${rectPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
             <span className="block h-20 w-10">{rectMat(id, `mat-rect-prev-${id}`)}</span>
             <span className="line-clamp-2 text-center text-[10px] leading-tight text-white">{t(`mat.pattern.rect.${id}`)}</span>
@@ -2373,8 +2453,7 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
     ) : (
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {ARCH_PATTERNS.map(id => (
-          <button key={id} type="button" aria-label={t(`mat.pattern.arch.${id}`)} title={t(`mat.pattern.arch.${id}`)}
-            aria-pressed={archPattern === id} onClick={() => pickArchPattern(id)}
+          <button key={id} type="button" aria-label={t(`mat.pattern.arch.${id}`)} aria-pressed={archPattern === id} disabled={!matPatternsFree && id !== 'plain'} title={!matPatternsFree && id !== 'plain' ? t('game.locked') : undefined} onClick={() => pickArchPattern(id)}
             className={`flex h-28 flex-col items-center gap-1 overflow-hidden rounded-md border bg-white/5 p-1 ${archPattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
             <span className="block h-20 w-10">{archMat(id, `mat-arch-prev-${id}`)}</span>
             <span className="line-clamp-2 text-center text-[10px] leading-tight text-white">{t(`mat.pattern.arch.${id}`)}</span>
@@ -2385,14 +2464,15 @@ const PrayerMatWidget = ({ roomId, state, isDragging, tooltip, onOpen, onMouseDo
         ) },
         { kind: 'colors', children: (
           <div className="space-y-5">
-            <ColourSwatches label={t('mat.colour.mat')} value={colour} onPick={pickColour} />
-            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} onPick={pickPatternColour} />
+            <ColourSwatches label={t('mat.colour.mat')} value={colour} allowed={matPatternsFree ? undefined : isBrown} onPick={pickColour} />
+            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} allowed={matPatternsFree ? undefined : isBrown} onPick={pickPatternColour} />
           </div>
         ) },
         { kind: 'styles', children: (
           <div className="space-y-5">
             <StyleOptions options={MAT_CYCLE.map(d => ({
               id: d, label: t(`mat.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
+              locked: !matStylesFree && d !== 'quilted',
             }))} />
             {design !== 'rolled' && (
               <div>
@@ -2750,6 +2830,30 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   const [count, setCount] = useState<number>(() => num(loadCount().count));
   const [record, setRecord] = useState<number>(() => Math.max(num(loadCount().record), num(loadCount().count)));
   const [showSettings, setShowSettings] = useState(false);
+  const shop = useGameShop();
+  const dhikrStylesFree = stylesUnlocked(shop, 'dhikr');
+  const dhikrPatternsFree = patternsUnlocked(shop, 'dhikr');
+  // Shop defaults: digital counter (plain pattern, all blue colours)
+  // and beads (plain, silver holder, no tail extras, all green).
+  useEffect(() => {
+    if (!dhikrStylesFree) {
+      if (digitalStyle !== 'colour-buttons') setDigitalStyle('colour-buttons');
+      if (extras !== 'none') setExtras('none');
+      if (holder !== 'silver') setHolder('silver');
+      if (material !== 'shiny') setMaterial('shiny');
+    }
+    if (!dhikrPatternsFree) {
+      if (pattern !== 'plain') setPattern('plain');
+      if (!isGreen(beadsColour)) setBeadsColour('#15803d');
+      if (!isGreen(beadsExtra)) setBeadsExtra('#15803d');
+      if (!isGreen(featherColour)) setFeatherColour('#15803d');
+      if (!isBlue(digitalColour)) setDigitalColour('#1d4ed8');
+      if (!isBlue(digitalExtra)) setDigitalExtra('#06b6d4');
+      if (!isBlue(interfaceColour)) setInterfaceColour('#22d3ee');
+      if (!isBlue(tasselColour)) setTasselColour('#1d4ed8');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dhikrStylesFree, dhikrPatternsFree, digitalStyle, extras, holder, material, pattern, beadsColour, beadsExtra, featherColour, digitalColour, digitalExtra, interfaceColour, tasselColour]);
   const [showExamples, setShowExamples] = useState(false);
   const [showRecord, setShowRecord] = useState(false);
   const persp = useWidgetPerspective('dhikr', roomId);
@@ -2769,18 +2873,21 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
   const pickDesign = (next: DhikrDesign) => { setDesign(next); saveAll({ design: next }); };
   const cycleDesign = () => pickDesign(DHIKR_CYCLE[(DHIKR_CYCLE.indexOf(design) + 1) % DHIKR_CYCLE.length]);
   const pickColour = (c: string) => {
+    if (!dhikrPatternsFree && !(design === 'beads' ? isGreen(c) : isBlue(c))) return;
     if (design === 'beads') { setBeadsColour(c); setCustom(true); saveAll({ beadsColour: c, custom: true }); }
     else { setDigitalColour(c); saveAll({ digitalColour: c }); }
   };
-  const pickPattern = (pat: DhikrPattern) => { setPattern(pat); saveAll({ pattern: pat }); };
-  const pickPatternColour = (c: string) => { setPatternColour(c); saveAll({ patternColour: c }); };
+  const pickPattern = (pat: DhikrPattern) => { if (!dhikrPatternsFree && pat !== 'plain') return; setPattern(pat); saveAll({ pattern: pat }); };
+  const pickPatternColour = (c: string) => { if (!dhikrPatternsFree) return; setPatternColour(c); saveAll({ patternColour: c }); };
   const pickMaterial = (m: DhikrMaterial) => {
+    if (!dhikrStylesFree && m !== 'shiny') return;
     const c = custom ? beadsColour : DHIKR_MATERIAL_DEFAULTS[m];
     const pat = DHIKR_MATERIAL_PATTERNS[m];
     setMaterial(m); setBeadsColour(c); setPattern(pat);
     saveAll({ material: m, beadsColour: c, pattern: pat });
   };
   const pickExtras = (ex: DhikrExtras) => {
+    if (!dhikrStylesFree && ex !== 'none') return;
     const nextPose = dhikrLengthenTail(pose, ex);
     // The tassel in Iman's photo is royal blue: if the feathers /
     // strings / tassel colour is still the untouched default green,
@@ -2790,12 +2897,14 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     setExtras(ex); setPose(nextPose); saveAll({ extras: ex, pose: nextPose, featherColour: fc });
   };
   const pickExtraColour = (c: string) => {
+    if (!dhikrPatternsFree && !(design === 'beads' ? isGreen(c) : isBlue(c))) return;
     if (design === 'beads') { setBeadsExtra(c); saveAll({ beadsExtra: c }); }
     else { setDigitalExtra(c); saveAll({ digitalExtra: c }); }
   };
-  const pickFeatherColour = (c: string) => { setFeatherColour(c); saveAll({ featherColour: c }); };
-  const pickHolder = (h: DhikrHolder) => { setHolder(h); saveAll({ holder: h }); };
+  const pickFeatherColour = (c: string) => { if (!dhikrPatternsFree && !isGreen(c)) return; setFeatherColour(c); saveAll({ featherColour: c }); };
+  const pickHolder = (h: DhikrHolder) => { if (!dhikrStylesFree && h !== 'silver') return; setHolder(h); saveAll({ holder: h }); };
   const pickDigitalStyle = (st: DhikrDigitalStyle) => {
+    if (!dhikrStylesFree && st !== 'colour-buttons') return;
     const d = DHIKR_DIGITAL_DEFAULTS[st];
     // Switching style shows that style's photo colours; colours can
     // then be changed separately in B (body/buttons/interface/tassel).
@@ -2803,8 +2912,8 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
     setInterfaceColour(d.iface); setTasselColour(d.tassel);
     saveAll({ digitalStyle: st, digitalColour: d.colour, digitalExtra: d.extra, interfaceColour: d.iface, tasselColour: d.tassel });
   };
-  const pickInterfaceColour = (c: string) => { setInterfaceColour(c); saveAll({ interfaceColour: c }); };
-  const pickTasselColour = (c: string) => { setTasselColour(c); saveAll({ tasselColour: c }); };
+  const pickInterfaceColour = (c: string) => { if (!dhikrPatternsFree && !isBlue(c)) return; setInterfaceColour(c); saveAll({ interfaceColour: c }); };
+  const pickTasselColour = (c: string) => { if (!dhikrPatternsFree && !isBlue(c)) return; setTasselColour(c); saveAll({ tasselColour: c }); };
   const pickPosePreset = (kind: DhikrPoseKind) => {
     const next = dhikrDefaultPose(kind);
     const nodes = dhikrLengthenTail(next.nodes, extras);
@@ -3889,7 +3998,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
         { kind: 'patterns', children: (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {DHIKR_PATTERNS.map(id => (
-              <button key={id} type="button" aria-label={t(`dhikr.pattern.${id}`)} title={t(`dhikr.pattern.${id}`)}
+              <button key={id} type="button" disabled={!dhikrPatternsFree && id !== 'plain'} aria-label={t(`dhikr.pattern.${id}`)} title={!dhikrPatternsFree && id !== 'plain' ? t('game.locked') : t(`dhikr.pattern.${id}`)}
                 aria-pressed={pattern === id} onClick={() => pickPattern(id)}
                 className={`flex h-20 flex-col items-center gap-1 overflow-hidden rounded-md border bg-white/5 p-1 ${pattern === id ? 'ring-2 ring-white border-white' : 'border-white/40'}`}>
                 <svg viewBox="0 0 48 48" className="h-12 w-12" aria-hidden>
@@ -3908,24 +4017,24 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
             <ColourSwatches label={t(design === 'beads' ? 'dhikr.colour.balls'
               : digitalStyle === 'phone' ? 'dhikr.colour.phone'
               : digitalStyle === 'ring' || digitalStyle === 'ring-plain' ? 'dhikr.colour.ring' : 'dhikr.colour.body')}
-              value={colour} onPick={pickColour} />
-            <ColourSwatches label={t(design === 'beads' ? 'dhikr.colour.extras' : 'dhikr.colour.buttons')} value={extraColour} onPick={pickExtraColour} />
+              value={colour} allowed={dhikrPatternsFree ? undefined : design === 'beads' ? isGreen : isBlue} onPick={pickColour} />
+            <ColourSwatches label={t(design === 'beads' ? 'dhikr.colour.extras' : 'dhikr.colour.buttons')} value={extraColour} allowed={dhikrPatternsFree ? undefined : design === 'beads' ? isGreen : isBlue} onPick={pickExtraColour} />
             {design === 'beads' && (
-              <ColourSwatches label={t('dhikr.colour.feather')} value={featherColour} onPick={pickFeatherColour} />
+              <ColourSwatches label={t('dhikr.colour.feather')} value={featherColour} allowed={dhikrPatternsFree ? undefined : isGreen} onPick={pickFeatherColour} />
             )}
             {design === 'digital' && digitalStyle === 'phone' && (
-              <ColourSwatches label={t('dhikr.colour.interface')} value={interfaceColour} onPick={pickInterfaceColour} />
+              <ColourSwatches label={t('dhikr.colour.interface')} value={interfaceColour} allowed={dhikrPatternsFree ? undefined : isBlue} onPick={pickInterfaceColour} />
             )}
             {design === 'digital' && digitalStyle === 'handheld' && (
-              <ColourSwatches label={t('dhikr.colour.tassel')} value={tasselColour} onPick={pickTasselColour} />
+              <ColourSwatches label={t('dhikr.colour.tassel')} value={tasselColour} allowed={dhikrPatternsFree ? undefined : isBlue} onPick={pickTasselColour} />
             )}
-            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} onPick={pickPatternColour} />
+            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} allowed={dhikrPatternsFree ? undefined : () => false} onPick={pickPatternColour} />
             {design === 'beads' && (
             <div>
               <div className="mb-2 text-sm font-medium text-white">{t('dhikr.holder')}</div>
               <div className="flex gap-2">
                 {(['gold', 'silver'] as DhikrHolder[]).map(h => (
-                  <button key={h} type="button" aria-pressed={holder === h} onClick={() => pickHolder(h)}
+                  <button key={h} type="button" disabled={!dhikrStylesFree && h !== 'silver'} title={!dhikrStylesFree && h !== 'silver' ? t('game.locked') : undefined} aria-pressed={holder === h} onClick={() => pickHolder(h)}
                     className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-sm text-white ${holder === h ? 'border-white bg-white/15 font-semibold ring-1 ring-white' : 'border-white/30 bg-white/5'}`}>
                     <span className="h-6 w-6 rounded-full border border-white/40"
                       style={{ background: h === 'gold' ? 'linear-gradient(135deg,#fde68a,#d4af37 55%,#92600a)' : 'linear-gradient(135deg,#f3f4f6,#c7ccd4 55%,#6b7280)' }} />
@@ -3947,6 +4056,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
                 <div className="mb-2 text-sm font-medium text-white">{t('dhikr.digital.style')}</div>
                 <StyleOptions options={DHIKR_DIGITAL_STYLES.map(st => ({
                   id: st, label: t(`dhikr.digital.${st}`), selected: digitalStyle === st, onPick: () => pickDigitalStyle(st),
+                  locked: !dhikrStylesFree && st !== 'colour-buttons',
                 }))} />
               </div>
             )}
@@ -3955,6 +4065,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
                 <div className="mb-2 text-sm font-medium text-white">{t('dhikr.material')}</div>
                 <StyleOptions options={DHIKR_MATERIALS.map(m => ({
                   id: m, label: t(`dhikr.material.${m}`), selected: material === m, onPick: () => pickMaterial(m),
+                  locked: !dhikrStylesFree && m !== 'shiny',
                 }))} />
               </div>
             )}
@@ -3963,6 +4074,7 @@ const DhikrWidget = ({ roomId, state, isDragging, isOpen, onOpen, onClose, onMou
                 <div className="mb-2 text-sm font-medium text-white">{t('dhikr.extras')}</div>
                 <StyleOptions options={DHIKR_EXTRAS.map(ex => ({
                   id: ex, label: t(`dhikr.extras.${ex}`), selected: extras === ex, onPick: () => pickExtras(ex),
+                  locked: !dhikrStylesFree && ex !== 'none',
                 }))} />
               </div>
             )}
@@ -4065,6 +4177,18 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
   const [pattern, setPattern] = useState<WidgetPattern>(() => { const v = load(); return WIDGET_PATTERNS.includes(v.pattern as WidgetPattern) ? v.pattern as WidgetPattern : 'none'; });
   const [patternColour, setPatternColour] = useState<string>(() => { const v = load(); return /^#[0-9a-f]{6}$/i.test((v.patternColour as string) || '') ? v.patternColour as string : '#f0dfc0'; });
   const [showSettings, setShowSettings] = useState(false);
+  const shop = useGameShop();
+  const soundStylesFree = stylesUnlocked(shop, 'headphones');
+  const soundPatternsFree = patternsUnlocked(shop, 'headphones');
+  const SOUND_FREE: SoundDesign[] = ['earbuds', 'sport', 'wired'];
+  useEffect(() => {
+    if (!soundStylesFree && !SOUND_FREE.includes(design)) setDesign('earbuds');
+    if (!soundPatternsFree) {
+      if (pattern !== 'none') setPattern('none');
+      if (!['#ffffff', '#f5f5f4', '#f2f2f2'].includes(colour.toLowerCase())) setColour('#ffffff');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soundStylesFree, soundPatternsFree, design, pattern, colour]);
   const persp = useWidgetPerspective('sound', roomId);
   const save = (d: SoundDesign, c: string, cu: boolean, pat: WidgetPattern = pattern, pc: string = patternColour) => { try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: cu, pattern: pat, patternColour: pc, __persp: persp.saved })); } catch { /* ignore */ } };
   const applyStyle = (v: WidgetStyle) => {
@@ -4078,20 +4202,22 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
     try { localStorage.setItem(key, JSON.stringify({ design: d, colour: c, custom: v.custom === true, pattern: pat, patternColour: pc, __persp: pp })); } catch { /* ignore */ }
   };
   const pickDesign = (next: SoundDesign) => {
-    const c = custom ? colour : SOUND_DEFAULTS[next];
+    if (!soundStylesFree && !SOUND_FREE.includes(next)) return;
+    const c = !soundPatternsFree ? '#ffffff' : custom ? colour : SOUND_DEFAULTS[next];
     setDesign(next); setColour(c); save(next, c, custom);
   };
-  const cycleDesign = () => pickDesign(SOUND_CYCLE[(SOUND_CYCLE.indexOf(design) + 1) % SOUND_CYCLE.length]);
-  const pickColour = (c: string) => { setColour(c); setCustom(true); save(design, c, true); };
-  const pickPattern = (pat: WidgetPattern) => { setPattern(pat); save(design, colour, custom, pat, patternColour); };
-  const pickPatternColour = (c: string) => { setPatternColour(c); save(design, colour, custom, pattern, c); };
+  const soundCycle = soundStylesFree ? SOUND_CYCLE : SOUND_FREE;
+  const cycleDesign = () => pickDesign(soundCycle[(soundCycle.indexOf(design) + 1) % soundCycle.length] ?? 'earbuds');
+  const pickColour = (c: string) => { if (!soundPatternsFree && !['#ffffff', '#f5f5f4', '#f2f2f2'].includes(c.toLowerCase())) return; setColour(c); setCustom(true); save(design, c, true); };
+  const pickPattern = (pat: WidgetPattern) => { if (!soundPatternsFree && pat !== 'none') return; setPattern(pat); save(design, colour, custom, pat, patternColour); };
+  const pickPatternColour = (c: string) => { if (!soundPatternsFree) return; setPatternColour(c); save(design, colour, custom, pattern, c); };
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const touchStop = (e: React.TouchEvent) => { stop(e); revealControls(e.currentTarget as HTMLElement); };
   const deep = mix(colour, 0, 0.38), darker = mix(colour, 0, 0.55), light = mix(colour, 255, 0.3), pale = mix(colour, 255, 0.55);
   const dark = luminance(colour) < 0.55;
   const detail = dark ? pale : deep;
   const btn = "widget-ctl absolute z-40 w-6 h-6 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/30 flex items-center justify-center cursor-pointer";
-  const nextDesign = SOUND_CYCLE[(SOUND_CYCLE.indexOf(design) + 1) % SOUND_CYCLE.length];
+  const nextDesign = soundCycle[(soundCycle.indexOf(design) + 1) % soundCycle.length] ?? 'earbuds';
   const label = t('sound.controls');
 
   const hi = mix(colour, 255, 0.72), mid = mix(colour, 255, 0.12), shade = mix(colour, 0, 0.22);
@@ -4435,18 +4561,19 @@ const SoundWidget = ({ roomId, state, isDragging, onOpen, onMouseDown, onTouchSt
       preset={{ iconId: 'sound', roomId, applyStyle, getStyle: () => ({ design, colour, custom, pattern, patternColour, __persp: persp.saved }) }}
       sections={[
         { kind: 'patterns', children: (
-          <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} onPick={pickPattern} />
+          <PatternOptions value={pattern} baseColour={colour} patternColour={patternColour} allowed={soundPatternsFree ? undefined : ['none']} onPick={pickPattern} />
         ) },
         { kind: 'colors', children: (
           <div className="space-y-5">
-            <ColourSwatches label={t('sound.colour')} value={colour} onPick={pickColour} />
-            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} onPick={pickPatternColour} />
+            <ColourSwatches label={t('sound.colour')} value={colour} allowed={soundPatternsFree ? undefined : (c) => ['#ffffff', '#f5f5f4', '#f2f2f2'].includes(c.toLowerCase())} onPick={pickColour} />
+            <ColourSwatches label={t('mat.colour.pattern')} value={patternColour} allowed={soundPatternsFree ? undefined : () => false} onPick={pickPatternColour} />
           </div>
         ) },
         { kind: 'styles', children: (
           <div className="space-y-5">
             <StyleOptions options={SOUND_CYCLE.map(d => ({
               id: d, label: t(`sound.design.${d}`), selected: design === d, onPick: () => pickDesign(d),
+              locked: !soundStylesFree && !SOUND_FREE.includes(d),
             }))} />
             <PerspectiveControls persp={persp} idPrefix="sound" />
           </div>

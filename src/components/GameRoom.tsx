@@ -1,0 +1,189 @@
+import { useMemo, useState } from 'react';
+import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Gamepad2, Headphones, Layers, Palette, Store, Trophy } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useTranslation } from '@/contexts/TranslationContext';
+import { SHOP_ITEMS, buyShopItem, setRepresentedCountry, useGameShop, type ShopCategory } from '@/lib/gameShop';
+
+// Gaming Room overlay (Iman, 2026-12-31): no room icons in here, only
+// the top settings toolbar. Title in the green-marked area, 8 equal
+// game windows (4 + 4) between the two trees, store bottom-left,
+// trophy/records bottom-right, points in a white rectangle between
+// the clouds.
+const CATEGORY_ICON: Record<ShopCategory, typeof BookOpen> = {
+  books: BookOpen, clocks: Clock3, mats: Layers,
+  headphones: Headphones, dhikr: Gamepad2, calendars: CalendarDays,
+};
+
+const countryCodes = (): string[] => {
+  try {
+    const supported = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] })
+      .supportedValuesOf?.('region') ?? [];
+    const codes = supported.filter(c => /^[A-Z]{2}$/.test(c));
+    if (codes.length > 50) return codes;
+  } catch { /* fall through */ }
+  return ['BE', 'FR', 'ES', 'NL', 'DE', 'GB', 'US', 'TR', 'MA', 'DZ', 'TN', 'EG', 'SA', 'AE', 'PK', 'IN', 'ID', 'MY', 'RU', 'UA', 'PL', 'IT', 'PT', 'SE', 'NO', 'DK', 'FI', 'AT', 'CH', 'CA', 'AU', 'JP', 'KR', 'CN', 'BR', 'MX', 'AR', 'ZA', 'NG', 'KE', 'IQ', 'IR', 'AF', 'BD', 'UZ', 'KZ', 'AZ', 'GE', 'AM', 'AL', 'BA', 'XK', 'ME', 'MK', 'RS', 'HR', 'SI', 'SK', 'CZ', 'HU', 'RO', 'BG', 'GR', 'IE', 'IS', 'LU', 'MT', 'CY', 'EE', 'LV', 'LT'];
+};
+
+export const GameRoomOverlay = () => {
+  const { t, language } = useTranslation();
+  const shop = useGameShop();
+  const [showShop, setShowShop] = useState(false);
+  const [shopPage, setShopPage] = useState(0);
+  const [showRecords, setShowRecords] = useState(false);
+  const [changingCountry, setChangingCountry] = useState(false);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+
+  const countries = useMemo(() => {
+    let names: Intl.DisplayNames | null = null;
+    try { names = new Intl.DisplayNames([language], { type: 'region' }); } catch { names = null; }
+    return countryCodes()
+      .map(code => ({ code, name: names?.of(code) ?? code }))
+      .sort((a, b) => a.name.localeCompare(b.name, language));
+  }, [language]);
+  const countryName = (code: string) => countries.find(c => c.code === code)?.name ?? code;
+  // Ranking: most players first (501 France vs 502 Spain -> Spain on
+  // top), then points. Until the games + shared backend exist this is
+  // this player's own entry; the sort is the real rule.
+  const ranking = shop.country
+    ? [{ code: shop.country, players: 1, points: shop.earned }]
+      .sort((a, b) => b.players - a.players || b.points - a.points).slice(0, 50)
+    : [];
+  const pageItems = SHOP_ITEMS.slice(shopPage * 6, shopPage * 6 + 6);
+
+  return (
+    <div className="absolute inset-0 z-40 pointer-events-none select-none">
+      {/* Points, white rectangle between the clouds */}
+      <div className="absolute left-1/2 top-[max(8.75rem,7.5%)] lg:top-[7.5%] -translate-x-1/2 rounded-md border-2 border-black/70 bg-white px-4 py-1 text-base font-black text-black shadow sm:text-xl">
+        {shop.points} {t('game.pts')}
+      </div>
+      {/* Title (green-marked area) */}
+      <h1 className="absolute left-1/2 top-[max(11.5rem,15%)] lg:top-[15%] w-[min(62vw,44rem)] -translate-x-1/2 text-center text-3xl font-black uppercase tracking-wide text-yellow-300 drop-shadow-[0_3px_0_rgba(0,0,0,0.65)] sm:text-5xl lg:text-6xl"
+        style={{ fontFamily: 'ui-monospace, monospace' }}>
+        {t('game.title')}
+      </h1>
+      {/* 8 equal game windows: 4 on top, 4 under, same size/height and
+          the same distances between them and to the trees. */}
+      <div className="absolute bottom-[15%] left-[16%] right-[16%] top-[max(16rem,29%)] sm:left-[13%] sm:right-[13%] lg:top-[29%] grid grid-cols-4 grid-rows-2 gap-[2.2%]">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} aria-label={`${t('game.window')} ${i + 1}`}
+            className="pointer-events-auto flex items-center justify-center rounded-xl border-4 border-white/80 bg-black/30 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)]">
+            <Gamepad2 className="h-8 w-8 text-white/50 sm:h-12 sm:w-12" aria-hidden />
+          </div>
+        ))}
+      </div>
+      {/* Store (orange, bottom-left) */}
+      <button type="button" onClick={() => { setShopPage(0); setShowShop(true); }}
+        className="pointer-events-auto absolute bottom-[20%] left-[2.5%] flex w-[10%] min-w-11 sm:w-[9%] flex-col items-center gap-1 text-white cursor-pointer">
+        <span className="flex aspect-square w-full items-center justify-center rounded-xl border-4 border-white/80 bg-amber-600/90 shadow">
+          <Store className="h-1/2 w-1/2" aria-hidden />
+        </span>
+        <span className="text-sm font-black lowercase drop-shadow-[0_2px_0_rgba(0,0,0,0.7)] sm:text-lg">{t('game.store')}</span>
+      </button>
+      {/* Trophy / records (yellow, bottom-right) */}
+      <button type="button" onClick={() => setShowRecords(true)}
+        className="pointer-events-auto absolute bottom-[20%] right-[2.5%] flex w-[10%] min-w-11 sm:w-[9%] flex-col items-center gap-1 text-white cursor-pointer">
+        <span className="flex aspect-square w-full items-center justify-center rounded-xl border-4 border-white/80 bg-yellow-500/90 shadow">
+          <Trophy className="h-1/2 w-1/2" aria-hidden />
+        </span>
+        <span className="text-sm font-black lowercase drop-shadow-[0_2px_0_rgba(0,0,0,0.7)] sm:text-lg">{t('game.records')}</span>
+      </button>
+
+      {/* Shop: page 1 styles, page 2 patterns+colours, laid out like
+          the game windows (4 on top, the rest under, equal size). */}
+      <Dialog open={showShop} onOpenChange={setShowShop}>
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-4xl max-h-[92dvh] overflow-y-auto bg-neutral-900 p-4 gap-3 text-white border-white/20"
+          onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-black">
+              {t('game.store')} · {shop.points} {t('game.pts')}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-4 grid-rows-2 gap-3">
+            {pageItems.map(item => {
+              const Icon = CATEGORY_ICON[item.category];
+              const owned = shop.owned.includes(item.id);
+              const afford = shop.points >= item.price;
+              return (
+                <button key={item.id} type="button" disabled={owned}
+                  aria-label={t(`game.shop.${item.id}`)}
+                  onClick={() => { if (afford) buyShopItem(item.id); }}
+                  className={`relative flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border-2 px-2 py-3 text-center ${owned
+                    ? 'border-emerald-400 bg-emerald-400/15 cursor-default'
+                    : afford ? 'border-white/40 bg-white/5 hover:bg-white/15 cursor-pointer'
+                    : 'border-white/20 bg-white/5 opacity-60 cursor-not-allowed'}`}>
+                  {owned && (
+                    <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500 text-white">
+                      <Check className="h-5 w-5" aria-hidden />
+                    </span>
+                  )}
+                  <span className="relative">
+                    <Icon className="h-12 w-12 sm:h-16 sm:w-16" aria-hidden />
+                    {item.kind === 'patterns' && <Palette className="absolute -bottom-2 -right-3 h-6 w-6 text-amber-300" aria-hidden />}
+                  </span>
+                  <span className="text-sm font-bold leading-tight sm:text-base">
+                    {t(`game.shop.${item.id}`)}: {item.price === 0 ? t('game.shop.free') : `${item.price} ${t('game.pts')}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-center gap-4">
+            <button type="button" aria-label={t('game.shop.prev')} disabled={shopPage === 0}
+              onClick={() => setShopPage(0)}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-white/5 disabled:opacity-30 cursor-pointer">
+              <ChevronLeft className="h-6 w-6" aria-hidden />
+            </button>
+            <span className="text-base font-bold">{t('game.shop.page')} {shopPage + 1}/2</span>
+            <button type="button" aria-label={t('game.shop.next')} disabled={shopPage === 1}
+              onClick={() => setShopPage(1)}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/40 bg-white/5 disabled:opacity-30 cursor-pointer">
+              <ChevronRight className="h-6 w-6" aria-hidden />
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Records: choose your country first, then top 50 countries. */}
+      <Dialog open={showRecords} onOpenChange={setShowRecords}>
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-lg max-h-[92dvh] overflow-y-auto bg-neutral-900 p-4 gap-3 text-white border-white/20"
+          onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-black">🏆 {t('game.records')}</DialogTitle>
+          </DialogHeader>
+          {!shop.country || changingCountry ? (
+            <div className="space-y-3">
+              <p className="text-center text-base font-semibold">{t('game.records.choose')}</p>
+              <div className="grid max-h-[55dvh] grid-cols-2 gap-2 overflow-y-auto pr-1">
+                {countries.map(c => (
+                  <button key={c.code} type="button"
+                    onClick={() => { setRepresentedCountry(c.code); setChangingCountry(false); }}
+                    className={`min-h-11 rounded-lg border px-2 py-2 text-left text-sm font-medium cursor-pointer ${shop.country === c.code
+                      ? 'border-emerald-300 bg-emerald-300/15' : 'border-white/30 bg-white/5 hover:bg-white/15'}`}>
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="overflow-hidden rounded-xl border border-white/25">
+                {ranking.map((r, i) => (
+                  <div key={r.code} className="flex items-center gap-2 border-b border-white/10 bg-white/5 px-3 py-2.5 text-base last:border-b-0">
+                    <span className="w-10 font-black">{i + 1}.</span>
+                    <span className="min-w-0 flex-1 truncate font-bold">{countryName(r.code)}</span>
+                    <span className="font-semibold">| {r.points} {t('game.pts')} |</span>
+                    <span>{r.players} {t('game.records.players')}</span>
+                  </div>
+                ))}
+              </div>
+              <button type="button" onClick={() => setChangingCountry(true)}
+                className="min-h-11 w-full rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm font-medium cursor-pointer hover:bg-white/15">
+                {t('game.records.change')}: {countryName(shop.country)}
+              </button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};

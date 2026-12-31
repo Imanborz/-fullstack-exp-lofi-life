@@ -13,6 +13,7 @@ import { RoomEffects } from "./RoomEffects";
 import { SoundControls } from "./SoundControls";
 import { AlivePanel, aliveTitle } from "./AlivePanel";
 import { useFavourites } from "@/lib/favourites";
+import { GameRoomOverlay } from "./GameRoom";
 
 interface RoomProps { roomId: string; onBack: () => void; }
 
@@ -345,6 +346,11 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
         <RoomEffects effects={room.effects} roomId={room.id} />
       </div>
 
+      {/* Gaming Room: no room icons (books, calendar, clock, mat,
+          dhikr, sound) — only the top settings toolbar, the title,
+          8 game windows, store and trophy/records. */}
+      {roomId === 'game-room' && <GameRoomOverlay />}
+
       {/* Toolbar at the top; on small screens it fills the whole top
           width in two spread-out rows with big buttons (index.css),
           on desktop it is the compact single row as before. */}
@@ -374,7 +380,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
           </Button>
         </div>
         <div className="flex w-full lg:w-auto flex-wrap justify-between lg:justify-end gap-2 lg:gap-3">
-          <BooksMenu roomId={roomId} infoLabel={t('hadith.books.menu')} />
+          {roomId !== 'game-room' && <BooksMenu roomId={roomId} infoLabel={t('hadith.books.menu')} />}
           <Button variant="secondary" size="sm" data-info-label={t('info.view')}
             aria-label={t('info.view')} aria-pressed={viewInfo}
             className={`bg-card/80 hover:bg-card ${viewInfo ? 'text-red-500' : 'text-card-foreground'}`}
@@ -386,7 +392,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
             onClick={() => { const v = !enabled; setEnabled(v); if (v) setTimeout(() => startRoomSounds(roomId), 0); }}>
             {enabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </Button>
-          <InteractiveControlsMenu roomId={roomId} infoLabel={t('controls.title')} />
+          {roomId !== 'game-room' && <InteractiveControlsMenu roomId={roomId} infoLabel={t('controls.title')} />}
           <Button variant="secondary" size="sm"
             className="bg-card/80 hover:bg-card text-card-foreground" aria-label={t('sound.controls')} data-info-label={t('sound.controls')}
             onClick={() => setShowMixer(true)}>
@@ -409,7 +415,7 @@ export const Room = ({ roomId, onBack }: RoomProps) => {
         </div>
       </div>
 
-      <InteractiveComponents roomId={roomId} pan={pan} />
+      {roomId !== 'game-room' && <InteractiveComponents roomId={roomId} pan={pan} />}
 
       <SoundControls roomId={roomId} isVisible={showMixer} onClose={() => setShowMixer(false)} />
       <AlivePanel isVisible={showAlive} onClose={() => setShowAlive(false)} />

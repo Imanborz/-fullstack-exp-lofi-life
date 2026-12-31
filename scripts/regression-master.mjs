@@ -7,6 +7,9 @@ const ambient = readFileSync(new URL('../src/lib/ambientPlayer.ts', import.meta.
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const roomsTs = readFileSync(new URL('../src/lib/rooms.ts', import.meta.url), 'utf8');
 const i18n = readFileSync(new URL('../src/contexts/TranslationContext.tsx', import.meta.url), 'utf8');
+const roomTsx = readFileSync(new URL('../src/components/Room.tsx', import.meta.url), 'utf8');
+const gameRoom = readFileSync(new URL('../src/components/GameRoom.tsx', import.meta.url), 'utf8');
+const gameShop = readFileSync(new URL('../src/lib/gameShop.ts', import.meta.url), 'utf8');
 // Book stacking: render order extras < Muslim < Bukhari < Qur'an (Qur'an frontmost)
 const bookOrder = ['{EXTRA_BOOKS.map(b => extraBooks[b.widgetId]?.visible', 'bookId="muslim" name=', 'bookId="bukhari" name=', 'bookId="quran" name='].map(s => ic.indexOf(s));
 const checks = [
@@ -40,6 +43,10 @@ const checks = [
   ['book stacking hierarchy Qur\u2019an > Bukhari > Muslim > others', bookOrder.every(i => i > -1) && bookOrder[0] < bookOrder[1] && bookOrder[1] < bookOrder[2] && bookOrder[2] < bookOrder[3]],
   ['game room first in All, pixel games category', roomsTs.indexOf('"id": "game-room"') > -1 && roomsTs.indexOf('"id": "game-room"') < roomsTs.indexOf('"id": "autumn-leaves-room"') && roomsTs.includes("{id:'games',label:'Games'}")],
   ['icon settings fully translated: ru/nl/fr/de dict + MT priority + no hard-coded labels', !ic.includes('TALLY COUNTER') && !ic.includes("label: 'Beautiful adhan'") && ic.includes("t('dhikr.art.tally')") && ic.includes('labelKey') && ['ru','nl','fr','de'].every(l => i18n.split(`\n  ${l}: {`)[1].includes("'mat.pattern.arch.mosque'") && i18n.split(`\n  ${l}: {`)[1].includes("'clock.options'")) && i18n.includes("key.startsWith('widget.') || key.startsWith('mat.')")],
+  ['gaming room hides icons, title + 8 windows + store + trophy', roomTsx.includes("roomId !== 'game-room' && <InteractiveComponents") && gameRoom.includes('grid-cols-4 grid-rows-2') && gameRoom.includes("t('game.title')") && gameRoom.includes("t('game.store')") && gameRoom.includes("t('game.records')")],
+  ['shop pages, prices, check, no-afford no-op, 1000 test points', gameShop.includes('points: 1000') && gameShop.includes('s.points < item.price') && gameRoom.includes('shopPage + 1}/2') && gameRoom.includes('<Check') && gameShop.includes("price: 300") && gameShop.includes("price: 100")],
+  ['records choose country, ranking by players then points', gameRoom.includes('setRepresentedCountry') && gameRoom.includes('b.players - a.players || b.points - a.points') && gameRoom.includes('.slice(0, 50)')],
+  ['icon shop locks with free defaults', ic.includes('CLOCK_FREE_FORMATS') && ic.includes("form !== 'flat'") && ic.includes("design !== 'quilted'") && ic.includes('SOUND_FREE') && ic.includes('dhikrStylesFree') && ic.includes('calPatternsFree') && ic.includes("t('game.locked')")],
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }
