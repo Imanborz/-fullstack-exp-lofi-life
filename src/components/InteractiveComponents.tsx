@@ -972,11 +972,11 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
   const hgPileHalf = 8 + hgElapsed * 24;
   const iconArt = (
     <svg viewBox={format === 'grandfather' ? '0 0 84 168' : format === 'cuckoo' ? '0 0 112 156'
-        : format === 'wrist' ? '0 0 84 156' : format === 'pocket' ? '0 0 156 124'
+        : format === 'wrist' ? '0 0 84 166' : format === 'pocket' ? '0 0 156 124'
         : format === 'digital' ? '0 0 148 92'
         : format === 'hourglass' ? '0 0 100 150' : format === 'alarm' ? '0 0 124 128' : '0 0 124 124'}
       className={format === 'grandfather' ? 'h-[168px] w-[84px]' : format === 'cuckoo' ? 'h-[156px] w-[112px]'
-        : format === 'wrist' ? 'h-[156px] w-[84px]' : format === 'pocket' ? 'h-[124px] w-[156px]'
+        : format === 'wrist' ? 'h-[166px] w-[84px]' : format === 'pocket' ? 'h-[124px] w-[156px]'
         : format === 'digital' ? 'h-[92px] w-[148px]'
         : format === 'hourglass' ? 'h-[150px] w-[100px]' : format === 'alarm' ? 'h-[128px] w-[124px]' : 'h-[124px] w-[124px]'}
       role="img" aria-label={format === 'hourglass' && hourglass
@@ -1038,21 +1038,22 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
       {format === 'wrist' && (<>
         {/* strap with real endings: pointed tip + holes on top, keeper
             loop and a buckle frame with pin at the bottom */}
-        <path d="M29 46 L30 16 Q42 3 54 16 L55 46 Z" fill={body} fillOpacity={bodyOpacity} stroke={bodyDark} strokeWidth="1.4" />
-        <path d="M30 110 L54 110 L55 134 L29 134 Z" fill={body} fillOpacity={bodyOpacity} stroke={bodyDark} strokeWidth="1.4" />
+        <path d="M29 50 L30 16 Q42 3 54 16 L55 50 Z" fill={body} fillOpacity={bodyOpacity} stroke={bodyDark} strokeWidth="1.4" />
+        <path d="M30 106 L54 106 L55 144 L29 144 Z" fill={body} fillOpacity={bodyOpacity} stroke={bodyDark} strokeWidth="1.4" />
         {matFill && (<>
-          <path d="M29 46 L30 16 Q42 3 54 16 L55 46 Z" fill={matFill} />
-          <path d="M30 110 L54 110 L55 134 L29 134 Z" fill={matFill} />
+          <path d="M29 50 L30 16 Q42 3 54 16 L55 50 Z" fill={matFill} />
+          <path d="M30 106 L54 106 L55 144 L29 144 Z" fill={matFill} />
         </>)}
-        <path d="M33 44 L34 18 M51 44 L50 18 M34 112 L33.5 132 M50 112 L50.5 132"
+        <path d="M33 44 L34 18 M51 44 L50 18 M34 112 L33.5 142 M50 112 L50.5 142"
           stroke="rgba(255,240,214,0.75)" strokeWidth="1.5" strokeDasharray="3.4 2.6" fill="none" />
         {[17, 27, 37].map(y => <circle key={y} cx="42" cy={y} r="2.4" fill={bodyDark} />)}
-        <rect x="29" y="116" width="26" height="7" rx="2.5" fill={bodyDark} fillOpacity={bodyOpacity} />
-        <rect x="25" y="132" width="34" height="21" rx="7" fill="none" stroke={accent} strokeWidth="4" />
-        <line x1="42" y1="134" x2="42" y2="148" stroke={accent} strokeWidth="3" strokeLinecap="round" />
-        <circle cx="42" cy="134" r="2.6" fill={accentDark} />
-        <rect x="76" y="70" width="7" height="14" rx="2.5" fill={accent} stroke="rgba(0,0,0,0.3)" />
-        {face(42, 78, 38, 'quarters')}
+        <rect x="29" y="121" width="26" height="7" rx="2.5" fill={bodyDark} fillOpacity={bodyOpacity} />
+        <rect x="25" y="142" width="34" height="21" rx="7" fill="none" stroke={accent} strokeWidth="4" />
+        <line x1="42" y1="144" x2="42" y2="158" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+        <circle cx="42" cy="144" r="2.6" fill={accentDark} />
+        <rect x="70" y="71" width="7" height="14" rx="2.5" fill={accent} stroke="rgba(0,0,0,0.3)" />
+        {/* smaller time circle, like a real wrist watch: case ~2.3x strap width */}
+        {face(42, 78, 30, 'quarters')}
       </>)}
       {format === 'alarm' && (<>
         <path d="M34 34 Q62 6 90 34" fill="none" stroke={accentDark} strokeWidth="4" strokeLinecap="round" />

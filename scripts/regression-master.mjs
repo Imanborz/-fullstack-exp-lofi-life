@@ -27,7 +27,7 @@ const checks = [
   ['clock materials on structure only', ic.includes("'leather' | 'wood' | 'stone' | 'bricks' | 'solid' | 'shiny' | 'glass'") && ic.includes('ClockMaterialDef') && ic.includes('matFill')],
   ['digital time centred, casing + digit colours', ic.includes('<text x="74" y="50"') && ic.includes('fill={digits}')],
   ['pocket chain connected to bow', ic.includes('chain links run from the bow ring')],
-  ['wrist strap buckle + pointed tip endings', ic.includes('buckle frame with pin') && ic.includes('M29 46 L30 16 Q42 3 54 16')],
+  ['wrist strap buckle + pointed tip endings, lower leather longer, smaller time circle', ic.includes('buckle frame with pin') && ic.includes('M29 50 L30 16 Q42 3 54 16') && ic.includes('M30 106 L54 106 L55 144 L29 144') && ic.includes("'0 0 84 166'") && ic.includes("face(42, 78, 30, 'quarters')")],
   ['clock colour/pattern only on rim around face', ic.includes('CLOCK_RIM_NATURAL') && ic.includes('clockPatId') && !ic.includes("borderRadius={format.startsWith('round')")],
   ['clock face dark mode', ic.includes("const faceBg = faceDark ? '#101014' : '#fff8ec'")],
   ['prayer hourglass sand + flip at prayer', ic.includes('hourglass.elapsed') && ic.includes('hourglass-flip') && css.includes('@keyframes hourglass-flip')],
