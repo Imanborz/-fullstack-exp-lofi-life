@@ -48,16 +48,38 @@ export const SIRAT_DEFAULT: SiratState = {
   best: 0, recordPoints: 0, bonus100: false,
   runScore: 0, runState: 'idle', video100Seen: false,
 };
+// Scales (game 2): best/records/bonus are SHARED between easy and
+// hard — the same game only pays each checkpoint once, whichever
+// mode reached it first (Iman, 2026-12-31). The current run is per
+// mode, because hard starts at 0 points (at easy checkpoint-50
+// speed), not at the easy run's checkpoint.
+export type ScalesRunState = 'idle' | 'paused' | 'dead' | 'won';
+export interface ScalesRun { score: number; bad: number; state: ScalesRunState }
+export interface ScalesState {
+  best: number;
+  recordPoints: number;
+  bonus100: boolean;
+  video100Seen: boolean;
+  runEasy: ScalesRun;
+  runHard: ScalesRun;
+}
+export const SCALES_DEFAULT: ScalesState = {
+  best: 0, recordPoints: 0, bonus100: false, video100Seen: false,
+  runEasy: { score: 0, bad: 0, state: 'idle' },
+  runHard: { score: 0, bad: 0, state: 'idle' },
+};
 export interface GameShopState {
   points: number; earned: number; owned: ShopItemId[]; country: string;
   // Easy = the games as built; hard = same games, double speed and
   // double jump allowed. Progress (checkpoints/records) is shared.
   mode: GameMode;
   sirat: SiratState;
+  scales: ScalesState;
 }
 const freshGameShop = (): GameShopState => ({
   points: 0, earned: 0, owned: [], country: '', mode: 'easy',
   sirat: { ...SIRAT_DEFAULT },
+  scales: { ...SCALES_DEFAULT, runEasy: { ...SCALES_DEFAULT.runEasy }, runHard: { ...SCALES_DEFAULT.runHard } },
 });
 // State is stored per epoch. During the test epoch the previous
 // v2 state is carried over so testing continues where it left off;
@@ -72,6 +94,12 @@ const parseGameShop = (raw: string | null): GameShopState | null => {
     if (!v || typeof v.points !== 'number') return null;
     const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.floor(x)) : 0;
     const sr = (v.sirat && typeof v.sirat === 'object') ? v.sirat : {};
+    const sc = (v.scales && typeof v.scales === 'object') ? v.scales : {};
+    const run = (r: unknown): ScalesRun => {
+      const o = (r && typeof r === 'object') ? r as Record<string, unknown> : {};
+      return { score: num(o.score), bad: Math.min(10, num(o.bad)),
+        state: o.state === 'paused' || o.state === 'dead' || o.state === 'won' ? o.state : 'idle' };
+    };
     return { points: Math.max(0, Math.floor(v.points)),
       earned: typeof v.earned === 'number' ? Math.max(0, Math.floor(v.earned)) : Math.max(0, Math.floor(v.points)),
       owned: Array.isArray(v.owned) ? v.owned.filter((id: string) => SHOP_ITEMS.some(i => i.id === id)) : [],
@@ -83,6 +111,12 @@ const parseGameShop = (raw: string | null): GameShopState | null => {
         runScore: num(sr.runScore),
         runState: sr.runState === 'paused' || sr.runState === 'dead' ? sr.runState : 'idle',
         video100Seen: sr.video100Seen === true,
+      },
+      scales: {
+        best: num(sc.best), recordPoints: num(sc.recordPoints),
+        bonus100: sc.bonus100 === true,
+        video100Seen: sc.video100Seen === true,
+        runEasy: run(sc.runEasy), runHard: run(sc.runHard),
       } };
   } catch { return null; }
 };
@@ -178,4 +212,44 @@ export const setSiratRun = (runScore: number, runState: SiratRunState) => {
 export const markSiratVideo100Seen = () => {
   const s = loadGameShop();
   saveGameShop({ ...s, sirat: { ...s.sirat, video100Seen: true } });
+};
+
+// Scales checkpoint reached: pays only checkpoints never reached
+// before in EITHER mode (shared best). Good items give +2, so the
+// gain can be 2 at a time; +300 once for first reaching 100.
+export const recordScalesCheckpoint = (score: number): { gained: number; bonus: boolean } => {
+  const s = loadGameShop();
+  const scales = { ...s.scales };
+  let gained = 0;
+  let bonus = false;
+  if (score > scales.best) {
+    gained = Math.floor(score) - scales.best;
+    scales.best = Math.floor(score);
+    if (scales.best >= 100 && !scales.bonus100) {
+      scales.bonus100 = true;
+      gained += 300;
+      bonus = true;
+    }
+    scales.recordPoints += gained;
+  }
+  saveGameShop({ ...s, points: s.points + gained, earned: s.earned + gained, scales });
+  return { gained, bonus };
+};
+export const setScalesRun = (mode: GameMode, score: number, bad: number, state: ScalesRunState) => {
+  const s = loadGameShop();
+  const run: ScalesRun = {
+    score: Math.max(0, Math.floor(score)),
+    bad: Math.min(10, Math.max(0, Math.floor(bad))),
+    state,
+  };
+  saveGameShop({
+    ...s,
+    scales: mode === 'hard'
+      ? { ...s.scales, runHard: run }
+      : { ...s.scales, runEasy: run },
+  });
+};
+export const markScalesVideo100Seen = () => {
+  const s = loadGameShop();
+  saveGameShop({ ...s, scales: { ...s.scales, video100Seen: true } });
 };

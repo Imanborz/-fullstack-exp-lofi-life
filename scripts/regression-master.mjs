@@ -12,6 +12,7 @@ const gameRoom = readFileSync(new URL('../src/components/GameRoom.tsx', import.m
 const gameShop = readFileSync(new URL('../src/lib/gameShop.ts', import.meta.url), 'utf8');
 const dialogTsx = readFileSync(new URL('../src/components/ui/dialog.tsx', import.meta.url), 'utf8');
 const sirat = readFileSync(new URL('../src/components/SiratGame.tsx', import.meta.url), 'utf8');
+const scales = readFileSync(new URL('../src/components/ScalesGame.tsx', import.meta.url), 'utf8');
 const dhikrPts = readFileSync(new URL('../src/lib/dhikrPoints.ts', import.meta.url), 'utf8');
 const quranAudio = readFileSync(new URL('../src/contexts/QuranAudioContext.tsx', import.meta.url), 'utf8');
 const quranReader = readFileSync(new URL('../src/components/QuranReader.tsx', import.meta.url), 'utf8');
@@ -19,7 +20,7 @@ const quranReader = readFileSync(new URL('../src/components/QuranReader.tsx', im
 // Gaming Room — including any NEW text added later — must go through
 // t() and exist in all hand-written dictionaries (en/ru/nl/fr/de);
 // other languages machine-translate game.* first (rank 0 below).
-const gameKeys = new Set([...(gameRoom + sirat).matchAll(/t\('([^']+)'\)/g)].map(m => m[1]).filter(k => k.includes('.')));
+const gameKeys = new Set([...(gameRoom + sirat + scales).matchAll(/t\('([^']+)'\)/g)].map(m => m[1]).filter(k => k.includes('.')));
 for (const m of gameRoom.matchAll(/nameKey: '([^']+)'/g)) gameKeys.add(m[1]);
 for (const m of gameShop.matchAll(/\{ id: '([^']+)'/g)) gameKeys.add(`game.shop.${m[1]}`);
 for (const k of ['game.locked', 'filter.games', 'room.game-room.name', 'common.close']) gameKeys.add(k);
@@ -78,6 +79,11 @@ const checks = [
   ['sirat thread one long line, nothing under it', sirat.includes('One long thread line only') && !sirat.includes('GROUND + 7')],
   ['test mode epoch: publish reset for everyone', gameShop.includes('export const GAME_TEST_MODE = true') && gameShop.includes("export const GAME_EPOCH = 'test-1'") && gameShop.includes('publish real version') && gameShop.includes("if (GAME_TEST_MODE)") && dhikrPts.includes('dhikr-points-${GAME_EPOCH}') && gameRoom.includes("t('game.test.mode')")],
   ['sirat thumbnail proper football icon', gameRoom.includes('const FootballIcon') && gameRoom.includes('<FootballIcon />') && gameRoom.includes('points="50,33.5 65.7,44.9 59.7,63.3 40.3,63.3 34.3,44.9"') && (gameRoom.match(/<polygon/g) || []).length === 6 && gameRoom.includes('sirat-ball-clip') && !gameRoom.includes('[clip-path:polygon(50%_0,100%_38%,81%_100%,19%_100%,0_38%)]')],
+  ['scales game: good/bad items from dark clouds, basket mouse/finger, catch at basket top', scales.includes("const GOOD: ItemKind[] = ['miswak', 'mat', 'quran', 'beads', 'chicken', 'water']") && scales.includes("const BAD: ItemKind[] = ['whiskey', 'beer', 'cigarette', 'adult', 'music', 'spot', 'virus']") && scales.includes('Dark clouds on top') && scales.includes('onPointerMove={moveBasket}') && scales.includes('prevBottom <= BASKET_TOP + 4 && bottom >= BASKET_TOP') && scales.includes('handles do not count')],
+  ['scales scoring: good +2, bad -1, 10 bad loses, speed every 10 checkpoints', scales.includes('s.score += 2') && scales.includes('s.score = Math.max(0, s.score - 1)') && scales.includes('s.bad >= 10') && scales.includes('Math.floor(speedCheckpoint(score, mode) / 10) * 32')],
+  ['scales win 100: video, continue or restart, +300 once, per-game records', scales.includes('/video/scales-100.mp4') && scales.includes("t('game.scales.continue')") && scales.includes('before < 100 && s.score >= 100') && gameShop.includes('recordScalesCheckpoint') && gameRoom.includes('shop.scales.recordPoints') && gameRoom.includes('<ScalesGame')],
+  ['scales hard: starts 0 points at easy-50 speed, checkpoints pay once across modes', scales.includes("mode === 'hard' ? 50 : 0") && gameShop.includes('runEasy') && gameShop.includes('runHard') && gameShop.includes('only pays each checkpoint once') && scales.includes("t('game.scales.hard.how')")],
+  ['scales death/pause/R like sirat, checkpoint middle top, same big window', scales.includes('spendDhikrPoints(score)') && scales.includes("t('game.sirat.use.checkpoint')") && scales.includes("t('game.sirat.main.page')") && scales.includes("e.key === 'Control'") && scales.includes("setScalesRun(mode, 0, 0, 'idle')") && scales.includes('ctx.roundRect(W / 2 - cpW / 2, 10, cpW, 44, 22)') && (gameRoom.match(/max-w-\[110rem\]/g) || []).length === 2],
   ['icon shop locks with free defaults', ic.includes('CLOCK_FREE_FORMATS') && ic.includes("form !== 'flat'") && ic.includes("design !== 'quilted'") && ic.includes('SOUND_FREE') && ic.includes('dhikrStylesFree') && ic.includes('calPatternsFree') && ic.includes("t('game.locked')")],
 ];
 let fail = 0;

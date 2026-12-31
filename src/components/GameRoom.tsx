@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { useTranslation } from '@/contexts/TranslationContext';
 import { GAME_TEST_MODE, SHOP_ITEMS, buyShopItem, setGameMode, setRepresentedCountry, useGameShop, type GameMode, type ShopCategory } from '@/lib/gameShop';
 import { SiratGame } from './SiratGame';
+import { ScalesGame } from './ScalesGame';
 
 // Gaming Room overlay (Iman, 2026-12-31): no room icons in here, only
 // the top settings toolbar. Title in the green-marked area, 8 equal
@@ -92,6 +93,36 @@ const FootballIcon = () => (
   </svg>
 );
 
+// Golden balance scales for the Scales thumbnail (game 2), like the
+// reference scales in the video: ornate beam, chains, two pans.
+const ScalesIcon = () => (
+  <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-16">
+    <defs>
+      <linearGradient id="scales-gold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#f6d47c" />
+        <stop offset="55%" stopColor="#c9972f" />
+        <stop offset="100%" stopColor="#8a6414" />
+      </linearGradient>
+    </defs>
+    <g fill="url(#scales-gold)" stroke="#7a5510" strokeWidth="1.4">
+      <path d="M50 6 L56 16 L50 24 L44 16 Z" />
+      <path d="M8 22 Q29 12 50 18 Q71 12 92 22 L88 28 Q70 21 50 26 Q30 21 12 28 Z" />
+      <rect x="46.5" y="24" width="7" height="48" rx="3" />
+      <circle cx="50" cy="58" r="6" />
+      <path d="M32 92 Q50 72 68 92 Z" />
+      <rect x="26" y="90" width="48" height="6" rx="3" />
+    </g>
+    <g stroke="#8a6414" strokeWidth="1.6">
+      <path d="M14 27 L4 56 M14 27 L14 58 M14 27 L24 56" fill="none" />
+      <path d="M86 27 L76 56 M86 27 L86 58 M86 27 L96 56" fill="none" />
+    </g>
+    <g fill="url(#scales-gold)" stroke="#7a5510" strokeWidth="1.4">
+      <path d="M0 56 L28 56 Q26 70 14 70 Q2 70 0 56 Z" />
+      <path d="M72 56 L100 56 Q98 70 86 70 Q74 70 72 56 Z" />
+    </g>
+  </svg>
+);
+
 export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const { t, language } = useTranslation();
   const shop = useGameShop();
@@ -100,6 +131,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const [showRecords, setShowRecords] = useState(false);
   const [changingCountry, setChangingCountry] = useState(false);
   const [showSirat, setShowSirat] = useState(false);
+  const [showScales, setShowScales] = useState(false);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   // Numbers follow the chosen language too (digits/grouping).
@@ -133,10 +165,12 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   // Records are per game: Sirat points are its own recordPoints
   // (1 per new checkpoint, +300 once at 100), players = people who
   // played it for this country (local player until a backend exists).
-  const ranking = shop.country
-    ? [{ code: shop.country, players: shop.sirat.best > 0 ? 1 : 0, points: shop.sirat.recordPoints }]
+  const rankingFor = (best: number, recordPoints: number) => shop.country
+    ? [{ code: shop.country, players: best > 0 ? 1 : 0, points: recordPoints }]
       .sort((a, b) => b.players - a.players || b.points - a.points).slice(0, 50)
     : [];
+  const ranking = rankingFor(shop.sirat.best, shop.sirat.recordPoints);
+  const scalesRanking = rankingFor(shop.scales.best, shop.scales.recordPoints);
   const pageItems = SHOP_ITEMS.slice(shopPage * 6, shopPage * 6 + 6);
 
   return (
@@ -172,7 +206,20 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
       {/* 8 equal game windows: 4 on top, 4 under, same size/height and
           the same distances between them and to the trees. */}
       <div className="absolute bottom-[15%] left-[16%] right-[16%] top-[max(18.5rem,31%)] sm:left-[13%] sm:right-[13%] lg:top-[31%] grid grid-cols-4 grid-rows-2 gap-[2.2%]">
-        {Array.from({ length: 8 }, (_, i) => i === 0 ? (
+        {Array.from({ length: 8 }, (_, i) => i === 1 ? (
+          <button key={i} type="button" aria-label={t('game.scales.name')}
+            onClick={() => setShowScales(true)}
+            className="pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 bg-gradient-to-b from-sky-200 to-amber-100 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer">
+            <ScalesIcon />
+            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-800" />
+            <span className="text-sm font-black text-neutral-900 sm:text-lg">{t('game.scales.name')}</span>
+            {shop.scales.best > 0 && (
+              <span className="text-xs font-bold text-neutral-700">
+                {t('game.sirat.best')}: {fmt.format(shop.scales.best)}
+              </span>
+            )}
+          </button>
+        ) : i === 0 ? (
           <button key={i} type="button" aria-label={t('game.sirat.name')}
             onClick={() => setShowSirat(true)}
             className="pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 bg-gradient-to-b from-sky-200 to-amber-100 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer">
@@ -298,6 +345,17 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
                   </div>
                 ))}
               </div>
+              <p className="text-center text-base font-black">{t('game.scales.name')}</p>
+              <div className="overflow-hidden rounded-xl border border-white/25">
+                {scalesRanking.map((r, i) => (
+                  <div key={r.code} className="flex items-center gap-2 border-b border-white/10 bg-white/5 px-3 py-2.5 text-base last:border-b-0">
+                    <span className="w-10 font-black">{fmt.format(i + 1)}.</span>
+                    <span className="min-w-0 flex-1 truncate font-bold">{countryName(r.code)}</span>
+                    <span className="font-semibold">| {fmt.format(r.points)} {t('game.pts')} |</span>
+                    <span>{fmt.format(r.players)} {t('game.records.players')}</span>
+                  </div>
+                ))}
+              </div>
               <button type="button" onClick={() => setChangingCountry(true)}
                 className="min-h-11 w-full rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm font-medium cursor-pointer hover:bg-white/15">
                 {t('game.records.change')}: {countryName(shop.country)}
@@ -320,6 +378,24 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
               mode={shop.mode}
               onClose={() => setShowSirat(false)}
               onMainPage={() => { setShowSirat(false); onMainPage(); }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Scales, game 2. Same window size as Sirat. Closing it
+          auto-pauses; a death popup is still there when you return. */}
+      <Dialog open={showScales} onOpenChange={setShowScales}>
+        <DialogContent className="w-[calc(100vw-0.5rem)] max-w-[110rem] max-h-[97dvh] overflow-y-auto bg-neutral-900 p-2 sm:p-3 gap-2 text-white border-white/20"
+          onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-black">{t('game.scales.name')} · {t(`game.mode.${shop.mode}`)}</DialogTitle>
+          </DialogHeader>
+          {showScales && (
+            <ScalesGame
+              mode={shop.mode}
+              onClose={() => setShowScales(false)}
+              onMainPage={() => { setShowScales(false); onMainPage(); }}
             />
           )}
         </DialogContent>
