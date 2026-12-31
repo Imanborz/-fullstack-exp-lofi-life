@@ -46,6 +46,7 @@ const checks = [
   ['gaming room hides icons, title + 8 windows + store + trophy', roomTsx.includes("roomId !== 'game-room' && <InteractiveComponents") && gameRoom.includes('grid-cols-4 grid-rows-2') && gameRoom.includes("t('game.title')") && gameRoom.includes("t('game.store')") && gameRoom.includes("t('game.records')")],
   ['shop pages, prices, check, no-afford no-op, 1000 test points', gameShop.includes('points: 1000') && gameShop.includes('s.points < item.price') && gameRoom.includes('shopPage + 1}/2') && gameRoom.includes('<Check') && gameShop.includes("price: 300") && gameShop.includes("price: 100")],
   ['records choose country, ranking by players then points', gameRoom.includes('setRepresentedCountry') && gameRoom.includes('b.players - a.players || b.points - a.points') && gameRoom.includes('.slice(0, 50)')],
+  ['records countries include Ingushetia, Chechnya, Dagestan, Georgia', ['RU-IN', 'RU-CE', 'RU-DA'].every(c => gameRoom.includes(`code: '${c}'`)) && gameRoom.includes("codes.includes('GE')") && ['en', 'ru', 'nl', 'fr', 'de'].every(l => (i18n.split(`\n  ${l}: {`)[1] ?? '').includes("'game.records.country.ingushetia'") || (i18n.split(`\n  ${l}: {`)[1] ?? '').includes('"game.records.country.ingushetia"'))],
   ['icon shop locks with free defaults', ic.includes('CLOCK_FREE_FORMATS') && ic.includes("form !== 'flat'") && ic.includes("design !== 'quilted'") && ic.includes('SOUND_FREE') && ic.includes('dhikrStylesFree') && ic.includes('calPatternsFree') && ic.includes("t('game.locked')")],
 ];
 let fail = 0;

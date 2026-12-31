@@ -15,14 +15,27 @@ const CATEGORY_ICON: Record<ShopCategory, typeof BookOpen> = {
 };
 
 const countryCodes = (): string[] => {
+  let codes: string[] = [];
   try {
     const supported = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] })
       .supportedValuesOf?.('region') ?? [];
-    const codes = supported.filter(c => /^[A-Z]{2}$/.test(c));
-    if (codes.length > 50) return codes;
+    codes = supported.filter(c => /^[A-Z]{2}$/.test(c));
   } catch { /* fall through */ }
-  return ['BE', 'FR', 'ES', 'NL', 'DE', 'GB', 'US', 'TR', 'MA', 'DZ', 'TN', 'EG', 'SA', 'AE', 'PK', 'IN', 'ID', 'MY', 'RU', 'UA', 'PL', 'IT', 'PT', 'SE', 'NO', 'DK', 'FI', 'AT', 'CH', 'CA', 'AU', 'JP', 'KR', 'CN', 'BR', 'MX', 'AR', 'ZA', 'NG', 'KE', 'IQ', 'IR', 'AF', 'BD', 'UZ', 'KZ', 'AZ', 'GE', 'AM', 'AL', 'BA', 'XK', 'ME', 'MK', 'RS', 'HR', 'SI', 'SK', 'CZ', 'HU', 'RO', 'BG', 'GR', 'IE', 'IS', 'LU', 'MT', 'CY', 'EE', 'LV', 'LT'];
+  if (codes.length <= 50) {
+    codes = ['BE', 'FR', 'ES', 'NL', 'DE', 'GB', 'US', 'TR', 'MA', 'DZ', 'TN', 'EG', 'SA', 'AE', 'PK', 'IN', 'ID', 'MY', 'RU', 'UA', 'PL', 'IT', 'PT', 'SE', 'NO', 'DK', 'FI', 'AT', 'CH', 'CA', 'AU', 'JP', 'KR', 'CN', 'BR', 'MX', 'AR', 'ZA', 'NG', 'KE', 'IQ', 'IR', 'AF', 'BD', 'UZ', 'KZ', 'AZ', 'GE', 'AM', 'AL', 'BA', 'XK', 'ME', 'MK', 'RS', 'HR', 'SI', 'SK', 'CZ', 'HU', 'RO', 'BG', 'GR', 'IE', 'IS', 'LU', 'MT', 'CY', 'EE', 'LV', 'LT'];
+  }
+  // Georgia must always be representable in records (Iman, 2026-12-31),
+  // even if a browser's region list omits it.
+  return codes.includes('GE') ? codes : [...codes, 'GE'];
 };
+// Ingushetia, Chechnya and Dagestan have no ISO country code, so they
+// are added as extra representable entries (ISO 3166-2 subdivision
+// codes) with names through t() like every other records text.
+const EXTRA_COUNTRIES = [
+  { code: 'RU-IN', nameKey: 'game.records.country.ingushetia' },
+  { code: 'RU-CE', nameKey: 'game.records.country.chechnya' },
+  { code: 'RU-DA', nameKey: 'game.records.country.dagestan' },
+];
 
 export const GameRoomOverlay = () => {
   const { t, language } = useTranslation();
@@ -36,10 +49,11 @@ export const GameRoomOverlay = () => {
   const countries = useMemo(() => {
     let names: Intl.DisplayNames | null = null;
     try { names = new Intl.DisplayNames([language], { type: 'region' }); } catch { names = null; }
-    return countryCodes()
-      .map(code => ({ code, name: names?.of(code) ?? code }))
-      .sort((a, b) => a.name.localeCompare(b.name, language));
-  }, [language]);
+    return [
+      ...countryCodes().map(code => ({ code, name: names?.of(code) ?? code })),
+      ...EXTRA_COUNTRIES.map(c => ({ code: c.code, name: t(c.nameKey) })),
+    ].sort((a, b) => a.name.localeCompare(b.name, language));
+  }, [language, t]);
   const countryName = (code: string) => countries.find(c => c.code === code)?.name ?? code;
   // Ranking: most players first (501 France vs 502 Spain -> Spain on
   // top), then points. Until the games + shared backend exist this is
