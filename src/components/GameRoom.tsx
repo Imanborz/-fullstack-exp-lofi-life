@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Gamepad2, Headphones, Layers, Palette, Store, Trophy } from 'lucide-react';
+import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Gamepad2, Headphones, Layers, Lock, MonitorPlay, Palette, Play, Store, Trophy } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslation } from '@/contexts/TranslationContext';
 import { GAME_TEST_MODE, SHOP_ITEMS, buyShopItem, setGameMode, setRepresentedCountry, useGameShop, type GameMode, type ShopCategory } from '@/lib/gameShop';
@@ -151,6 +151,8 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const [showSirat, setShowSirat] = useState(false);
   const [showScales, setShowScales] = useState(false);
   const [showGrave, setShowGrave] = useState(false);
+  const [showGallery, setShowGallery] = useState(false);
+  const [galleryVideo, setGalleryVideo] = useState<number | null>(null);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   // Numbers follow the chosen language too (digits/grouping).
@@ -192,6 +194,35 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const scalesRanking = rankingFor(shop.scales.best, shop.scales.recordPoints);
   const graveRanking = rankingFor(shop.grave.best, shop.grave.recordPoints);
   const pageItems = SHOP_ITEMS.slice(shopPage * 6, shopPage * 6 + 6);
+  // Gallery (Iman, 2026-12-31): one square per game window. A
+  // game's end video unlocks forever once that game is finished
+  // (checkpoint 100 reached); unfinished/future games stay a
+  // blurry grey square with a clear lock. Clicking an unlocked
+  // square replays that game's checkpoint-100 video.
+  const galleryGames = [
+    {
+      nameKey: 'game.sirat.name', videoKey: 'game.sirat.video',
+      video: '/video/sirat-100.mp4',
+      unlocked: shop.sirat.best >= 100 || shop.sirat.bonus100 || shop.sirat.video100Seen,
+      icon: <FootballIcon />,
+      className: 'bg-gradient-to-b from-sky-200 to-amber-100 text-neutral-900',
+    },
+    {
+      nameKey: 'game.scales.name', videoKey: 'game.scales.video',
+      video: '/video/scales-100.mp4',
+      unlocked: shop.scales.best >= 100 || shop.scales.bonus100 || shop.scales.video100Seen,
+      icon: <ScalesIcon />,
+      className: 'bg-gradient-to-b from-sky-200 to-amber-100 text-neutral-900',
+    },
+    {
+      nameKey: 'game.grave.name', videoKey: 'game.grave.video',
+      video: '/video/grave-100.mp4',
+      unlocked: shop.grave.best >= 100 || shop.grave.bonus100 || shop.grave.video100Seen,
+      icon: <GraveIcon />,
+      className: 'bg-gradient-to-b from-neutral-700 to-neutral-950 text-white',
+    },
+  ];
+  const galleryPlaying = galleryVideo !== null ? galleryGames[galleryVideo] : null;
 
   return (
     <div className="absolute inset-0 z-40 pointer-events-none select-none">
@@ -206,6 +237,17 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
           style={{ fontFamily: 'ui-monospace, monospace' }}>
           {t('game.title')}
         </h1>
+        <div className="relative">
+          {/* Gallery: video-player icon left of easy/hard with space
+              between them; absolute, so the mode toggle does not move. */}
+          <button type="button" aria-label={t('game.gallery')}
+            onClick={() => { setGalleryVideo(null); setShowGallery(true); }}
+            className="pointer-events-auto absolute right-[calc(100%+0.75rem)] top-0 flex w-14 flex-col items-center gap-0.5 text-white cursor-pointer sm:right-[calc(100%+1.25rem)] sm:w-16">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-white/80 bg-black/55 shadow sm:h-11 sm:w-11">
+              <MonitorPlay className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden />
+            </span>
+            <span className="text-xs font-black lowercase leading-none drop-shadow-[0_2px_0_rgba(0,0,0,0.7)] sm:text-sm">{t('game.gallery')}</span>
+          </button>
         <div className="pointer-events-auto flex overflow-hidden rounded-full border-2 border-white/80 bg-black/45 shadow" role="group" aria-label={t('game.mode.easy')}>
           {(['easy', 'hard'] as GameMode[]).map(m => (
             <button key={m} type="button" aria-pressed={shop.mode === m}
@@ -216,6 +258,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
               {t(`game.mode.${m}`)}
             </button>
           ))}
+        </div>
         </div>
         {GAME_TEST_MODE && (
           <span className="rounded-full bg-black/55 px-3 py-0.5 text-xs font-bold text-amber-200 sm:text-sm">
@@ -288,6 +331,63 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
         </span>
         <span className="text-sm font-black lowercase drop-shadow-[0_2px_0_rgba(0,0,0,0.7)] sm:text-lg">{t('game.records')}</span>
       </button>
+
+      {/* Gallery: 8 squares, 4 on top and 4 under. Locked squares
+          are blurry grey with a clear lock; finishing a game puts
+          its symbol on its square and clicking it replays the
+          video that played at the end of that game. */}
+      <Dialog open={showGallery} onOpenChange={(open) => { setShowGallery(open); if (!open) setGalleryVideo(null); }}>
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl max-h-[92dvh] overflow-y-auto bg-neutral-900 p-4 gap-3 text-white border-white/20"
+          onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-black capitalize">
+              {galleryPlaying ? t(galleryPlaying.nameKey) : t('game.gallery')}
+            </DialogTitle>
+          </DialogHeader>
+          {galleryPlaying ? (
+            <div className="flex flex-col items-center gap-3">
+              <video
+                key={galleryPlaying.video}
+                src={galleryPlaying.video}
+                autoPlay
+                controls
+                playsInline
+                aria-label={t(galleryPlaying.videoKey)}
+                className="max-h-[70dvh] w-full rounded-lg bg-black"
+              />
+              <button type="button" onClick={() => setGalleryVideo(null)}
+                className="flex min-h-11 items-center gap-1 rounded-lg border border-white/30 bg-white/5 px-4 py-2 text-base font-bold capitalize cursor-pointer hover:bg-white/15">
+                <ChevronLeft className="h-5 w-5" aria-hidden />
+                {t('game.gallery')}
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-4 grid-rows-2 gap-2 sm:gap-3">
+              {Array.from({ length: 8 }, (_, i) => {
+                const game = galleryGames[i];
+                return game?.unlocked ? (
+                  <button key={i} type="button" aria-label={t(game.nameKey)}
+                    onClick={() => setGalleryVideo(i)}
+                    className={`relative flex aspect-square flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer ${game.className}`}>
+                    {game.icon}
+                    <span className="text-xs font-black sm:text-base">{t(game.nameKey)}</span>
+                    <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white">
+                      <Play className="h-4 w-4" aria-hidden />
+                    </span>
+                  </button>
+                ) : (
+                  <button key={i} type="button" disabled aria-label={t('game.gallery.locked')}
+                    className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border-4 border-white/50 bg-neutral-500 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-not-allowed disabled:opacity-100">
+                    <span aria-hidden className="absolute inset-0 bg-gradient-to-br from-neutral-300 via-neutral-500 to-neutral-700 blur-[3px]" />
+                    <Gamepad2 aria-hidden className="absolute h-14 w-14 text-neutral-200/70 blur-[3px] sm:h-20 sm:w-20" />
+                    <Lock aria-hidden className="relative h-10 w-10 text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.8)] sm:h-14 sm:w-14" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Shop: page 1 styles, page 2 patterns+colours, 3 items on
           top and 3 under on both pages, equal size. */}
