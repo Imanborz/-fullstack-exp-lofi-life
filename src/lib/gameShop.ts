@@ -81,6 +81,9 @@ export interface GraveState {
   best: number;
   recordPoints: number;
   bonus100: boolean;
+  // The grave-questions video plays once, after winning all 10
+  // questions (checkpoint 100), like the other games' videos.
+  video100Seen: boolean;
   solved: number[];
   runQueue: number[];
   runIndex: number;
@@ -88,7 +91,7 @@ export interface GraveState {
   deadReason: 'wrong' | 'time' | '';
 }
 export const GRAVE_DEFAULT: GraveState = {
-  best: 0, recordPoints: 0, bonus100: false, solved: [],
+  best: 0, recordPoints: 0, bonus100: false, video100Seen: false, solved: [],
   runQueue: [], runIndex: 0, runState: 'idle', deadReason: '',
 };
 export interface GameShopState {
@@ -151,6 +154,7 @@ const parseGameShop = (raw: string | null): GameShopState | null => {
       grave: {
         best: num(gr.best), recordPoints: num(gr.recordPoints),
         bonus100: gr.bonus100 === true,
+        video100Seen: gr.video100Seen === true,
         solved: qids(gr.solved),
         runQueue: qids(gr.runQueue),
         runIndex: Math.min(10, num(gr.runIndex)),
@@ -332,4 +336,8 @@ export const setGraveRun = (
       deadReason,
     },
   });
+};
+export const markGraveVideo100Seen = () => {
+  const s = loadGameShop();
+  saveGameShop({ ...s, grave: { ...s.grave, video100Seen: true } });
 };

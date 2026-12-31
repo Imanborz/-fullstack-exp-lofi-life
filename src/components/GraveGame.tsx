@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useTranslation } from '@/contexts/TranslationContext';
 import {
-  loadGameShop, recordGraveCorrect, setGraveRun, useGameShop, type GameMode,
+  loadGameShop, markGraveVideo100Seen, recordGraveCorrect, setGraveRun,
+  useGameShop, type GameMode,
 } from '@/lib/gameShop';
 import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 
@@ -18,11 +19,13 @@ import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 // the bar turns red, and 1 mistake loses (same dhikr-checkpoint /
 // main-page / restart popup as the other games). 3 second countdown
 // before a question appears, then 10 seconds under the question to
-// answer (hard mode: double speed = 5 seconds); timer 0 loses too.
+// answer (hard mode: 7 seconds, Iman 2026-12-31); timer 0 loses too.
 // Checkpoints: +10 for every correct answer, but each question only
 // pays the first time it is ever answered correctly (see gameShop),
 // so re-answering a solved question in a later run adds nothing;
-// all 10 solved = checkpoint 100 and +300 once. No music at all.
+// all 10 solved = checkpoint 100 and +300 once, then the grave
+// questions video plays once and the player chooses restart or end
+// the game. No music at all.
 interface GraveAnswer { key: string; correct?: boolean }
 interface GraveQuestion { id: number; q: string; answers: GraveAnswer[]; explain: string }
 const QUESTIONS: GraveQuestion[] = [
@@ -68,7 +71,7 @@ const shuffle = <T,>(arr: T[]): T[] => {
 // Questions 1-9 random, question 10 always last.
 const newQueue = () => [...shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]), 10];
 
-type Phase = 'ready' | 'countdown' | 'question' | 'explain' | 'paused' | 'dead' | 'won';
+type Phase = 'ready' | 'countdown' | 'question' | 'explain' | 'paused' | 'dead' | 'video' | 'won';
 
 export const GraveGame = ({ mode, onClose, onMainPage }: {
   mode: GameMode;
@@ -83,7 +86,8 @@ export const GraveGame = ({ mode, onClose, onMainPage }: {
     && initial.current.runIndex < 10;
   const [phase, setPhase] = useState<Phase>(() =>
     initial.current.runState === 'dead' && validRun ? 'dead'
-      : initial.current.runState === 'won' ? 'won'
+      : initial.current.runState === 'won'
+        ? (initial.current.video100Seen ? 'won' : 'video')
         : initial.current.runState === 'paused' && validRun ? 'paused'
           : 'ready');
   const [queue, setQueue] = useState<number[]>(
@@ -96,7 +100,7 @@ export const GraveGame = ({ mode, onClose, onMainPage }: {
     initial.current.deadReason === 'time' ? 'time' : 'wrong');
   const [score, setScore] = useState(initial.current.solved.length * 10);
   const [countdown, setCountdown] = useState(3);
-  const answerSeconds = mode === 'hard' ? 5 : 10;
+  const answerSeconds = mode === 'hard' ? 7 : 10;
   const [timeLeft, setTimeLeft] = useState(answerSeconds);
   const pausedFrom = useRef<Phase>('question');
   const timers = useRef<number[]>([]);
@@ -201,7 +205,7 @@ export const GraveGame = ({ mode, onClose, onMainPage }: {
     setPhase('dead');
   }, []);
 
-  // 10 second answer timer under the question (5 in hard mode).
+  // 10 second answer timer under the question (7 in hard mode).
   useEffect(() => {
     if (phase !== 'question' || result) return;
     const deadline = performance.now() + timeLeft * 1000;
@@ -267,8 +271,10 @@ export const GraveGame = ({ mode, onClose, onMainPage }: {
 
   const okExplain = () => {
     if (index >= queue.length - 1) {
+      // All 10 answered: the grave questions video plays once,
+      // then the player chooses restart or end the game.
       setGraveRun(queue, index, 'won');
-      setPhase('won');
+      setPhase(loadGameShop().grave.video100Seen ? 'won' : 'video');
     } else {
       beginCountdown(queue, index + 1);
     }
@@ -394,6 +400,28 @@ export const GraveGame = ({ mode, onClose, onMainPage }: {
           </button>
         </div>
       )}
+      {phase === 'video' && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/80 p-3">
+          <video
+            src="/video/grave-100.mp4"
+            autoPlay
+            controls
+            playsInline
+            aria-label={t('game.grave.video')}
+            className="max-h-full w-full max-w-2xl rounded-lg"
+            onEnded={() => { markGraveVideo100Seen(); setPhase('won'); }}
+          />
+          <button type="button" aria-label={t('common.close')} title={t('common.close')}
+            onClick={(e) => {
+              e.stopPropagation();
+              markGraveVideo100Seen();
+              setPhase('won');
+            }}
+            className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white cursor-pointer">
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+      )}
       {phase === 'won' && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/65 p-3">
           <div className="w-full max-w-lg rounded-2xl bg-neutral-900 p-4 text-center text-white shadow-xl">
@@ -404,14 +432,15 @@ export const GraveGame = ({ mode, onClose, onMainPage }: {
             <p className="mt-1 text-base font-semibold">
               {t('game.sirat.checkpoint')}: {fmt.format(score)}
             </p>
+            {/* After the video: restart the game or end it. */}
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button type="button" onClick={(e) => { e.stopPropagation(); restart(); }}
                 className="min-h-12 rounded-lg bg-emerald-600 px-2 py-2 text-sm font-black text-white cursor-pointer sm:text-base">
                 {t('game.sirat.restart')}
               </button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); onMainPage(); }}
+              <button type="button" onClick={(e) => { e.stopPropagation(); onClose(); }}
                 className="min-h-12 rounded-lg bg-white/15 px-2 py-2 text-sm font-black text-white cursor-pointer sm:text-base">
-                {t('game.sirat.main.page')}
+                {t('game.grave.end')}
               </button>
             </div>
           </div>
