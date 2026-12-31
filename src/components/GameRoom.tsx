@@ -94,52 +94,47 @@ const FootballIcon = () => (
   </svg>
 );
 
-// Golden balance scales for the Scales thumbnail (game 2), like the
-// reference scales in the video: ornate beam, chains, two pans.
+// Wicker basket for the Scales thumbnail (game 2, Iman 2026-12-31:
+// basket icon, not the balance scales): two twisted handles, woven
+// body like the basket in the game/video.
 const ScalesIcon = () => (
   <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-16">
     <defs>
-      <linearGradient id="scales-gold" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#f6d47c" />
-        <stop offset="55%" stopColor="#c9972f" />
-        <stop offset="100%" stopColor="#8a6414" />
+      <linearGradient id="basket-wicker" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#d9a45b" />
+        <stop offset="55%" stopColor="#b57a35" />
+        <stop offset="100%" stopColor="#7c4f1d" />
       </linearGradient>
+      <clipPath id="basket-clip"><path d="M10 38 L90 38 L82 84 Q80 94 68 94 L32 94 Q20 94 18 84 Z" /></clipPath>
     </defs>
-    <g fill="url(#scales-gold)" stroke="#7a5510" strokeWidth="1.4">
-      <path d="M50 6 L56 16 L50 24 L44 16 Z" />
-      <path d="M8 22 Q29 12 50 18 Q71 12 92 22 L88 28 Q70 21 50 26 Q30 21 12 28 Z" />
-      <rect x="46.5" y="24" width="7" height="48" rx="3" />
-      <circle cx="50" cy="58" r="6" />
-      <path d="M32 92 Q50 72 68 92 Z" />
-      <rect x="26" y="90" width="48" height="6" rx="3" />
+    <g fill="none" stroke="#8a5a24" strokeWidth="6" strokeLinecap="round">
+      <path d="M16 40 Q6 12 20 10 Q30 12 26 38" />
+      <path d="M84 40 Q94 12 80 10 Q70 12 74 38" />
     </g>
-    <g stroke="#8a6414" strokeWidth="1.6">
-      <path d="M14 27 L4 56 M14 27 L14 58 M14 27 L24 56" fill="none" />
-      <path d="M86 27 L76 56 M86 27 L86 58 M86 27 L96 56" fill="none" />
+    <path d="M10 38 L90 38 L82 84 Q80 94 68 94 L32 94 Q20 94 18 84 Z" fill="url(#basket-wicker)" stroke="#6b4218" strokeWidth="2.5" />
+    <g clipPath="url(#basket-clip)" stroke="#7c4f1d" strokeWidth="2.4" opacity="0.75">
+      {[48,58,68,78,88].map(y => <path key={y} d={`M6 ${y} Q50 ${y+5} 94 ${y}`} fill="none" />)}
+      {[24,38,50,62,76].map(x => <path key={x} d={`M${x} 36 L${x + (x-50)*0.12} 96`} fill="none" />)}
     </g>
-    <g fill="url(#scales-gold)" stroke="#7a5510" strokeWidth="1.4">
-      <path d="M0 56 L28 56 Q26 70 14 70 Q2 70 0 56 Z" />
-      <path d="M72 56 L100 56 Q98 70 86 70 Q74 70 72 56 Z" />
-    </g>
+    <path d="M8 38 Q50 30 92 38 Q92 46 84 46 L16 46 Q8 46 8 38 Z" fill="#c98d42" stroke="#6b4218" strokeWidth="2.5" />
   </svg>
 );
 
-// Dark tombstone for the Grave thumbnail (game 3).
+// Question mark for the Grave thumbnail (game 3, Iman 2026-12-31:
+// question mark, not a tombstone). Colour follows the window:
+// dark on the white window, white on the dark-mode window.
 const GraveIcon = () => (
-  <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-16">
-    <defs>
-      <linearGradient id="grave-stone" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stopColor="#57534e" />
-        <stop offset="55%" stopColor="#292524" />
-        <stop offset="100%" stopColor="#0c0a09" />
-      </linearGradient>
-    </defs>
-    <path d="M24 92 L24 42 Q24 10 50 10 Q76 10 76 42 L76 92 Z" fill="url(#grave-stone)" stroke="#a8a29e" strokeWidth="3" />
-    <path d="M34 84 L34 44 Q34 20 50 20 Q66 20 66 44 L66 84" fill="none" stroke="#78716c" strokeWidth="2.5" />
-    <path d="M50 34 L50 62 M39 46 L61 46" stroke="#d6d3d1" strokeWidth="5" strokeLinecap="round" />
-    <path d="M12 94 Q28 86 42 93 Q58 85 74 93 Q84 88 90 94 L90 98 L12 98 Z" fill="#365314" />
+  <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 text-neutral-900 drop-shadow-[0_2px_2px_rgba(0,0,0,0.25)] dark:text-white sm:h-16 sm:w-16">
+    <text x="50" y="82" textAnchor="middle" fontSize="88" fontWeight="900"
+      fontFamily="ui-monospace, monospace" fill="currentColor">?</text>
   </svg>
 );
+
+// Game windows + gallery squares (Iman, 2026-12-31): every window
+// colour is white, and in dark mode they are dark like the Grave
+// window was. Gaming Room and gallery view only — the games
+// themselves keep their own colours.
+const GAME_WINDOW_CLASS = 'bg-white text-neutral-900 dark:bg-gradient-to-b dark:from-neutral-700 dark:to-neutral-950 dark:text-white';
 
 export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const { t, language } = useTranslation();
@@ -205,21 +200,21 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
       video: '/video/sirat-100.mp4',
       unlocked: shop.sirat.best >= 100 || shop.sirat.bonus100 || shop.sirat.video100Seen,
       icon: <FootballIcon />,
-      className: 'bg-gradient-to-b from-sky-200 to-amber-100 text-neutral-900',
+      className: GAME_WINDOW_CLASS,
     },
     {
       nameKey: 'game.scales.name', videoKey: 'game.scales.video',
       video: '/video/scales-100.mp4',
       unlocked: shop.scales.best >= 100 || shop.scales.bonus100 || shop.scales.video100Seen,
       icon: <ScalesIcon />,
-      className: 'bg-gradient-to-b from-sky-200 to-amber-100 text-neutral-900',
+      className: GAME_WINDOW_CLASS,
     },
     {
       nameKey: 'game.grave.name', videoKey: 'game.grave.video',
       video: '/video/grave-100.mp4',
       unlocked: shop.grave.best >= 100 || shop.grave.bonus100 || shop.grave.video100Seen,
       icon: <GraveIcon />,
-      className: 'bg-gradient-to-b from-neutral-700 to-neutral-950 text-white',
+      className: GAME_WINDOW_CLASS,
     },
   ];
   const galleryPlaying = galleryVideo !== null ? galleryGames[galleryVideo] : null;
@@ -272,12 +267,12 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
         {Array.from({ length: 8 }, (_, i) => i === 2 ? (
           <button key={i} type="button" aria-label={t('game.grave.name')}
             onClick={() => setShowGrave(true)}
-            className="pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 bg-gradient-to-b from-neutral-700 to-neutral-950 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer">
+            className={`pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 ${GAME_WINDOW_CLASS} shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer`}>
             <GraveIcon />
-            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-300" />
-            <span className="text-sm font-black text-white sm:text-lg">{t('game.grave.name')}</span>
+            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-800 dark:bg-neutral-300" />
+            <span className="text-sm font-black sm:text-lg">{t('game.grave.name')}</span>
             {shop.grave.best > 0 && (
-              <span className="text-xs font-bold text-neutral-300">
+              <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
                 {t('game.sirat.best')}: {fmt.format(shop.grave.best)}
               </span>
             )}
@@ -285,12 +280,12 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
         ) : i === 1 ? (
           <button key={i} type="button" aria-label={t('game.scales.name')}
             onClick={() => setShowScales(true)}
-            className="pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 bg-gradient-to-b from-sky-200 to-amber-100 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer">
+            className={`pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 ${GAME_WINDOW_CLASS} shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer`}>
             <ScalesIcon />
-            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-800" />
-            <span className="text-sm font-black text-neutral-900 sm:text-lg">{t('game.scales.name')}</span>
+            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-800 dark:bg-neutral-300" />
+            <span className="text-sm font-black sm:text-lg">{t('game.scales.name')}</span>
             {shop.scales.best > 0 && (
-              <span className="text-xs font-bold text-neutral-700">
+              <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
                 {t('game.sirat.best')}: {fmt.format(shop.scales.best)}
               </span>
             )}
@@ -298,20 +293,20 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
         ) : i === 0 ? (
           <button key={i} type="button" aria-label={t('game.sirat.name')}
             onClick={() => setShowSirat(true)}
-            className="pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 bg-gradient-to-b from-sky-200 to-amber-100 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer">
+            className={`pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 ${GAME_WINDOW_CLASS} shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer`}>
             <FootballIcon />
-            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-800" />
-            <span className="text-sm font-black text-neutral-900 sm:text-lg">{t('game.sirat.name')}</span>
+            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-800 dark:bg-neutral-300" />
+            <span className="text-sm font-black sm:text-lg">{t('game.sirat.name')}</span>
             {shop.sirat.best > 0 && (
-              <span className="text-xs font-bold text-neutral-700">
+              <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
                 {t('game.sirat.best')}: {fmt.format(shop.sirat.best)}
               </span>
             )}
           </button>
         ) : (
           <div key={i} aria-label={`${t('game.window')} ${fmt.format(i + 1)}`}
-            className="pointer-events-auto flex items-center justify-center rounded-xl border-4 border-white/80 bg-black/30 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)]">
-            <Gamepad2 className="h-8 w-8 text-white/50 sm:h-12 sm:w-12" aria-hidden />
+            className={`pointer-events-auto flex items-center justify-center rounded-xl border-4 border-white/80 ${GAME_WINDOW_CLASS} shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)]`}>
+            <Gamepad2 className="h-8 w-8 text-neutral-400 dark:text-white/50 sm:h-12 sm:w-12" aria-hidden />
           </div>
         ))}
       </div>
@@ -377,10 +372,10 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
                   </button>
                 ) : (
                   <button key={i} type="button" disabled aria-label={t('game.gallery.locked')}
-                    className="relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border-4 border-white/50 bg-neutral-500 shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-not-allowed disabled:opacity-100">
-                    <span aria-hidden className="absolute inset-0 bg-gradient-to-br from-neutral-300 via-neutral-500 to-neutral-700 blur-[3px]" />
-                    <Gamepad2 aria-hidden className="absolute h-14 w-14 text-neutral-200/70 blur-[3px] sm:h-20 sm:w-20" />
-                    <Lock aria-hidden className="relative h-10 w-10 text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.8)] sm:h-14 sm:w-14" />
+                    className={`relative flex aspect-square items-center justify-center overflow-hidden rounded-xl border-4 border-white/50 ${GAME_WINDOW_CLASS} shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-not-allowed disabled:opacity-100`}>
+                    <span aria-hidden className="absolute inset-0 bg-gradient-to-br from-white via-neutral-200 to-neutral-300 blur-[3px] dark:from-neutral-500 dark:via-neutral-700 dark:to-neutral-900" />
+                    <Gamepad2 aria-hidden className="absolute h-14 w-14 text-neutral-400/70 blur-[3px] dark:text-neutral-200/70 sm:h-20 sm:w-20" />
+                    <Lock aria-hidden className="relative h-10 w-10 text-neutral-800 drop-shadow-[0_2px_3px_rgba(255,255,255,0.8)] dark:text-white dark:drop-shadow-[0_2px_3px_rgba(0,0,0,0.8)] sm:h-14 sm:w-14" />
                   </button>
                 );
               })}
