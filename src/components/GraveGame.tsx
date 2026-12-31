@@ -17,9 +17,10 @@ import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 // Correct: "ding ding ding", the whole bar lights up green, then a
 // small explanation popup with an OK button. Wrong: "womp womp",
 // the bar turns red, and 1 mistake loses (same dhikr-checkpoint /
-// main-page / restart popup as the other games). 3 second countdown
-// before a question appears, then 10 seconds under the question to
-// answer (hard mode: 7 seconds, Iman 2026-12-31); timer 0 loses too.
+// main-page / restart popup as the other games). The first 3-second
+// countdown before a question appears runs at double speed (3, 2, 1
+// in half-second steps, Iman 2026-12-31), then 10 seconds under the
+// question to answer (hard mode: 4 seconds); timer 0 loses too.
 // Checkpoints: +10 for every correct answer, but each question only
 // pays the first time it is ever answered correctly (see gameShop),
 // so re-answering a solved question in a later run adds nothing;
@@ -100,7 +101,7 @@ export const GraveGame = ({ mode, onClose, onMainPage }: {
     initial.current.deadReason === 'time' ? 'time' : 'wrong');
   const [score, setScore] = useState(initial.current.solved.length * 10);
   const [countdown, setCountdown] = useState(3);
-  const answerSeconds = mode === 'hard' ? 7 : 10;
+  const answerSeconds = mode === 'hard' ? 4 : 10;
   const [timeLeft, setTimeLeft] = useState(answerSeconds);
   const pausedFrom = useRef<Phase>('question');
   const timers = useRef<number[]>([]);
@@ -191,11 +192,12 @@ export const GraveGame = ({ mode, onClose, onMainPage }: {
     else beginCountdown(stateRef.current.queue, stateRef.current.index);
   }, [beginCountdown]);
 
-  // 3 second countdown before the question appears.
+  // First 3-second countdown before the question appears, at double
+  // speed: 3, 2, 1 in half-second steps (same pace in hard mode).
   useEffect(() => {
     if (phase !== 'countdown') return;
     if (countdown <= 0) { setTimeLeft(answerSeconds); setPhase('question'); return; }
-    const id = window.setTimeout(() => setCountdown(c => c - 1), 1000);
+    const id = window.setTimeout(() => setCountdown(c => c - 1), 500);
     return () => window.clearTimeout(id);
   }, [phase, countdown, answerSeconds]);
 
@@ -205,7 +207,7 @@ export const GraveGame = ({ mode, onClose, onMainPage }: {
     setPhase('dead');
   }, []);
 
-  // 10 second answer timer under the question (7 in hard mode).
+  // 10 second answer timer under the question (4 in hard mode).
   useEffect(() => {
     if (phase !== 'question' || result) return;
     const deadline = performance.now() + timeLeft * 1000;
