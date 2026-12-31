@@ -974,11 +974,11 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
     <svg viewBox={format === 'grandfather' ? '0 0 84 168' : format === 'cuckoo' ? '0 0 112 156'
         : format === 'wrist' ? '0 0 84 156' : format === 'pocket' ? '0 0 156 124'
         : format === 'digital' ? '0 0 148 92'
-        : format === 'hourglass' ? '0 0 100 156' : format === 'alarm' ? '0 0 124 128' : '0 0 124 124'}
+        : format === 'hourglass' ? '0 0 100 150' : format === 'alarm' ? '0 0 124 128' : '0 0 124 124'}
       className={format === 'grandfather' ? 'h-[168px] w-[84px]' : format === 'cuckoo' ? 'h-[156px] w-[112px]'
         : format === 'wrist' ? 'h-[156px] w-[84px]' : format === 'pocket' ? 'h-[124px] w-[156px]'
         : format === 'digital' ? 'h-[92px] w-[148px]'
-        : format === 'hourglass' ? 'h-[156px] w-[100px]' : format === 'alarm' ? 'h-[128px] w-[124px]' : 'h-[124px] w-[124px]'}
+        : format === 'hourglass' ? 'h-[150px] w-[100px]' : format === 'alarm' ? 'h-[128px] w-[124px]' : 'h-[124px] w-[124px]'}
       role="img" aria-label={format === 'hourglass' && hourglass
         ? `${hourglass.nextName} ${hgLeftLabel}` : timeLabel}>
       <defs>
@@ -1138,12 +1138,6 @@ const ClockWidget = React.memo(({ roomId, position, scale, rotation, isDragging,
           <path d="M26 22 Q26 62 46 74 Q50 76.5 54 74 Q74 62 74 22 Z" fill={`url(#clockGlass-${uid})`} />
           <path d="M26 134 Q26 94 46 82 Q50 79.5 54 82 Q74 94 74 134 Z" fill={`url(#clockGlass-${uid})`} />
         </g>
-      )}
-      {format === 'hourglass' && hourglass && (
-        <text x="50" y="153" textAnchor="middle" fill="#ffffff" fontSize="10.5" fontWeight="700"
-          style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}>
-          {hourglass.nextName} {hgLeftLabel}
-        </text>
       )}
     </svg>
   );

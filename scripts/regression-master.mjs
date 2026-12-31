@@ -31,6 +31,7 @@ const checks = [
   ['clock colour/pattern only on rim around face', ic.includes('CLOCK_RIM_NATURAL') && ic.includes('clockPatId') && !ic.includes("borderRadius={format.startsWith('round')")],
   ['clock face dark mode', ic.includes("const faceBg = faceDark ? '#101014' : '#fff8ec'")],
   ['prayer hourglass sand + flip at prayer', ic.includes('hourglass.elapsed') && ic.includes('hourglass-flip') && css.includes('@keyframes hourglass-flip')],
+  ['hourglass no visible time label under sand', !ic.includes('<text x="50" y="153"') && !ic.includes('{hourglass.nextName} {hgLeftLabel}\n        </text>')],
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }
