@@ -241,7 +241,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
       {/* Sirat, game 1. Closing it auto-pauses; a death popup is
           still there when you come back. */}
       <Dialog open={showSirat} onOpenChange={setShowSirat}>
-        <DialogContent className="w-[calc(100vw-1rem)] max-w-4xl max-h-[92dvh] overflow-y-auto bg-neutral-900 p-3 gap-2 text-white border-white/20"
+        <DialogContent className="w-[calc(100vw-0.5rem)] max-w-[110rem] max-h-[97dvh] overflow-y-auto bg-neutral-900 p-2 sm:p-3 gap-2 text-white border-white/20"
           onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
           <DialogHeader>
             <DialogTitle className="text-center text-xl font-black">{t('game.sirat.name')}</DialogTitle>

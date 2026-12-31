@@ -26,7 +26,7 @@ const GROUND = 300;
 const BALL_X = 150;
 const BALL_R = 22;
 
-type Phase = 'ready' | 'countdown' | 'playing' | 'paused' | 'dying' | 'dead' | 'video';
+type Phase = 'ready' | 'countdown' | 'playing' | 'paused' | 'dying' | 'dead' | 'arriving' | 'video';
 interface Pin { x: number; air: boolean; counted: boolean }
 interface Particle { x: number; y: number; vx: number; vy: number; r: number; dark: boolean }
 
@@ -46,7 +46,6 @@ export const SiratGame = ({ onClose, onMainPage }: {
         : 'ready');
   const [score, setScore] = useState(initial.current.runScore);
   const [countdown, setCountdown] = useState(3);
-  const [best, setBest] = useState(initial.current.best);
   const fmt = (() => {
     try { return new Intl.NumberFormat(language); } catch { return new Intl.NumberFormat('en'); }
   })();
@@ -63,6 +62,14 @@ export const SiratGame = ({ onClose, onMainPage }: {
     groundPins: 0,
     dieAt: 0,
     cliffAt: 0,
+    // World scroll: the ball rolls right while the ground (start
+    // cliff, thread marks, bridge planks) moves left under it.
+    ballX: BALL_X,
+    scroll: 0,
+    startCliff: initial.current.runScore === 0 ? BALL_X + 8 : null as number | null,
+    endCliff: null as number | null,
+    bridge: initial.current.runScore >= 100,
+    arriveAt: 0,
     last: 0,
     raf: 0,
   });
@@ -135,7 +142,28 @@ export const SiratGame = ({ onClose, onMainPage }: {
     g.current.vy = 0;
     g.current.spawnIn = 620;
     g.current.groundPins = 0;
+    g.current.ballX = BALL_X;
+    g.current.scroll = 0;
+    // At checkpoint 0 the ball starts ON the left cliff edge, then
+    // rolls onto the thread as the cliff slides away to the left.
+    g.current.startCliff = fromScore === 0 ? BALL_X + 8 : null;
+    g.current.endCliff = null;
+    g.current.bridge = fromScore >= 100;
     setScore(fromScore);
+    setCountdown(3);
+    setPhase('countdown');
+    fireSound(false);
+  }, [fireSound]);
+
+  const continueAfterCliff = useCallback(() => {
+    const s = g.current;
+    s.pins = [];
+    s.particles = [];
+    s.ballY = GROUND - BALL_R;
+    s.vy = 0;
+    s.spawnIn = 1000;
+    s.bridge = true; // endless brown bridge from here on
+    setScore(s.score);
     setCountdown(3);
     setPhase('countdown');
     fireSound(false);
@@ -217,7 +245,7 @@ export const SiratGame = ({ onClose, onMainPage }: {
     const s = g.current;
     s.dieAt = performance.now();
     s.particles = Array.from({ length: 26 }, (_, i) => ({
-      x: BALL_X, y: s.ballY,
+      x: s.ballX, y: s.ballY,
       vx: (Math.random() - 0.35) * 420,
       vy: -Math.random() * 420 - 60,
       r: 3 + Math.random() * 8,
@@ -340,10 +368,28 @@ export const SiratGame = ({ onClose, onMainPage }: {
         }
         s.rot += (speed * dt) / BALL_R;
         setRolling(s.ballY >= GROUND - BALL_R - 1, s.score);
+        // The ground moves left as fast as the ball rolls: the start
+        // cliff (and later the far cliff) slides away to the left.
+        s.scroll += speed * dt;
+        if (s.startCliff !== null) {
+          s.startCliff -= speed * dt;
+          if (s.startCliff < -280) s.startCliff = null;
+        }
+        if (s.endCliff !== null) {
+          s.endCliff -= speed * dt;
+          if (s.endCliff + 300 < -40) s.endCliff = null;
+        }
+        // After hopping onto the far cliff the ball is right of its
+        // usual spot; once the cliff has slid past, ease back.
+        if (s.bridge && s.ballX > BALL_X
+          && (s.endCliff === null || s.endCliff + 300 < s.ballX)) {
+          s.ballX = Math.max(BALL_X, s.ballX - speed * 0.55 * dt);
+        }
 
         // Spawn pins with Chrome-dino-like random gaps.
         s.spawnIn -= speed * dt;
-        if (s.spawnIn <= 0) {
+        const pinsAhead = s.pins.filter(pn => !pn.counted).length;
+        if (s.spawnIn <= 0 && (s.score >= 100 || s.score + pinsAhead < 100)) {
           const air = s.score >= 3 && Math.random() < 0.28;
           s.pins.push({ x: W + 60, air, counted: false });
           s.spawnIn = (air ? 460 : 350) + Math.random() * 330 + speed * 0.22;
@@ -355,24 +401,44 @@ export const SiratGame = ({ onClose, onMainPage }: {
         // air pin passes over a grounded ball but hits a jumping one.
         for (const pin of s.pins) {
           const hit = pin.air
-            ? BALL_X + BALL_R * 0.8 > pin.x && BALL_X - BALL_R * 0.8 < pin.x + 50
+            ? s.ballX + BALL_R * 0.8 > pin.x && s.ballX - BALL_R * 0.8 < pin.x + 50
               && s.ballY - BALL_R * 0.8 < GROUND - 58 && s.ballY + BALL_R * 0.8 > GROUND - 86
-            : Math.abs(pin.x - BALL_X) < BALL_R * 0.8 + 7
+            : Math.abs(pin.x - s.ballX) < BALL_R * 0.8 + 7
               && s.ballY + BALL_R * 0.85 > GROUND - 46;
           if (hit) { die(); break; }
-          if (!pin.counted && pin.x + (pin.air ? 50 : 13) < BALL_X - BALL_R) {
+          if (!pin.counted && pin.x + (pin.air ? 50 : 13) < s.ballX - BALL_R) {
             pin.counted = true;
             s.score += 1;
             setScore(s.score);
             recordSiratCheckpoint(s.score);
-            setBest(loadGameShop().sirat.best);
-            if (s.score === 100 && !loadGameShop().sirat.video100Seen) {
+            if (s.score === 100) {
+              // Pins stop; the far cliff comes in from the right and
+              // the ball hops onto it, then the video plays (once).
               s.cliffAt = now;
-              setRolling(false);
+              s.arriveAt = now;
+              s.endCliff = W + 60;
               setSiratRun(100, 'paused');
-              setPhase('video');
+              setPhase('arriving');
             }
           }
+        }
+      } else if (s.phase === 'arriving') {
+        const t01 = Math.min(1, (now - s.arriveAt) / 1700);
+        const ease = 1 - Math.pow(1 - t01, 3);
+        s.scroll += speed * dt;
+        s.rot += (speed * dt) / BALL_R;
+        setRolling(t01 < 0.35, s.score);
+        for (const pin of s.pins) pin.x -= speed * dt;
+        s.pins = s.pins.filter(pn => pn.x > -80);
+        s.endCliff = (W + 60) + ((W - 300) - (W + 60)) * ease;
+        s.ballX = BALL_X + ((W - 190) - BALL_X) * ease;
+        const hop = Math.max(0, Math.min(1, (t01 - 0.35) / 0.65));
+        s.ballY = GROUND - BALL_R - Math.sin(hop * Math.PI) * 72;
+        if (t01 >= 1) {
+          s.ballY = GROUND - BALL_R;
+          setRolling(false);
+          if (!loadGameShop().sirat.video100Seen) setPhase('video');
+          else continueAfterCliff();
         }
       } else if (s.phase === 'dying') {
         for (const p of s.particles) {
@@ -391,7 +457,7 @@ export const SiratGame = ({ onClose, onMainPage }: {
       // Clouds (day) / stars (dark).
       ctx.fillStyle = dark ? 'rgba(255,255,255,0.8)' : 'rgba(120,130,140,0.35)';
       for (let i = 0; i < 7; i++) {
-        const cx = ((i * 173 + 60 - (s.phase === 'playing' ? now / 60 : 0)) % (W + 120) + W + 120) % (W + 120) - 60;
+        const cx = ((i * 173 + 60 - s.scroll * 0.25) % (W + 120) + W + 120) % (W + 120) - 60;
         const cy = 34 + (i % 3) * 30;
         if (dark) ctx.fillRect(cx, cy, 3, 3);
         else {
@@ -401,33 +467,66 @@ export const SiratGame = ({ onClose, onMainPage }: {
           ctx.fill();
         }
       }
-      // Start cliff (scrolls away once rolling) and far cliff at 100.
+      // Surface: thin thread until 100, then an endless brown bridge.
+      if (s.bridge) {
+        ctx.fillStyle = '#7c4a21';
+        ctx.fillRect(0, GROUND, W, 18);
+        ctx.fillStyle = '#96602e';
+        ctx.fillRect(0, GROUND, W, 7);
+        ctx.strokeStyle = 'rgba(46,26,10,0.85)';
+        ctx.lineWidth = 3;
+        for (let x = -(s.scroll % 48); x < W; x += 48) {
+          ctx.beginPath(); ctx.moveTo(x, GROUND); ctx.lineTo(x, GROUND + 18); ctx.stroke();
+        }
+        ctx.fillStyle = '#5d3717';
+        ctx.fillRect(0, GROUND + 26, W, 9);
+        for (let x = -(s.scroll % 144); x < W; x += 144) {
+          ctx.fillRect(x, GROUND + 18, 12, H - GROUND - 18);
+          ctx.strokeStyle = '#5d3717';
+          ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.moveTo(x + 6, GROUND + 35); ctx.lineTo(x + 78, H - 6); ctx.stroke();
+        }
+      } else {
+        ctx.strokeStyle = dark ? '#e5e7eb' : '#333333';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(s.startCliff ?? 0, GROUND);
+        ctx.lineTo(s.endCliff ?? W, GROUND);
+        ctx.stroke();
+        // Marks under the thread streaming left show the ground moving.
+        ctx.strokeStyle = dark ? 'rgba(229,231,235,0.45)' : 'rgba(51,51,51,0.4)';
+        for (let x = -(s.scroll % 36); x < W; x += 36) {
+          ctx.beginPath(); ctx.moveTo(x, GROUND + 7); ctx.lineTo(x + 14, GROUND + 7); ctx.stroke();
+        }
+      }
+      // Start cliff: ball begins on its right edge; it slides left away.
       ctx.fillStyle = dark ? '#1f2937' : '#2b2b2b';
-      if (s.score < 2 && s.phase !== 'video') {
+      if (s.startCliff !== null) {
+        const x = s.startCliff;
         ctx.beginPath();
-        ctx.moveTo(0, GROUND);
-        ctx.lineTo(118, GROUND);
-        ctx.lineTo(96, H);
-        ctx.lineTo(0, H);
+        ctx.moveTo(x - 300, GROUND);
+        ctx.lineTo(x, GROUND);
+        ctx.lineTo(x - 34, H);
+        ctx.lineTo(x - 300, H);
         ctx.closePath();
         ctx.fill();
+        ctx.fillStyle = dark ? '#374151' : '#454545';
+        ctx.fillRect(x - 300, GROUND, 300, 7);
       }
-      if (s.phase === 'video') {
+      // Far cliff at 100: arrives from the right, later slides left away.
+      if (s.endCliff !== null) {
+        const x = s.endCliff;
+        ctx.fillStyle = dark ? '#1f2937' : '#2b2b2b';
         ctx.beginPath();
-        ctx.moveTo(W - 150, GROUND);
-        ctx.lineTo(W, GROUND);
-        ctx.lineTo(W, H);
-        ctx.lineTo(W - 128, H);
+        ctx.moveTo(x, GROUND);
+        ctx.lineTo(x + 300, GROUND);
+        ctx.lineTo(x + 300, H);
+        ctx.lineTo(x + 34, H);
         ctx.closePath();
         ctx.fill();
+        ctx.fillStyle = dark ? '#374151' : '#454545';
+        ctx.fillRect(x, GROUND, 300, 7);
       }
-      // The thin thread.
-      ctx.strokeStyle = dark ? '#e5e7eb' : '#333333';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, GROUND);
-      ctx.lineTo(W, GROUND);
-      ctx.stroke();
 
       for (const pin of s.pins) drawPin(pin, dark);
 
@@ -456,19 +555,17 @@ export const SiratGame = ({ onClose, onMainPage }: {
           ctx.strokeStyle = 'rgba(0,0,0,0.4)';
           ctx.stroke();
         }
-      } else if (s.phase === 'video') {
-        // Ball rests on the far cliff while the video pops up.
-        drawBall(W - 82, GROUND - BALL_R, s.rot);
       } else {
-        drawBall(BALL_X, s.ballY, s.rot);
+        // Includes 'video': ball rests on the far cliff (ballX there).
+        drawBall(s.ballX, s.ballY, s.rot);
       }
 
-      // Score / best, Chrome-dino style top-right.
+      // "Checkpoint N" top-right (translated).
       ctx.fillStyle = dark ? '#e5e7eb' : '#444444';
       ctx.font = 'bold 24px ui-monospace, monospace';
       ctx.textAlign = 'right';
       ctx.fillText(
-        `HI ${String(Math.max(best, s.score)).padStart(5, '0')}  ${String(s.score).padStart(5, '0')}`,
+        `${t('game.sirat.checkpoint')} ${s.score}`,
         W - 18, 40,
       );
       ctx.textAlign = 'left';
@@ -479,7 +576,7 @@ export const SiratGame = ({ onClose, onMainPage }: {
     s.raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(s.raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [best, bounceSound, die, setRolling, t]);
+  }, [bounceSound, continueAfterCliff, die, setRolling, t]);
 
   const useCheckpoint = () => {
     // Not enough dhikr points: nothing happens.
@@ -565,13 +662,13 @@ export const SiratGame = ({ onClose, onMainPage }: {
             playsInline
             aria-label={t('game.sirat.video')}
             className="max-h-full w-full max-w-2xl rounded-lg"
-            onEnded={() => { markSiratVideo100Seen(); startCountdown(100); }}
+            onEnded={() => { markSiratVideo100Seen(); continueAfterCliff(); }}
           />
           <button type="button" aria-label={t('common.close')} title={t('common.close')}
             onClick={(e) => {
               e.stopPropagation();
               markSiratVideo100Seen();
-              startCountdown(100);
+              continueAfterCliff();
             }}
             className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white cursor-pointer">
             <X className="h-5 w-5" aria-hidden />
