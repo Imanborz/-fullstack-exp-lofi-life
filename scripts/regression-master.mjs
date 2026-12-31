@@ -5,6 +5,8 @@ const ic = readFileSync(new URL('../src/components/InteractiveComponents.tsx', i
 const rope = readFileSync(new URL('../src/components/ropePhysics.ts', import.meta.url), 'utf8');
 const ambient = readFileSync(new URL('../src/lib/ambientPlayer.ts', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+// Book stacking: render order extras < Muslim < Bukhari < Qur'an (Qur'an frontmost)
+const bookOrder = ['{EXTRA_BOOKS.map(b => extraBooks[b.widgetId]?.visible', 'bookId="muslim" name=', 'bookId="bukhari" name=', 'bookId="quran" name='].map(s => ic.indexOf(s));
 const checks = [
   ['axis-lock threshold >6px', ic.includes('Math.max(Math.abs(dx), Math.abs(dy)) <= 6')],
   ['axis-lock horizontal rotationY only', ic.includes("start.axis === 'x') setAndSave(start.rotX, start.rotY - dx * 0.5)")],
@@ -32,6 +34,7 @@ const checks = [
   ['clock face dark mode', ic.includes("const faceBg = faceDark ? '#101014' : '#fff8ec'")],
   ['prayer hourglass sand + flip at prayer', ic.includes('hourglass.elapsed') && ic.includes('hourglass-flip') && css.includes('@keyframes hourglass-flip')],
   ['hourglass no visible time label under sand', !ic.includes('<text x="50" y="153"') && !ic.includes('{hourglass.nextName} {hgLeftLabel}\n        </text>')],
+  ['book stacking hierarchy Qur\u2019an > Bukhari > Muslim > others', bookOrder.every(i => i > -1) && bookOrder[0] < bookOrder[1] && bookOrder[1] < bookOrder[2] && bookOrder[2] < bookOrder[3]],
 ];
 let fail = 0;
 for (const [name, ok] of checks) { console.log(ok ? 'PASS' : 'FAIL', name); if (!ok) fail++; }

@@ -4980,33 +4980,11 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onResizeMouseDown={resizeMouseDown('prayerMat', prayerMat.scale, prayerMat.rotation)} onResizeTouchStart={resizeTouchStart('prayerMat', prayerMat.scale, prayerMat.rotation)} />
       )}
 
-      {/* Books: Qur'an / Bukhari / Muslim */}
-      {quran.visible && (
-        <BookWidget key={roomId} roomId={roomId} bookId="quran" name="القرآن" tooltip={t('info.quran')} defaultColour="#92400e"
-          state={disp(quran)} isDragging={dragState === 'quran'} playing={quranAudio.isPlaying}
-          onOpen={() => { if (!hasDragged) setShowQuran(true); }}
-          onMouseDown={(e) => handleMouseDown(e, 'quran', quran.position)}
-          onTouchStart={(e) => handleTouchStart(e, 'quran', quran.position)}
-          onResizeMouseDown={resizeMouseDown('quran', quran.scale, quran.rotation)} onResizeTouchStart={resizeTouchStart('quran', quran.scale, quran.rotation)} />
-      )}
-      {bukhariBook.visible && (
-        <BookWidget key={roomId} roomId={roomId} bookId="bukhari" name="البخاري" tooltip={t('component.bukhari.tooltip')} defaultColour="#166534"
-          state={disp(bukhariBook)} isDragging={dragState === 'bukhariBook'}
-          onOpen={() => { if (!hasDragged) setShowBukhariHadith(true); }}
-          onMouseDown={(e) => handleMouseDown(e, 'bukhariBook', bukhariBook.position)}
-          onTouchStart={(e) => handleTouchStart(e, 'bukhariBook', bukhariBook.position)}
-          onResizeMouseDown={resizeMouseDown('bukhariBook', bukhariBook.scale, bukhariBook.rotation)} onResizeTouchStart={resizeTouchStart('bukhariBook', bukhariBook.scale, bukhariBook.rotation)} />
-      )}
-      {muslimBook.visible && (
-        <BookWidget key={roomId} roomId={roomId} bookId="muslim" name="مسلم" tooltip={t('component.muslim.tooltip')} defaultColour="#1e40af"
-          state={disp(muslimBook)} isDragging={dragState === 'muslimBook'}
-          onOpen={() => { if (!hasDragged) setShowMuslimHadith(true); }}
-          onMouseDown={(e) => handleMouseDown(e, 'muslimBook', muslimBook.position)}
-          onTouchStart={(e) => handleTouchStart(e, 'muslimBook', muslimBook.position)}
-          onResizeMouseDown={resizeMouseDown('muslimBook', muslimBook.scale, muslimBook.rotation)} onResizeTouchStart={resizeTouchStart('muslimBook', muslimBook.scale, muslimBook.rotation)} />
-      )}
-
-      {/* Other Seven Books (visible only when selected in settings) */}
+      {/* Book stacking hierarchy (all book widgets share z-30, so render
+          order decides who is in front): other books at the back, then
+          Muslim, then Bukhari, and the Qur'an always in front of every
+          other book. Do not reorder: Qur'an > Bukhari > Muslim > others. */}
+      {/* Other books (visible only when selected in settings) — lowest book layer */}
       {EXTRA_BOOKS.map(b => extraBooks[b.widgetId]?.visible && (
         <BookWidget key={`${roomId}-${b.widgetId}`} roomId={roomId} bookId={b.id} name={b.name} tooltip={b.name} defaultColour={b.colour}
           state={disp(extraBooks[b.widgetId])} isDragging={dragState === b.widgetId}
@@ -5016,6 +4994,31 @@ export const InteractiveComponents = ({ roomId, pan = { x: 0, y: 0 } }: Interact
           onResizeMouseDown={resizeMouseDown(b.widgetId, extraBooks[b.widgetId].scale, extraBooks[b.widgetId].rotation)} onResizeTouchStart={resizeTouchStart(b.widgetId, extraBooks[b.widgetId].scale, extraBooks[b.widgetId].rotation)} />
       ))}
 
+      {muslimBook.visible && (
+        <BookWidget key={`${roomId}-muslim`} roomId={roomId} bookId="muslim" name="مسلم" tooltip={t('component.muslim.tooltip')} defaultColour="#1e40af"
+          state={disp(muslimBook)} isDragging={dragState === 'muslimBook'}
+          onOpen={() => { if (!hasDragged) setShowMuslimHadith(true); }}
+          onMouseDown={(e) => handleMouseDown(e, 'muslimBook', muslimBook.position)}
+          onTouchStart={(e) => handleTouchStart(e, 'muslimBook', muslimBook.position)}
+          onResizeMouseDown={resizeMouseDown('muslimBook', muslimBook.scale, muslimBook.rotation)} onResizeTouchStart={resizeTouchStart('muslimBook', muslimBook.scale, muslimBook.rotation)} />
+      )}
+
+      {bukhariBook.visible && (
+        <BookWidget key={`${roomId}-bukhari`} roomId={roomId} bookId="bukhari" name="البخاري" tooltip={t('component.bukhari.tooltip')} defaultColour="#166534"
+          state={disp(bukhariBook)} isDragging={dragState === 'bukhariBook'}
+          onOpen={() => { if (!hasDragged) setShowBukhariHadith(true); }}
+          onMouseDown={(e) => handleMouseDown(e, 'bukhariBook', bukhariBook.position)}
+          onTouchStart={(e) => handleTouchStart(e, 'bukhariBook', bukhariBook.position)}
+          onResizeMouseDown={resizeMouseDown('bukhariBook', bukhariBook.scale, bukhariBook.rotation)} onResizeTouchStart={resizeTouchStart('bukhariBook', bukhariBook.scale, bukhariBook.rotation)} />
+      )}
+      {quran.visible && (
+        <BookWidget key={`${roomId}-quran`} roomId={roomId} bookId="quran" name="القرآن" tooltip={t('info.quran')} defaultColour="#92400e"
+          state={disp(quran)} isDragging={dragState === 'quran'} playing={quranAudio.isPlaying}
+          onOpen={() => { if (!hasDragged) setShowQuran(true); }}
+          onMouseDown={(e) => handleMouseDown(e, 'quran', quran.position)}
+          onTouchStart={(e) => handleTouchStart(e, 'quran', quran.position)}
+          onResizeMouseDown={resizeMouseDown('quran', quran.scale, quran.rotation)} onResizeTouchStart={resizeTouchStart('quran', quran.scale, quran.rotation)} />
+      )}
       {/* Sound Controls Component */}
       {soundControls.visible && (
         <SoundWidget key={roomId} roomId={roomId}
