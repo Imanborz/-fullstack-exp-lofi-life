@@ -256,8 +256,8 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
         <span className="text-sm font-black lowercase drop-shadow-[0_2px_0_rgba(0,0,0,0.7)] sm:text-lg">{t('game.records')}</span>
       </button>
 
-      {/* Shop: page 1 styles, page 2 patterns+colours, laid out like
-          the game windows (4 on top, the rest under, equal size). */}
+      {/* Shop: page 1 styles, page 2 patterns+colours, 3 items on
+          top and 3 under on both pages, equal size. */}
       <Dialog open={showShop} onOpenChange={setShowShop}>
         <DialogContent className="w-[calc(100vw-1rem)] max-w-4xl max-h-[92dvh] overflow-y-auto bg-neutral-900 p-4 gap-3 text-white border-white/20"
           onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
@@ -266,7 +266,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
               {t('game.store')} · {fmt.format(shop.points)} {t('game.pts')}
             </DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-4 grid-rows-2 gap-3">
+          <div className="grid grid-cols-3 grid-rows-2 gap-3">
             {pageItems.map(item => {
               const Icon = CATEGORY_ICON[item.category];
               const owned = shop.owned.includes(item.id);
