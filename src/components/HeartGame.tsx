@@ -7,7 +7,7 @@ import {
 } from '@/lib/gameShop';
 import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 
-// Heart (Iman, 2026-12-31), game 4: Bubble Trouble style. The player
+// Character (renamed from Heart by Iman, 2027-01-01), game 4: Bubble Trouble style. The player
 // is a red heart on sandy ground under a light-blue sky (no clouds),
 // moving left/right with Q/A and D. The bow constantly follows the
 // mouse; left-click fires an arrow at the mouse with a small fast

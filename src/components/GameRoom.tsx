@@ -131,7 +131,7 @@ const GraveIcon = () => (
   </svg>
 );
 
-// Red heart for the Heart thumbnail (game 4, Iman 2026-12-31),
+// Red heart for the Character thumbnail (game 4, Iman 2026-12-31),
 // glossy like the reference heart.
 const HeartIcon = () => (
   <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-16">
@@ -603,7 +603,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
         </DialogContent>
       </Dialog>
 
-      {/* Heart, game 4. Same big window as the other games. Closing
+      {/* Character, game 4. Same big window as the other games. Closing
           it auto-pauses; a death popup is still there on return. */}
       <Dialog open={showHeart} onOpenChange={setShowHeart}>
         <DialogContent className="w-[calc(100vw-0.5rem)] max-w-[110rem] max-h-[97dvh] overflow-y-auto bg-neutral-900 p-2 sm:p-3 gap-2 text-white border-white/20"
