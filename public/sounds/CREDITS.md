@@ -166,5 +166,6 @@ each trimmed to the segment he specified; no music in the game).
 | File | Recording | Source | License | Edit / playback |
 |---|---|---|---|---|
 | `knowledge-woosh.mp3` | Swing Woosh — Jofae | https://freesound.org/people/Jofae/sounds/389590/ | CC0 1.0 | pick #1, first half; eating an Arabic letter |
-| `knowledge-rah.mp3` | Food-and-drink, ingredients, peanut, shell, open, crack, snap — Oldome | https://freesound.org/people/Oldome/sounds/854633/ | CC0 1.0 | break pick #3, first half, looped during the 5-second superpower |
+| `knowledge-eat-rah.mp3` | Mud Splat — Breviceps | https://freesound.org/people/Breviceps/sounds/445109/ | CC0 1.0 | blop pick #3, first half; rah sound when eating an object |
+| `knowledge-super-loop.mp3` | Food-and-drink, ingredients, peanut, shell, open, crack, snap — Oldome | https://freesound.org/people/Oldome/sounds/854633/ | CC0 1.0 | break pick #3, first half, looped during the 5-second superpower |
 | `knowledge-blop.mp3` | Blop_Mouth.wav — zazz.sound.design | https://freesound.org/people/zazz.sound.design/sounds/360303/ | CC0 1.0 | pick #2, first half; an object eats the book |

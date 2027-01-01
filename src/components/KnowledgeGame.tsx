@@ -29,10 +29,11 @@ import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 // Restart choice restarts at 0 checkpoints like the other games.
 // Controls: W/Z up, A/Q left, S down, D right (arrows and swipe
 // too); hitting a wall does nothing. 3-second countdown before the
-// game starts again. Sounds are Iman's picks: woosh 1 first half
-// when eating a letter, rah = break 3 first half looped during the
-// superpower, blop 2 first half when an object eats the book. No
-// music.
+// game starts again. Sounds are Iman's picks, kept separate:
+// woosh 1 first half when eating a letter, rah = blop 3 first half
+// when eating an object, break 3 first half looped during the
+// 5-second superpower, blop 2 first half when an object eats the
+// book. No music.
 const COLS = 21;
 const ROWS = 22;
 const TILE = 28;
@@ -176,12 +177,13 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
   });
   g.current.phase = phase;
 
-  // Iman's chosen recordings: woosh 1 first half (eat a letter),
-  // rah = break 3 first half, looped during the superpower, blop 2
-  // first half (an object eats the book). No music, no other sounds.
+  // Iman's chosen recordings, separate sounds: woosh 1 first half
+  // (eat a letter), rah = blop 3 first half (eat an object),
+  // break 3 first half looped during the superpower, blop 2 first
+  // half (an object eats the book). No music, no other sounds.
   const sounds = useRef<Record<string, HTMLAudioElement>>({});
-  const rahLoop = useRef<HTMLAudioElement | null>(null);
-  const playSound = useCallback((name: 'woosh' | 'blop', volume = 0.85) => {
+  const superLoop = useRef<HTMLAudioElement | null>(null);
+  const playSound = useCallback((name: 'woosh' | 'eat-rah' | 'blop', volume = 0.85) => {
     try {
       const base = sounds.current[name] ?? new Audio(`/sounds/knowledge-${name}.mp3`);
       sounds.current[name] = base;
@@ -190,20 +192,20 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
       void el.play().catch(() => {});
     } catch { /* silent if audio is unavailable */ }
   }, []);
-  const startRahLoop = useCallback(() => {
+  const startSuperLoop = useCallback(() => {
     try {
-      if (!rahLoop.current) {
-        rahLoop.current = new Audio('/sounds/knowledge-rah.mp3');
-        rahLoop.current.loop = true;
-        rahLoop.current.volume = 0.8;
+      if (!superLoop.current) {
+        superLoop.current = new Audio('/sounds/knowledge-super-loop.mp3');
+        superLoop.current.loop = true;
+        superLoop.current.volume = 0.8;
       }
-      void rahLoop.current.play().catch(() => {});
+      void superLoop.current.play().catch(() => {});
     } catch { /* silent if audio is unavailable */ }
   }, []);
-  const stopRahLoop = useCallback(() => {
-    try { rahLoop.current?.pause(); } catch { /* ignore */ }
+  const stopSuperLoop = useCallback(() => {
+    try { superLoop.current?.pause(); } catch { /* ignore */ }
   }, []);
-  useEffect(() => () => stopRahLoop(), [stopRahLoop]);
+  useEffect(() => () => stopSuperLoop(), [stopSuperLoop]);
 
   const persist = useCallback((state: KnowledgeRunState) => {
     const s = g.current;
@@ -259,11 +261,11 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
       state: s.objectsEaten.has(i) ? 'eaten' as const
         : i === 0 ? 'active' as const : 'house' as const,
     }));
-    stopRahLoop();
+    stopSuperLoop();
     // The superpower is over, so any missing letter respawns
     // elsewhere instead of staying gone.
     if (s.letters.some(l => !l.present)) respawnMissingLetters();
-  }, [respawnMissingLetters, stopRahLoop]);
+  }, [respawnMissingLetters, stopSuperLoop]);
   if (g.current.objects.length === 0) resetPositions();
 
   const startCountdown = useCallback(() => {
@@ -287,10 +289,10 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
 
   const pause = useCallback(() => {
     if (g.current.phase !== 'playing' && g.current.phase !== 'countdown') return;
-    stopRahLoop();
+    stopSuperLoop();
     persist('paused');
     setPhase('paused');
-  }, [persist, stopRahLoop]);
+  }, [persist, stopSuperLoop]);
 
   const unpause = useCallback(() => {
     if (g.current.phase !== 'paused') return;
@@ -302,12 +304,12 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
     if (phase !== 'countdown') return;
     if (countdown < 0) {
       setPhase('playing');
-      if (g.current.powerLeft > 0) startRahLoop();
+      if (g.current.powerLeft > 0) startSuperLoop();
       return;
     }
     const id = window.setTimeout(() => setCountdown(c => c - 1), 750);
     return () => window.clearTimeout(id);
-  }, [phase, countdown, startRahLoop]);
+  }, [phase, countdown, startSuperLoop]);
 
   // Leaving the game/room unpaused auto-pauses at the checkpoint.
   useEffect(() => () => {
@@ -349,16 +351,16 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
 
   const die = useCallback(() => {
     playSound('blop', 0.9);
-    stopRahLoop();
+    stopSuperLoop();
     persist('dead');
     setPhase('dead');
-  }, [persist, playSound, stopRahLoop]);
+  }, [persist, playSound, stopSuperLoop]);
 
   const winLevel = useCallback(() => {
-    stopRahLoop();
+    stopSuperLoop();
     persist('won');
     setPhase('won');
-  }, [persist, stopRahLoop]);
+  }, [persist, stopSuperLoop]);
 
   // Main loop + drawing.
   useEffect(() => {
@@ -469,7 +471,7 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
         s.powerLeft -= dt;
         if (s.powerLeft <= 0) {
           s.powerLeft = 0;
-          stopRahLoop();
+          stopSuperLoop();
           respawnMissingLetters();
           persist('paused');
         }
@@ -491,14 +493,14 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
           persist('paused');
         }
       });
-      // Arabic letter: 5-second superpower, woosh + looped rah.
+      // Arabic letter: 5-second superpower, woosh + looped break 3.
       for (const letter of s.letters) {
         if (!letter.present) continue;
         if (Math.hypot(s.book.x - (letter.x + 0.5), s.book.y - (letter.y + 0.5)) < 0.55) {
           letter.present = false;
           s.powerLeft = POWER_SECONDS;
           playSound('woosh');
-          startRahLoop();
+          startSuperLoop();
           for (const o of s.objects) {
             if (o.state === 'active') o.dir = REVERSE[o.dir];
           }
@@ -543,6 +545,7 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
         if (Math.hypot(o.x - s.book.x, o.y - s.book.y) >= 0.55) continue;
         if (s.powerLeft > 0) {
           o.state = 'eaten';
+          playSound('eat-rah', 0.9);
           s.objectsEaten.add(i);
           addScore(10);
           s.flashes.push({ x: o.x, y: o.y - 0.6, text: '+10', at: performance.now() });
@@ -800,7 +803,7 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
     s.raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(s.raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [die, mode, persist, playSound, respawnMissingLetters, startRahLoop, stopRahLoop, t, winLevel]);
+  }, [die, mode, persist, playSound, respawnMissingLetters, startSuperLoop, stopSuperLoop, t, winLevel]);
 
   const useCheckpoint = () => {
     // Not enough dhikr points: nothing happens.
