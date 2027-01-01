@@ -7,8 +7,8 @@ import {
 } from '@/lib/gameShop';
 import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 
-// Knowledge (game 5, name assumed by the builder — Iman did not name
-// it yet), Pac-Man style (Iman, 2027-01-01): the yellow Pac-Man is
+// Distraction (game 5, named by Iman 2027-01-01; book symbol),
+// Pac-Man style (Iman, 2027-01-01): the yellow Pac-Man is
 // replaced by a book that opens and closes like a mouth, the ghosts
 // by a phone, a controller, headphones and a mouse (self-made icons,
 // all the same size as the book). The maze follows the reference

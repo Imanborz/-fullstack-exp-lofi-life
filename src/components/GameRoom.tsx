@@ -149,7 +149,7 @@ const HeartIcon = () => (
   </svg>
 );
 
-// Opening book for the Knowledge thumbnail (game 5, Iman
+// Book symbol for the Distraction thumbnail (game 5, Iman
 // 2027-01-01): brown/red cover opening like a mouth over a green
 // page, like the book in the game.
 const KnowledgeIcon = () => (
@@ -260,7 +260,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
       className: GAME_WINDOW_CLASS,
     },
     {
-      // Knowledge end video is made after the game (Iman,
+      // Distraction end video is made after the game (Iman,
       // 2027-01-01); the square stays locked until it is approved
       // and added, even after reaching checkpoint 100.
       nameKey: 'game.knowledge.name', videoKey: 'game.knowledge.video',
@@ -678,7 +678,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
         </DialogContent>
       </Dialog>
 
-      {/* Knowledge, game 5. Same big window as the other games.
+      {/* Distraction, game 5. Same big window as the other games.
           Closing it auto-pauses; a death popup is still there on
           return. */}
       <Dialog open={showKnowledge} onOpenChange={setShowKnowledge}>
