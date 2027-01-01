@@ -159,3 +159,12 @@ each trimmed to the segment he specified; no music in the game).
 | `heart-bounce.mp3` | basket_ball_02_bounce — andre.nascimento | https://freesound.org/people/andre.nascimento/sounds/51461/ | see source page | pick #3; 0 to ~1s, spot bounces |
 | `heart-pop.mp3` | Pop-Low-Loud — tsa05 | https://freesound.org/people/tsa05/sounds/634359/ | CC0 1.0 | pick #1; 0 to 1s, arrow hits a spot |
 | `heart-blop.mp3` | Blop sound — helloIJustWantSomeSounds | https://freesound.org/people/helloIJustWantSomeSounds/sounds/609207/ | see source page | pick #2; 0 to 1s, spot hits the heart |
+
+Knowledge game sounds (game 5, Iman's auditioned picks 2027-01-01,
+each trimmed to the segment he specified; no music in the game).
+
+| File | Recording | Source | License | Edit / playback |
+|---|---|---|---|---|
+| `knowledge-woosh.mp3` | Swing Woosh — Jofae | https://freesound.org/people/Jofae/sounds/389590/ | CC0 1.0 | pick #1, first half; eating an Arabic letter |
+| `knowledge-rah.mp3` | Food-and-drink, ingredients, peanut, shell, open, crack, snap — Oldome | https://freesound.org/people/Oldome/sounds/854633/ | CC0 1.0 | break pick #3, first half, looped during the 5-second superpower |
+| `knowledge-blop.mp3` | Blop_Mouth.wav — zazz.sound.design | https://freesound.org/people/zazz.sound.design/sounds/360303/ | CC0 1.0 | pick #2, first half; an object eats the book |

@@ -114,6 +114,46 @@ export const HEART_DEFAULT: HeartState = {
   runEasy: { score: 0, wave: 1, state: 'idle' },
   runHard: { score: 0, wave: 1, state: 'idle' },
 };
+// Knowledge (game 5): Pac-Man-style book maze. Best/records/bonus
+// are SHARED between easy and hard (each checkpoint pays once per
+// game across modes); the current run is per mode and keeps the
+// level progress (coins/objects/letters taken), so death, pause and
+// main-page return resume the same level. A level is exactly 100
+// checkpoints: 60 coins + 4 objects at +10. Continuing after a
+// finished level restarts the same map with the checkpoint score
+// carrying on (base 100, 200, ...) and new random Arabic letters.
+// The checkpoint-100 video is made after the game (Iman,
+// 2027-01-01), so video100Seen stays false until it is approved
+// and added; the gallery square stays locked until then.
+export type KnowledgeRunState = 'idle' | 'paused' | 'dead' | 'won';
+// One Arabic-letter power point. After it is eaten and the
+// 5-second superpower ends, the missing letter respawns elsewhere
+// in the maze as a new random letter (Iman, 2027-01-01), so the
+// level can always still be finished.
+export interface KnowledgeLetter { letter: string; x: number; y: number; present: boolean }
+export interface KnowledgeRun {
+  score: number; base: number; level: number;
+  coins: number[]; objects: number[];
+  letters: KnowledgeLetter[];
+  state: KnowledgeRunState;
+}
+export interface KnowledgeState {
+  best: number;
+  recordPoints: number;
+  bonus100: boolean;
+  video100Seen: boolean;
+  runEasy: KnowledgeRun;
+  runHard: KnowledgeRun;
+}
+const KNOWLEDGE_RUN_DEFAULT: KnowledgeRun = {
+  score: 0, base: 0, level: 1, coins: [], objects: [],
+  letters: [], state: 'idle',
+};
+export const KNOWLEDGE_DEFAULT: KnowledgeState = {
+  best: 0, recordPoints: 0, bonus100: false, video100Seen: false,
+  runEasy: { ...KNOWLEDGE_RUN_DEFAULT },
+  runHard: { ...KNOWLEDGE_RUN_DEFAULT },
+};
 export interface GameShopState {
   points: number; earned: number; owned: ShopItemId[]; country: string;
   // Easy = the games as built; hard = same games, double speed and
@@ -123,6 +163,7 @@ export interface GameShopState {
   scales: ScalesState;
   grave: GraveState;
   heart: HeartState;
+  knowledge: KnowledgeState;
 }
 const freshGameShop = (): GameShopState => ({
   points: 0, earned: 0, owned: [], country: '', mode: 'easy',
@@ -130,6 +171,7 @@ const freshGameShop = (): GameShopState => ({
   scales: { ...SCALES_DEFAULT, runEasy: { ...SCALES_DEFAULT.runEasy }, runHard: { ...SCALES_DEFAULT.runHard } },
   grave: { ...GRAVE_DEFAULT, solved: [], runQueue: [] },
   heart: { ...HEART_DEFAULT, runEasy: { ...HEART_DEFAULT.runEasy }, runHard: { ...HEART_DEFAULT.runHard } },
+  knowledge: { ...KNOWLEDGE_DEFAULT, runEasy: { ...KNOWLEDGE_RUN_DEFAULT }, runHard: { ...KNOWLEDGE_RUN_DEFAULT } },
 });
 // State is stored per epoch. During the test epoch the previous
 // v2 state is carried over so testing continues where it left off;
@@ -147,6 +189,7 @@ const parseGameShop = (raw: string | null): GameShopState | null => {
     const sc = (v.scales && typeof v.scales === 'object') ? v.scales : {};
     const gr = (v.grave && typeof v.grave === 'object') ? v.grave : {};
     const ht = (v.heart && typeof v.heart === 'object') ? v.heart : {};
+    const kn = (v.knowledge && typeof v.knowledge === 'object') ? v.knowledge : {};
     const qids = (x: unknown): number[] => Array.isArray(x)
       ? [...new Set(x.filter((n: unknown): n is number =>
         typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 10))]
@@ -155,6 +198,29 @@ const parseGameShop = (raw: string | null): GameShopState | null => {
       const o = (r && typeof r === 'object') ? r as Record<string, unknown> : {};
       return { score: num(o.score), wave: Math.max(1, num(o.wave)),
         state: o.state === 'paused' || o.state === 'dead' || o.state === 'won' ? o.state : 'idle' };
+    };
+    const ids = (x: unknown, max: number): number[] => Array.isArray(x)
+      ? [...new Set(x.filter((n: unknown): n is number =>
+        typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= max))]
+      : [];
+    const knowledgeRun = (r: unknown): KnowledgeRun => {
+      const o = (r && typeof r === 'object') ? r as Record<string, unknown> : {};
+      return {
+        score: num(o.score), base: num(o.base), level: Math.max(1, num(o.level)),
+        coins: ids(o.coins, 59), objects: ids(o.objects, 3),
+        letters: Array.isArray(o.letters)
+          ? o.letters.filter((l: unknown): l is KnowledgeLetter => {
+              if (!l || typeof l !== 'object') return false;
+              const o2 = l as Record<string, unknown>;
+              return typeof o2.letter === 'string' && o2.letter.length > 0
+                && typeof o2.x === 'number' && typeof o2.y === 'number';
+            }).slice(0, 4).map(l => ({
+              letter: l.letter, x: Math.floor(l.x), y: Math.floor(l.y),
+              present: l.present !== false,
+            }))
+          : [],
+        state: o.state === 'paused' || o.state === 'dead' || o.state === 'won' ? o.state : 'idle',
+      };
     };
     const run = (r: unknown): ScalesRun => {
       const o = (r && typeof r === 'object') ? r as Record<string, unknown> : {};
@@ -195,6 +261,12 @@ const parseGameShop = (raw: string | null): GameShopState | null => {
         bonus100: ht.bonus100 === true,
         video100Seen: ht.video100Seen === true,
         runEasy: heartRun(ht.runEasy), runHard: heartRun(ht.runHard),
+      },
+      knowledge: {
+        best: num(kn.best), recordPoints: num(kn.recordPoints),
+        bonus100: kn.bonus100 === true,
+        video100Seen: kn.video100Seen === true,
+        runEasy: knowledgeRun(kn.runEasy), runHard: knowledgeRun(kn.runHard),
       } };
   } catch { return null; }
 };
@@ -414,4 +486,48 @@ export const setHeartRun = (mode: GameMode, score: number, wave: number, state: 
 export const markHeartVideo100Seen = () => {
   const s = loadGameShop();
   saveGameShop({ ...s, heart: { ...s.heart, video100Seen: true } });
+};
+
+// Knowledge checkpoint reached: pays only checkpoints never reached
+// before in EITHER mode (shared best); +300 once for first
+// reaching 100, then +1 per new checkpoint after that.
+export const recordKnowledgeCheckpoint = (score: number): { gained: number; bonus: boolean } => {
+  const s = loadGameShop();
+  const knowledge = { ...s.knowledge };
+  let gained = 0;
+  let bonus = false;
+  if (score > knowledge.best) {
+    gained = Math.floor(score) - knowledge.best;
+    knowledge.best = Math.floor(score);
+    if (knowledge.best >= 100 && !knowledge.bonus100) {
+      knowledge.bonus100 = true;
+      gained += 300;
+      bonus = true;
+    }
+    knowledge.recordPoints += gained;
+  }
+  saveGameShop({ ...s, points: s.points + gained, earned: s.earned + gained, knowledge });
+  return { gained, bonus };
+};
+export const setKnowledgeRun = (mode: GameMode, run: KnowledgeRun) => {
+  const s = loadGameShop();
+  const clean: KnowledgeRun = {
+    score: Math.max(0, Math.floor(run.score)),
+    base: Math.max(0, Math.floor(run.base)),
+    level: Math.max(1, Math.floor(run.level)),
+    coins: [...new Set(run.coins)],
+    objects: [...new Set(run.objects)],
+    letters: run.letters.slice(0, 4).map(l => ({ ...l })),
+    state: run.state,
+  };
+  saveGameShop({
+    ...s,
+    knowledge: mode === 'hard'
+      ? { ...s.knowledge, runHard: clean }
+      : { ...s.knowledge, runEasy: clean },
+  });
+};
+export const markKnowledgeVideo100Seen = () => {
+  const s = loadGameShop();
+  saveGameShop({ ...s, knowledge: { ...s.knowledge, video100Seen: true } });
 };

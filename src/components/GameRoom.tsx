@@ -7,6 +7,7 @@ import { SiratGame } from './SiratGame';
 import { ScalesGame } from './ScalesGame';
 import { GraveGame } from './GraveGame';
 import { HeartGame } from './HeartGame';
+import { KnowledgeGame } from './KnowledgeGame';
 
 // Gaming Room overlay (Iman, 2026-12-31): no room icons in here, only
 // the top settings toolbar. Title in the green-marked area, 8 equal
@@ -148,6 +149,19 @@ const HeartIcon = () => (
   </svg>
 );
 
+// Opening book for the Knowledge thumbnail (game 5, Iman
+// 2027-01-01): brown/red cover opening like a mouth over a green
+// page, like the book in the game.
+const KnowledgeIcon = () => (
+  <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-16">
+    <path d="M22 50 L88 18 L88 42 L22 58 Z" fill="#7c2d12" stroke="#451a03" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M22 50 L88 82 L88 58 L22 42 Z" fill="#7c2d12" stroke="#451a03" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M26 50 L82 30 L82 44 L26 54 Z" fill="#16a34a" />
+    <path d="M26 50 L82 70 L82 56 L26 46 Z" fill="#15803d" />
+    <rect x="15" y="30" width="9" height="40" rx="3" fill="#451a03" />
+  </svg>
+);
+
 // Game windows + gallery squares (Iman, 2026-12-31): every window
 // colour is white, and in dark mode they are dark like the Grave
 // window was. Gaming Room and gallery view only — the games
@@ -165,6 +179,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const [showScales, setShowScales] = useState(false);
   const [showGrave, setShowGrave] = useState(false);
   const [showHeart, setShowHeart] = useState(false);
+  const [showKnowledge, setShowKnowledge] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
   const [galleryVideo, setGalleryVideo] = useState<number | null>(null);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -208,6 +223,7 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
   const scalesRanking = rankingFor(shop.scales.best, shop.scales.recordPoints);
   const graveRanking = rankingFor(shop.grave.best, shop.grave.recordPoints);
   const heartRanking = rankingFor(shop.heart.best, shop.heart.recordPoints);
+  const knowledgeRanking = rankingFor(shop.knowledge.best, shop.knowledge.recordPoints);
   const pageItems = SHOP_ITEMS.slice(shopPage * 6, shopPage * 6 + 6);
   // Gallery (Iman, 2026-12-31): one square per game window. A
   // game's end video unlocks forever once that game is finished
@@ -241,6 +257,16 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
       video: '/video/character-100.mp4',
       unlocked: shop.heart.best >= 100 || shop.heart.bonus100 || shop.heart.video100Seen,
       icon: <HeartIcon />,
+      className: GAME_WINDOW_CLASS,
+    },
+    {
+      // Knowledge end video is made after the game (Iman,
+      // 2027-01-01); the square stays locked until it is approved
+      // and added, even after reaching checkpoint 100.
+      nameKey: 'game.knowledge.name', videoKey: 'game.knowledge.video',
+      video: '',
+      unlocked: false,
+      icon: <KnowledgeIcon />,
       className: GAME_WINDOW_CLASS,
     },
   ];
@@ -340,6 +366,19 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
             {shop.heart.best > 0 && (
               <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
                 {t('game.sirat.best')}: {fmt.format(shop.heart.best)}
+              </span>
+            )}
+          </button>
+        ) : i === 4 ? (
+          <button key={i} type="button" aria-label={t('game.knowledge.name')}
+            onClick={() => setShowKnowledge(true)}
+            className={`pointer-events-auto relative flex flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-4 border-white/80 ${GAME_WINDOW_CLASS} shadow-[inset_0_0_0_3px_rgba(0,0,0,0.35)] cursor-pointer`}>
+            <KnowledgeIcon />
+            <span aria-hidden className="block h-0.5 w-4/5 bg-neutral-800 dark:bg-neutral-300" />
+            <span className="text-sm font-black sm:text-lg">{t('game.knowledge.name')}</span>
+            {shop.knowledge.best > 0 && (
+              <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+                {t('game.sirat.best')}: {fmt.format(shop.knowledge.best)}
               </span>
             )}
           </button>
@@ -547,6 +586,17 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
                   </div>
                 ))}
               </div>
+              <p className="text-center text-base font-black">{t('game.knowledge.name')}</p>
+              <div className="overflow-hidden rounded-xl border border-white/25">
+                {knowledgeRanking.map((r, i) => (
+                  <div key={r.code} className="flex items-center gap-2 border-b border-white/10 bg-white/5 px-3 py-2.5 text-base last:border-b-0">
+                    <span className="w-10 font-black">{fmt.format(i + 1)}.</span>
+                    <span className="min-w-0 flex-1 truncate font-bold">{countryName(r.code)}</span>
+                    <span className="font-semibold">| {fmt.format(r.points)} {t('game.pts')} |</span>
+                    <span>{fmt.format(r.players)} {t('game.records.players')}</span>
+                  </div>
+                ))}
+              </div>
               <button type="button" onClick={() => setChangingCountry(true)}
                 className="min-h-11 w-full rounded-lg border border-white/30 bg-white/5 px-3 py-2 text-sm font-medium cursor-pointer hover:bg-white/15">
                 {t('game.records.change')}: {countryName(shop.country)}
@@ -623,6 +673,25 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
               mode={shop.mode}
               onClose={() => setShowHeart(false)}
               onMainPage={() => { setShowHeart(false); onMainPage(); }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Knowledge, game 5. Same big window as the other games.
+          Closing it auto-pauses; a death popup is still there on
+          return. */}
+      <Dialog open={showKnowledge} onOpenChange={setShowKnowledge}>
+        <DialogContent className="w-[calc(100vw-0.5rem)] max-w-[110rem] max-h-[97dvh] overflow-y-auto bg-neutral-900 p-2 sm:p-3 gap-2 text-white border-white/20"
+          onMouseDown={stop} onTouchStart={stop} onClick={stop} onPointerDown={stop}>
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl font-black">{t('game.knowledge.name')} · {t(`game.mode.${shop.mode}`)}</DialogTitle>
+          </DialogHeader>
+          {showKnowledge && (
+            <KnowledgeGame
+              mode={shop.mode}
+              onClose={() => setShowKnowledge(false)}
+              onMainPage={() => { setShowKnowledge(false); onMainPage(); }}
             />
           )}
         </DialogContent>
