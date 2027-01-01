@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useTranslation } from '@/contexts/TranslationContext';
 import {
-  loadGameShop, recordHeartCheckpoint, setHeartRun,
+  loadGameShop, markHeartVideo100Seen, recordHeartCheckpoint, setHeartRun,
   useGameShop, type GameMode,
 } from '@/lib/gameShop';
 import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
@@ -25,9 +25,9 @@ import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 // checkpoint counter sits under the ground so heart and spots stay
 // visible. Sounds are Iman's picks: bounce 3 (0-~1s) on bounces,
 // pop 1 (0-1s) when an arrow hits a spot, blop 2 (0-1s) when a spot
-// hits the heart. No music. At checkpoint 100: +300 once and the
-// choice to continue or restart; the checkpoint-100 video is still
-// to be made and approved by Iman, so none plays yet.
+// hits the heart. No music. At checkpoint 100: +300 once, then the
+// approved black-heart-to-clear-heart video (Sahih al-Bukhari 52)
+// plays once, then the choice to continue or restart.
 const W = 960;
 const H = 400;
 // Sandy ground surface; the strip under it holds the checkpoint.
@@ -41,7 +41,7 @@ const BOUNCE_VY = [360, 330, 305];
 const TIER_R = [HEART / 2, HEART / 4, HEART / 8];
 const ARROW_SPEED = 1150;
 
-type Phase = 'ready' | 'countdown' | 'playing' | 'paused' | 'dead' | 'won';
+type Phase = 'ready' | 'countdown' | 'playing' | 'paused' | 'dead' | 'video' | 'won';
 interface Spot { x: number; y: number; vx: number; vy: number; tier: number; seed: number }
 interface Arrow { x: number; y: number; vx: number; vy: number }
 interface Flash { x: number; y: number; text: string; at: number }
@@ -61,7 +61,7 @@ export const HeartGame = ({ mode, onClose, onMainPage }: {
   const initialRun = mode === 'hard' ? initial.current.runHard : initial.current.runEasy;
   const [phase, setPhase] = useState<Phase>(() =>
     initialRun.state === 'dead' ? 'dead'
-      : initialRun.state === 'won' ? 'won'
+      : initialRun.state === 'won' ? (initial.current.video100Seen ? 'won' : 'video')
         : initialRun.state === 'paused' && initialRun.score > 0 ? 'paused'
           : 'ready');
   const [score, setScore] = useState(initialRun.score);
@@ -206,7 +206,8 @@ export const HeartGame = ({ mode, onClose, onMainPage }: {
   const win = useCallback(() => {
     const s = g.current;
     setHeartRun(mode, s.score, s.wave, 'won');
-    setPhase('won');
+    // Checkpoint-100 video plays once, then continue or restart.
+    setPhase(loadGameShop().heart.video100Seen ? 'won' : 'video');
   }, [mode]);
 
   const pointerPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -256,7 +257,7 @@ export const HeartGame = ({ mode, onClose, onMainPage }: {
     if (!ctx) return;
     const s = g.current;
     s.last = performance.now();
-    if (s.spots.length === 0 && (s.phase === 'ready' || s.phase === 'paused' || s.phase === 'dead' || s.phase === 'won')) {
+    if (s.spots.length === 0 && (s.phase === 'ready' || s.phase === 'paused' || s.phase === 'dead' || s.phase === 'video' || s.phase === 'won')) {
       spawnWave(s.wave);
     }
 
@@ -621,6 +622,28 @@ export const HeartGame = ({ mode, onClose, onMainPage }: {
           <button type="button" onClick={(e) => { e.stopPropagation(); unpause(); }}
             className="min-h-11 rounded-lg bg-white px-5 py-2 text-base font-black text-black cursor-pointer">
             {t('game.sirat.resume')}
+          </button>
+        </div>
+      )}
+      {phase === 'video' && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/80 p-3">
+          <video
+            src="/video/character-100.mp4"
+            autoPlay
+            controls
+            playsInline
+            aria-label={t('game.heart.video')}
+            className="max-h-full w-full max-w-2xl rounded-lg"
+            onEnded={() => { markHeartVideo100Seen(); setPhase('won'); }}
+          />
+          <button type="button" aria-label={t('common.close')} title={t('common.close')}
+            onClick={(e) => {
+              e.stopPropagation();
+              markHeartVideo100Seen();
+              setPhase('won');
+            }}
+            className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white cursor-pointer">
+            <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
       )}

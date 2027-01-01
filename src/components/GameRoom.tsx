@@ -236,6 +236,13 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
       icon: <GraveIcon />,
       className: GAME_WINDOW_CLASS,
     },
+    {
+      nameKey: 'game.heart.name', videoKey: 'game.heart.video',
+      video: '/video/character-100.mp4',
+      unlocked: shop.heart.best >= 100 || shop.heart.bonus100 || shop.heart.video100Seen,
+      icon: <HeartIcon />,
+      className: GAME_WINDOW_CLASS,
+    },
   ];
   const galleryPlaying = galleryVideo !== null ? galleryGames[galleryVideo] : null;
 

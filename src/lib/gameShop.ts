@@ -97,8 +97,8 @@ export const GRAVE_DEFAULT: GraveState = {
 // Heart (game 4): Bubble-Trouble-style black spots. Best/records/
 // bonus are SHARED between easy and hard (each checkpoint pays once
 // per game across modes, like Scales); the current run (score +
-// wave) is per mode. The checkpoint-100 video is still to be made
-// and approved by Iman, so video100Seen is ready for when it lands.
+// wave) is per mode. The approved checkpoint-100 video plays once
+// (video100Seen), then unlocks in the gallery for replay.
 export type HeartRunState = 'idle' | 'paused' | 'dead' | 'won';
 export interface HeartRun { score: number; wave: number; state: HeartRunState }
 export interface HeartState {
