@@ -154,11 +154,11 @@ const HeartIcon = () => (
 // page, like the book in the game.
 const KnowledgeIcon = () => (
   <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-16">
-    <path d="M22 50 L88 18 L88 42 L22 58 Z" fill="#7c2d12" stroke="#451a03" strokeWidth="2.5" strokeLinejoin="round" />
-    <path d="M22 50 L88 82 L88 58 L22 42 Z" fill="#7c2d12" stroke="#451a03" strokeWidth="2.5" strokeLinejoin="round" />
-    <path d="M26 50 L82 30 L82 44 L26 54 Z" fill="#16a34a" />
-    <path d="M26 50 L82 70 L82 56 L26 46 Z" fill="#15803d" />
-    <rect x="15" y="30" width="9" height="40" rx="3" fill="#451a03" />
+    <path d="M22 50 L88 18 L88 42 L22 58 Z" fill="#ffffff" stroke="#6b7280" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M22 50 L88 82 L88 58 L22 42 Z" fill="#ffffff" stroke="#6b7280" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M26 50 L82 30 L82 44 L26 54 Z" fill="#e5e7eb" />
+    <path d="M26 50 L82 70 L82 56 L26 46 Z" fill="#d1d5db" />
+    <rect x="15" y="30" width="9" height="40" rx="3" fill="#9ca3af" />
   </svg>
 );
 
@@ -260,12 +260,11 @@ export const GameRoomOverlay = ({ onMainPage }: { onMainPage: () => void }) => {
       className: GAME_WINDOW_CLASS,
     },
     {
-      // Distraction end video is made after the game (Iman,
-      // 2027-01-01); the square stays locked until it is approved
-      // and added, even after reaching checkpoint 100.
+      // Distraction video approved and added (Iman, 2027-01-02):
+      // unlocks in the gallery once checkpoint 100 is reached.
       nameKey: 'game.knowledge.name', videoKey: 'game.knowledge.video',
-      video: '',
-      unlocked: false,
+      video: '/video/distraction-100.mp4',
+      unlocked: shop.knowledge.best >= 100 || shop.knowledge.bonus100 || shop.knowledge.video100Seen,
       icon: <KnowledgeIcon />,
       className: GAME_WINDOW_CLASS,
     },

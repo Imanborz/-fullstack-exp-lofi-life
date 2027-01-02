@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useTranslation } from '@/contexts/TranslationContext';
 import {
-  loadGameShop, recordKnowledgeCheckpoint, setKnowledgeRun,
+  loadGameShop, markKnowledgeVideo100Seen, recordKnowledgeCheckpoint, setKnowledgeRun,
   useGameShop, type GameMode, type KnowledgeLetter, type KnowledgeRunState,
 } from '@/lib/gameShop';
 import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
@@ -23,9 +23,12 @@ import { spendDhikrPoints, useDhikrPoints } from '@/lib/dhikrPoints';
 // respawns elsewhere in the maze as a new random letter, so the
 // level can always still be finished. An object catching the book
 // (before or after the superpower) gives the usual popup. Beating
-// the level will play a video made after the game; until then the
-// win popup offers Continue (same map again, checkpoint score
-// carrying on, different random letters) or Restart from 0. Death /
+// the level (checkpoint 100) plays the approved Distraction video
+// once (Iman, 2027-01-02), then the win popup offers Continue
+// (same map again, checkpoint score carrying on, different random
+// letters) or Restart from 0; the video then unlocks in the
+// gallery for replay. The book is white and the objects are red,
+// not white (Iman, 2027-01-02). Death /
 // Restart choice restarts at 0 checkpoints like the other games.
 // Controls: W/Z up, A/Q left, S down, D right (arrows and swipe
 // too); hitting a wall does nothing. 3-second countdown before the
@@ -110,7 +113,7 @@ const SCATTER: Record<ObjectKind, { x: number; y: number }> = {
 };
 const RELEASE_AT = [0, 1.5, 4, 7];
 
-type Phase = 'ready' | 'countdown' | 'playing' | 'paused' | 'dead' | 'won';
+type Phase = 'ready' | 'countdown' | 'playing' | 'paused' | 'dead' | 'video' | 'won';
 interface Entity { x: number; y: number; dir: DirName }
 interface GameObject extends Entity {
   kind: ObjectKind;
@@ -145,7 +148,8 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
   );
   const [phase, setPhase] = useState<Phase>(() =>
     initial.current.state === 'dead' ? 'dead'
-      : initial.current.state === 'won' ? 'won'
+      : initial.current.state === 'won'
+        ? (loadGameShop().knowledge.video100Seen ? 'won' : 'video')
         : initial.current.state === 'paused' && initial.current.score > 0 ? 'paused'
           : 'ready');
   const [score, setScore] = useState(initial.current.score);
@@ -359,7 +363,8 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
   const winLevel = useCallback(() => {
     stopSuperLoop();
     persist('won');
-    setPhase('won');
+    // Checkpoint-100 video plays once, then Continue/Restart.
+    setPhase(loadGameShop().knowledge.video100Seen ? 'won' : 'video');
   }, [persist, stopSuperLoop]);
 
   // Main loop + drawing.
@@ -574,16 +579,16 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
       for (const side of [-1, 1]) {
         ctx.save();
         ctx.rotate(side * open);
-        // Cover (brown/red like the reference book).
-        ctx.fillStyle = '#7c2d12';
+        // White book (Iman, 2027-01-02).
+        ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.moveTo(-r, 0);
         ctx.lineTo(r, -r * 0.28);
         ctx.lineTo(r, r * 0.28);
         ctx.closePath();
         ctx.fill();
-        // Green page inside the cover.
-        ctx.fillStyle = '#16a34a';
+        // Page inside the white cover, pale grey so the mouth reads.
+        ctx.fillStyle = '#d1d5db';
         ctx.beginPath();
         ctx.moveTo(-r + 2, 0);
         ctx.lineTo(r - 2, -r * 0.16);
@@ -593,7 +598,7 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
         ctx.restore();
       }
       // Spine.
-      ctx.fillStyle = '#451a03';
+      ctx.fillStyle = '#9ca3af';
       ctx.fillRect(-r - 1, -r * 0.72, 4, r * 1.44);
       ctx.restore();
     };
@@ -606,7 +611,7 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
       // flashing in the last 2 seconds.
       if (s.powerLeft > 0 && o.state === 'active') {
         const flash = s.powerLeft < 2 && Math.floor(now / 220) % 2 === 0;
-        ctx.fillStyle = flash ? 'rgba(248,250,252,0.95)' : 'rgba(37,99,235,0.95)';
+        ctx.fillStyle = flash ? 'rgba(147,197,253,0.95)' : 'rgba(37,99,235,0.95)';
         ctx.beginPath();
         ctx.roundRect(-r - 2, -r - 2, SIZE + 4, SIZE + 4, 7);
         ctx.fill();
@@ -615,11 +620,11 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
         ctx.stroke();
       }
       if (o.kind === 'phone') {
-        ctx.fillStyle = '#111827';
+        ctx.fillStyle = '#991b1b';
         ctx.beginPath();
         ctx.roundRect(-r * 0.52, -r, r * 1.04, SIZE, 4);
         ctx.fill();
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = '#ef4444';
         ctx.beginPath();
         ctx.roundRect(-r * 0.42, -r * 0.86, r * 0.84, SIZE * 0.82, 2);
         ctx.fill();
@@ -628,7 +633,7 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
         ctx.roundRect(-r * 0.2, -r * 0.92, r * 0.4, 3, 1.5);
         ctx.fill();
       } else if (o.kind === 'controller') {
-        ctx.fillStyle = '#111827';
+        ctx.fillStyle = '#991b1b';
         ctx.beginPath();
         ctx.moveTo(-r * 0.55, -r * 0.62);
         ctx.lineTo(r * 0.55, -r * 0.62);
@@ -641,7 +646,7 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
         ctx.quadraticCurveTo(-r * 1.05, -r * 0.5, -r * 0.55, -r * 0.62);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = '#ef4444';
         ctx.beginPath();
         ctx.roundRect(-r * 0.55, -r * 0.62, r * 1.1, r * 0.55, 3);
         ctx.fill();
@@ -657,7 +662,7 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
         for (const sx of [-0.34, 0.34]) {
           ctx.beginPath();
           ctx.arc(r * sx, r * 0.28, r * 0.2, 0, Math.PI * 2);
-          ctx.fillStyle = '#f8fafc';
+          ctx.fillStyle = '#fecaca';
           ctx.fill();
           ctx.beginPath();
           ctx.arc(r * sx, r * 0.28, r * 0.12, 0, Math.PI * 2);
@@ -665,37 +670,37 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
           ctx.fill();
         }
       } else if (o.kind === 'headphones') {
-        ctx.strokeStyle = '#111827';
+        ctx.strokeStyle = '#dc2626';
         ctx.lineWidth = 4.5;
         ctx.beginPath();
         ctx.arc(0, r * 0.18, r * 0.78, Math.PI, 0);
         ctx.stroke();
         for (const side of [-1, 1]) {
-          ctx.fillStyle = '#111827';
+          ctx.fillStyle = '#dc2626';
           ctx.beginPath();
           ctx.ellipse(side * r * 0.78, r * 0.42, r * 0.3, r * 0.52, side * 0.18, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = '#374151';
+          ctx.fillStyle = '#7f1d1d';
           ctx.beginPath();
           ctx.ellipse(side * r * 0.7, r * 0.42, r * 0.16, r * 0.38, side * 0.18, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
         // Mouse.
-        ctx.fillStyle = '#f8fafc';
-        ctx.strokeStyle = '#9ca3af';
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#991b1b';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.ellipse(0, 0, r * 0.68, r * 0.95, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.strokeStyle = '#d1d5db';
+        ctx.strokeStyle = '#fecaca';
         ctx.beginPath();
         ctx.moveTo(0, -r * 0.95);
         ctx.lineTo(0, -r * 0.25);
         ctx.stroke();
-        ctx.fillStyle = '#e5e7eb';
-        ctx.strokeStyle = '#9ca3af';
+        ctx.fillStyle = '#fca5a5';
+        ctx.strokeStyle = '#991b1b';
         ctx.beginPath();
         ctx.roundRect(-2.2, -r * 0.78, 4.4, r * 0.42, 2.2);
         ctx.fill();
@@ -905,6 +910,28 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
           <button type="button" onClick={(e) => { e.stopPropagation(); unpause(); }}
             className="min-h-11 rounded-lg bg-white px-5 py-2 text-base font-black text-black cursor-pointer">
             {t('game.sirat.resume')}
+          </button>
+        </div>
+      )}
+      {phase === 'video' && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/80 p-3">
+          <video
+            src="/video/distraction-100.mp4"
+            autoPlay
+            controls
+            playsInline
+            aria-label={t('game.knowledge.video')}
+            className="max-h-full w-full max-w-2xl rounded-lg"
+            onEnded={() => { markKnowledgeVideo100Seen(); setPhase('won'); }}
+          />
+          <button type="button" aria-label={t('common.close')} title={t('common.close')}
+            onClick={(e) => {
+              e.stopPropagation();
+              markKnowledgeVideo100Seen();
+              setPhase('won');
+            }}
+            className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white cursor-pointer">
+            <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
       )}

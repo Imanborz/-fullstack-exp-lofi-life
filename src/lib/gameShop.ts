@@ -122,9 +122,8 @@ export const HEART_DEFAULT: HeartState = {
 // checkpoints: 60 coins + 4 objects at +10. Continuing after a
 // finished level restarts the same map with the checkpoint score
 // carrying on (base 100, 200, ...) and new random Arabic letters.
-// The checkpoint-100 video is made after the game (Iman,
-// 2027-01-01), so video100Seen stays false until it is approved
-// and added; the gallery square stays locked until then.
+// The checkpoint-100 video was approved and added (Iman,
+// 2027-01-02): it plays once at 100, then unlocks in the gallery.
 export type KnowledgeRunState = 'idle' | 'paused' | 'dead' | 'won';
 // One Arabic-letter power point. After it is eaten and the
 // 5-second superpower ends, the missing letter respawns elsewhere
