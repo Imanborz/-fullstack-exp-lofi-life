@@ -149,16 +149,26 @@ const HeartIcon = () => (
   </svg>
 );
 
-// Book symbol for the Distraction thumbnail (game 5, Iman
-// 2027-01-01): brown/red cover opening like a mouth over a green
-// page, like the book in the game.
+// Book symbol for the Distraction thumbnail (game 5): a front
+// open book like Iman's reference (2027-01-02), with pale
+// blue-white pages, dark-blue cover edges and wavy text lines.
 const KnowledgeIcon = () => (
-  <svg viewBox="0 0 100 100" aria-hidden className="h-11 w-11 shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-16">
-    <path d="M22 50 L88 18 L88 42 L22 58 Z" fill="#ffffff" stroke="#6b7280" strokeWidth="2.5" strokeLinejoin="round" />
-    <path d="M22 50 L88 82 L88 58 L22 42 Z" fill="#ffffff" stroke="#6b7280" strokeWidth="2.5" strokeLinejoin="round" />
-    <path d="M26 50 L82 30 L82 44 L26 54 Z" fill="#e5e7eb" />
-    <path d="M26 50 L82 70 L82 56 L26 46 Z" fill="#d1d5db" />
-    <rect x="15" y="30" width="9" height="40" rx="3" fill="#9ca3af" />
+  <svg viewBox="0 0 120 90" aria-hidden className="h-11 w-[3.75rem] shrink-0 drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] sm:h-16 sm:w-[5.5rem]">
+    <path d="M60 23 C48 14 30 11 8 17 L8 73 C30 67 48 70 60 79 C72 70 90 67 112 73 L112 17 C90 11 72 14 60 23 Z"
+      fill="#3446a5" stroke="#2b2035" strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M60 21 C49 13 32 10 13 15 L13 68 C32 63 49 66 60 74 C71 66 88 63 107 68 L107 15 C88 10 71 13 60 21 Z"
+      fill="#9fd3ef" stroke="#2b2035" strokeWidth="2" strokeLinejoin="round" />
+    <path d="M60 20 C50 12 34 10 18 15 L18 64 C34 59 50 61 60 69 Z"
+      fill="#eaf7ff" stroke="#2b2035" strokeWidth="2" strokeLinejoin="round" />
+    <path d="M60 20 C70 12 86 10 102 15 L102 64 C86 59 70 61 60 69 Z"
+      fill="#f7fcff" stroke="#2b2035" strokeWidth="2" strokeLinejoin="round" />
+    <path d="M60 20 L60 69" fill="none" stroke="#2b2035" strokeWidth="2" strokeLinecap="round" />
+    <path d="M18 64 C34 59 50 61 60 69 C70 61 86 59 102 64"
+      fill="none" stroke="#2b2035" strokeWidth="2" strokeLinecap="round" />
+    <path d="M27 28 q4-3 8 0 t8 0 t8 0 M27 35 q4-3 8 0 t8 0 t8 0 M27 42 q4-3 8 0 t8 0 t8 0 M27 49 q4-3 8 0 t8 0 t8 0 M27 56 q4-3 8 0 t8 0"
+      fill="none" stroke="#2b2035" strokeWidth="2" strokeLinecap="round" />
+    <path d="M69 28 q4-3 8 0 t8 0 t8 0 M69 35 q4-3 8 0 t8 0 t8 0 M69 42 q4-3 8 0 t8 0 t8 0 M69 49 q4-3 8 0 t8 0 t8 0 M69 56 q4-3 8 0 t8 0"
+      fill="none" stroke="#2b2035" strokeWidth="2" strokeLinecap="round" />
   </svg>
 );
 
