@@ -46,6 +46,12 @@ const H = HEADER + ROWS * TILE + 16;
 const OX = (W - COLS * TILE) / 2;
 const SIZE = 26; // book and objects are the same size
 const POWER_SECONDS = 5;
+// Object speed vs the book (Iman, 2027-01-02): easy a little slower than
+// the book's default speed, hard exactly the book's default speed.
+const BOOK_SPEED = 5.6;
+const BOOK_POWER_SPEED = 6.4;
+const OBJECT_SPEED_EASY = BOOK_SPEED - 0.6;
+const OBJECT_SPEED_HARD = BOOK_SPEED;
 
 const MAP = [
   '#####################',
@@ -484,7 +490,7 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
 
       // Book: a little faster during the superpower.
       if (s.desired === REVERSE[s.book.dir]) s.book.dir = s.desired;
-      const bookSpeed = s.powerLeft > 0 ? 6.4 : 5.6;
+      const bookSpeed = s.powerLeft > 0 ? BOOK_POWER_SPEED : BOOK_SPEED;
       moveEntity(s.book, bookSpeed * dt, () => {
         if (canGo(s.book, s.desired)) s.book.dir = s.desired;
       });
@@ -514,8 +520,9 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
         }
       }
 
-      // Objects (the ghosts).
-      const levelSpeed = Math.min(0.6, (s.level - 1) * 0.12);
+      // Objects (the ghosts) follow the book: easy a little slower than
+      // the book's default speed, hard the same speed as the book. No
+      // per-level speed-up, so they never outrun that rule.
       for (let i = 0; i < s.objects.length; i++) {
         const o = s.objects[i];
         if (o.state === 'eaten') continue;
@@ -539,7 +546,7 @@ export const KnowledgeGame = ({ mode, onClose, onMainPage }: {
         const inTunnel = Math.floor(o.y) === 10 && (o.x < 6 || o.x > COLS - 6);
         const speed = s.powerLeft > 0 ? 3.2
           : inTunnel ? 3.2
-            : (mode === 'hard' ? 5.6 : 4.9) + levelSpeed;
+            : mode === 'hard' ? OBJECT_SPEED_HARD : OBJECT_SPEED_EASY;
         moveEntity(o, speed * dt, () => decideObject(o));
       }
 
